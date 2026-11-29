@@ -223,6 +223,9 @@
           "legs": "gait"
         }
       }
+    },
+    "cabbie": {
+      "file": "cabbie.glb"
     }
   }
 }
