@@ -1106,6 +1106,87 @@
           }
         ]
       }
+    },
+    {
+      "id": "cabbie",
+      "name": "夜班司机（可选的主角）",
+      "phenotype": {
+        "gender": 1.0,
+        "age": 0.53,
+        "muscle": 0.55,
+        "weight": 0.34,
+        "proportions": 0.62,
+        "height": 0.5,
+        "cupsize": 0.5,
+        "firmness": 0.5,
+        "race": {
+          "asian": 0.0,
+          "caucasian": 1.0,
+          "african": 0.0
+        }
+      },
+      "skin": "young_caucasian_male/young_caucasian_male.mhmat",
+      "hair": "short04/short04.mhclo",
+      "eyebrows": "eyebrow001/eyebrow001.mhclo",
+      "eyelashes": "eyelashes01/eyelashes01.mhclo",
+      "clothes": [
+        "male_casualsuit05/male_casualsuit05.mhclo",
+        "shoes03/shoes03.mhclo"
+      ],
+      "targets": {
+        "head-oval": 0.3,
+        "head-scale-horiz-decr": 0.1,
+        "lr-cheek-bones-incr": 0.35,
+        "lr-cheek-volume-decr": 0.5,
+        "chin-prominent-incr": 0.2,
+        "eyebrows-trans-down": 0.2,
+        "nose-scale-vert-incr": 0.15,
+        "nose-hump-incr": 0.15,
+        "mouth-angles-down": 0.08,
+        "neck-scale-horiz-incr": 0.2
+      },
+      "look": {
+        "skin": {
+          "tint": "#e9cdb0",
+          "amount": 0.35,
+          "sat": 0.85,
+          "bright": 0.92
+        },
+        "hair": "#2a2019",
+        "brows": "#251c16",
+        "detail": 0.35,
+        "recolor": [
+          {
+            "mat": "casualsuit05",
+            "hue": [
+              70,
+              160
+            ],
+            "sat": [
+              0.03,
+              0.4
+            ],
+            "val": [
+              0.08,
+              0.6
+            ],
+            "to": "#3d3e27"
+          },
+          {
+            "mat": "casualsuit05",
+            "hue": [
+              190,
+              230
+            ],
+            "sat": [
+              0.2,
+              1
+            ],
+            "to": "#34425c",
+            "contrast": 0.7
+          }
+        ]
+      }
     }
   ]
 }

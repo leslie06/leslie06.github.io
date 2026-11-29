@@ -265,6 +265,9 @@ const EN = {
 
   'settings.quality': 'Graphics',
   'settings.autoGas': 'Auto gas',
+  'settings.persona': 'Character',
+  'persona.chenye': 'Chen Ye',
+  'persona.cabbie': 'Night cabbie',
   'settings.steer': 'Steering',
   'settings.steer.1': 'Slowest',
   'settings.steer.2': 'Slow',
@@ -1038,6 +1041,9 @@ const ZH: Record<TKey, string> = {
 
   'settings.quality': '画质',
   'settings.autoGas': '自动油门',
+  'settings.persona': '角色',
+  'persona.chenye': '陈野',
+  'persona.cabbie': '夜班司机',
   'settings.steer': '方向灵敏度',
   'settings.steer.1': '很慢',
   'settings.steer.2': '慢',

@@ -88,6 +88,8 @@ node scripts/characters/pack-anims.mjs .scratch/anims/out public/models/anims   
 ```sh
 # 一个人物：Blender 生成 + 烘焙遮蔽（约 20 秒），再压缩上色
 .scratch/chars/build.sh chenye            # = mpfb_char.py + pack.mjs
+# 没装 Blender 应用（2026-11-29 这台机器上没有了）：用 bpy 模块（Blender 5.0.1，`pip install bpy`，Python 3.11）跑同一个脚本，结果一样
+BLENDER_USER_RESOURCES=$PWD/.cache/mpfb/user .scratch/bpyenv/bin/python3 scripts/blender/characters/mpfb_char.py -- --cast scripts/characters/cast.json --id cabbie --out .scratch/chars/cabbie.glb
 # 只改了颜色（look）：不用重跑 Blender
 node scripts/characters/pack.mjs .scratch/chars/chenye.glb public/models/characters/chenye.glb
 # 九人对比照（游戏渲染器，脸、四分之三侧、全身正背）

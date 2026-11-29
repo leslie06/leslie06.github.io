@@ -16,18 +16,21 @@ import type { Hero } from './Hero';
  */
 
 /**
- * Chen Ye's head in the model's bind pose (measured off the glb: `.scratch/nl2/head.mjs`), metres, +z his front:
- * the crown's centre at band height, the band's half widths, the eyes, the ears.
+ * A model's head in its bind pose, metres, +z its front: the crown's centre at band height, the band's half widths, the
+ * eyes, the ears. Hats and glasses are built to it.
  */
-const HEAD = { cx: 0, cy: 1.694, cz: 0.031, rx: 0.097, rz: 0.119, eyeY: 1.654, eyeX: 0.033, faceZ: 0.159, earX: 0.079, earZ: 0.03 };
+export interface HeadFit { cx: number; cy: number; cz: number; rx: number; rz: number; eyeY: number; eyeX: number; faceZ: number; earX: number; earZ: number }
+
+/** Chen Ye's (measured off the glb: `.scratch/nl2/head.mjs`; other models' in player/Persona.ts). */
+export const CHENYE_HEAD: HeadFit = { cx: 0, cy: 1.694, cz: 0.031, rx: 0.097, rz: 0.119, eyeY: 1.654, eyeX: 0.033, faceZ: 0.159, earX: 0.079, earZ: 0.03 };
 
 const std = (color: THREE.ColorRepresentation, rough = 0.85, extra: THREE.MeshStandardMaterialParameters = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
 
 /** A surface of revolution from (r, y) with r as a fraction of the band's ellipse, about the crown's centre. */
-function crown(profile: [number, number][], segs = 28): THREE.BufferGeometry {
+function crown(H: HeadFit, profile: [number, number][], segs = 28): THREE.BufferGeometry {
   const g = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), segs);
-  g.scale(HEAD.rx, 1, HEAD.rz);
+  g.scale(H.rx, 1, H.rz);
   return g;
 }
 
@@ -59,7 +62,7 @@ function straw(): THREE.CanvasTexture {
 }
 
 /** The peak of a cap: a rounded tongue out from the band's front, curved down a little at its sides. */
-function peak(): THREE.BufferGeometry {
+function peak(H: HeadFit): THREE.BufferGeometry {
   const s = new THREE.Shape();
   s.moveTo(-0.085, 0); s.quadraticCurveTo(-0.09, 0.07, -0.05, 0.085); s.quadraticCurveTo(0, 0.1, 0.05, 0.085);
   s.quadraticCurveTo(0.09, 0.07, 0.085, 0); s.lineTo(-0.085, 0);
@@ -69,43 +72,43 @@ function peak(): THREE.BufferGeometry {
   const p = g.getAttribute('position');
   for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) - 0.35 * p.getX(i) * p.getX(i) - 0.12 * p.getZ(i) * 0.4);
   g.computeVertexNormals();
-  g.translate(0, 0.004, HEAD.rz - 0.01);
+  g.translate(0, 0.004, H.rz - 0.01);
   return g;
 }
 
 /** A hat, in the model's bind space (the caller moves it into the head bone's). */
-export function hatMesh(id: string, color: string): THREE.Object3D {
+export function hatMesh(id: string, color: string, H: HeadFit = CHENYE_HEAD): THREE.Object3D {
   // built about the crown's centre, so a tilt turns it there
   const o = new THREE.Group();
   o.name = `wear:hat:${id}`;
-  o.position.set(HEAD.cx, HEAD.cy, HEAD.cz);
+  o.position.set(H.cx, H.cy, H.cz);
   const add = (g: THREE.BufferGeometry, m: THREE.Material) => { const mesh = new THREE.Mesh(g, m); mesh.castShadow = true; o.add(mesh); return mesh; };
   if (id === 'cap') {
     const m = std(color, 0.8);
-    add(crown([[1.0, -0.004], [1.0, 0.022], [0.97, 0.046], [0.88, 0.07], [0.72, 0.088], [0.48, 0.101], [0.2, 0.108], [0, 0.109]]), m);
-    add(peak(), m);
+    add(crown(H, [[1.0, -0.004], [1.0, 0.022], [0.97, 0.046], [0.88, 0.07], [0.72, 0.088], [0.48, 0.101], [0.2, 0.108], [0, 0.109]]), m);
+    add(peak(H), m);
     const b = add(new THREE.SphereGeometry(0.009, 8, 6), m); b.position.set(0, 0.109, 0);
     // the band tips back a little: lower at the nape
     o.rotation.x = -0.07;
   } else if (id === 'bucket') {
     const m = std(color, 0.9);
     m.side = THREE.DoubleSide;
-    add(crown([[1.62, -0.034], [1.55, -0.03], [1.04, -0.002], [1.0, 0.01], [0.97, 0.07], [0.9, 0.095], [0.5, 0.104], [0, 0.106]]), m);
+    add(crown(H, [[1.62, -0.034], [1.55, -0.03], [1.04, -0.002], [1.0, 0.01], [0.97, 0.07], [0.9, 0.095], [0.5, 0.104], [0, 0.106]]), m);
   } else if (id === 'beanie') {
     const m = std(color, 0.95, { map: knit() });
-    add(crown([[1.05, -0.012], [1.07, 0.02], [1.05, 0.042], [1.0, 0.05], [0.96, 0.075], [0.84, 0.1], [0.62, 0.12], [0.3, 0.133], [0, 0.136]]), m);
+    add(crown(H, [[1.05, -0.012], [1.07, 0.02], [1.05, 0.042], [1.0, 0.05], [0.96, 0.075], [0.84, 0.1], [0.62, 0.12], [0.3, 0.133], [0, 0.136]]), m);
     o.rotation.x = -0.12;
   } else {
     // straw: a wide brim and a low crown with a dark band
     const m = std(color, 0.8, { map: straw(), side: THREE.DoubleSide });
-    add(crown([[2.05, -0.03], [1.9, -0.02], [1.3, -0.005], [1.02, 0.0], [1.0, 0.012], [0.97, 0.08], [0.9, 0.1], [0.5, 0.11], [0, 0.112]], 36), m);
-    add(crown([[1.012, 0.008], [1.0, 0.035]]), std('#4a2a18', 0.7));
+    add(crown(H, [[2.05, -0.03], [1.9, -0.02], [1.3, -0.005], [1.02, 0.0], [1.0, 0.012], [0.97, 0.08], [0.9, 0.1], [0.5, 0.11], [0, 0.112]], 36), m);
+    add(crown(H, [[1.012, 0.008], [1.0, 0.035]]), std('#4a2a18', 0.7));
   }
   return o;
 }
 
 /** Sunglasses: two dark lenses, the frame round them, a bridge and the arms back to the ears. */
-export function glassesMesh(id: string): THREE.Object3D {
+export function glassesMesh(id: string, H: HeadFit = CHENYE_HEAD): THREE.Object3D {
   const o = new THREE.Group();
   o.name = `wear:glasses:${id}`;
   const aviator = id === 'aviator';
@@ -121,35 +124,35 @@ export function glassesMesh(id: string): THREE.Object3D {
       let x = Math.cos(a), y = Math.sin(a);
       if (aviator) { x *= 0.027; y = y > 0 ? y * 0.018 : y * 0.024; x += side * (y < 0 ? 0.004 * (-y / 0.024) : 0) * -1; }
       else { x *= 0.022; y *= 0.022; }
-      pts.push(new THREE.Vector3(HEAD.cx + side * HEAD.eyeX + x, HEAD.eyeY + y + (aviator ? 0.002 : 0), HEAD.faceZ - 0.004 * Math.abs(x) / 0.027));
+      pts.push(new THREE.Vector3(H.cx + side * H.eyeX + x, H.eyeY + y + (aviator ? 0.002 : 0), H.faceZ - 0.004 * Math.abs(x) / 0.027));
     }
     const shape = new THREE.Shape(pts.map((p) => new THREE.Vector2(p.x, p.y)));
     const lens = new THREE.Mesh(new THREE.ShapeGeometry(shape, 12), lensMat);
-    lens.position.z = HEAD.faceZ - 0.001;
+    lens.position.z = H.faceZ - 0.001;
     o.add(lens);
     const rim = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 48, aviator ? r : r * 1.8, 5, true), frame);
     o.add(rim);
     // the arm: from the lens's outer edge back over the ear
-    const ex = HEAD.cx + side * (HEAD.eyeX + (aviator ? 0.027 : 0.022));
+    const ex = H.cx + side * (H.eyeX + (aviator ? 0.027 : 0.022));
     const arm = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(ex, HEAD.eyeY + 0.006, HEAD.faceZ - 0.004),
-      new THREE.Vector3(HEAD.cx + side * HEAD.earX, HEAD.eyeY + 0.008, HEAD.faceZ - 0.04),
-      new THREE.Vector3(HEAD.cx + side * HEAD.earX, HEAD.eyeY + 0.004, HEAD.earZ + 0.01),
-      new THREE.Vector3(HEAD.cx + side * (HEAD.earX - 0.004), HEAD.eyeY - 0.012, HEAD.earZ - 0.012),
+      new THREE.Vector3(ex, H.eyeY + 0.006, H.faceZ - 0.004),
+      new THREE.Vector3(H.cx + side * H.earX, H.eyeY + 0.008, H.faceZ - 0.04),
+      new THREE.Vector3(H.cx + side * H.earX, H.eyeY + 0.004, H.earZ + 0.01),
+      new THREE.Vector3(H.cx + side * (H.earX - 0.004), H.eyeY - 0.012, H.earZ - 0.012),
     ]);
     o.add(new THREE.Mesh(new THREE.TubeGeometry(arm, 16, r * 1.3, 5, false), frame));
   }
   const bridge = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(HEAD.cx - HEAD.eyeX + 0.02, HEAD.eyeY + 0.01, HEAD.faceZ),
-    new THREE.Vector3(HEAD.cx, HEAD.eyeY + 0.014, HEAD.faceZ + 0.003),
-    new THREE.Vector3(HEAD.cx + HEAD.eyeX - 0.02, HEAD.eyeY + 0.01, HEAD.faceZ),
+    new THREE.Vector3(H.cx - H.eyeX + 0.02, H.eyeY + 0.01, H.faceZ),
+    new THREE.Vector3(H.cx, H.eyeY + 0.014, H.faceZ + 0.003),
+    new THREE.Vector3(H.cx + H.eyeX - 0.02, H.eyeY + 0.01, H.faceZ),
   ]);
   o.add(new THREE.Mesh(new THREE.TubeGeometry(bridge, 8, r * 1.2, 5, false), frame));
   if (aviator) {
     const top = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(HEAD.cx - HEAD.eyeX - 0.012, HEAD.eyeY + 0.021, HEAD.faceZ - 0.001),
-      new THREE.Vector3(HEAD.cx, HEAD.eyeY + 0.022, HEAD.faceZ + 0.002),
-      new THREE.Vector3(HEAD.cx + HEAD.eyeX + 0.012, HEAD.eyeY + 0.021, HEAD.faceZ - 0.001),
+      new THREE.Vector3(H.cx - H.eyeX - 0.012, H.eyeY + 0.021, H.faceZ - 0.001),
+      new THREE.Vector3(H.cx, H.eyeY + 0.022, H.faceZ + 0.002),
+      new THREE.Vector3(H.cx + H.eyeX + 0.012, H.eyeY + 0.021, H.faceZ - 0.001),
     ]);
     o.add(new THREE.Mesh(new THREE.TubeGeometry(top, 10, r, 5, false), frame));
   }
@@ -172,7 +175,7 @@ function hangOn(hero: Hero, name: string, obj: THREE.Object3D): boolean {
  * from the same colour boxes cast.json recolours them by; the striped shirt is in neither): each part to its colour, its
  * shading kept as each pixel's luminance against the part's own colour (what pack.mjs left it). null keeps a part.
  */
-export function recolorSuit(src: CanvasImageSource & { width: number; height: number }, mask: ImageData, jacket: string | null, pants: string | null): HTMLCanvasElement | null {
+export function recolorSuit(src: CanvasImageSource & { width: number; height: number }, mask: ImageData, jacket: string | null, pants: string | null, base: SuitBase = CHENYE_SUIT): HTMLCanvasElement | null {
   const w = src.width, h = src.height;
   if (!w || !h || mask.width !== w || mask.height !== h) return null;
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -189,10 +192,10 @@ export function recolorSuit(src: CanvasImageSource & { width: number; height: nu
     if (d[i + 2] > d[i] + 12 && d[i + 2] > 40) { blueY += y; blueN++; }
   }
   const flipped = blueN > 0 && blueY / blueN < h / 2;
-  // the parts' own colours (cast.json recolours the suit to these), 0..255 sRGB
-  const JACKET = lum(0x25, 0x26, 0x2a), PANTS = lum(0x24, 0x31, 0x4a);
   // '#rrggbb' as the texture's own sRGB bytes (a THREE.Color would be linear)
   const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  // the parts' own colours (cast.json recolours the suit to these), 0..255 sRGB
+  const JACKET = lum(...(rgb(base.jacket) as [number, number, number])), PANTS = lum(...(rgb(base.pants) as [number, number, number]));
   const J = jacket ? rgb(jacket) : null, P = pants ? rgb(pants) : null;
   for (let y = 0; y < h; y++) {
     const my = flipped ? h - 1 - y : y;
@@ -211,6 +214,10 @@ export function recolorSuit(src: CanvasImageSource & { width: number; height: nu
   g.putImageData(img, 0, 0);
   return c;
 }
+
+/** The colours a model's suit was baked in (scripts/characters/cast.json `look.recolor`), '#rrggbb'. */
+export interface SuitBase { jacket: string; pants: string }
+export const CHENYE_SUIT: SuitBase = { jacket: '#25262a', pants: '#24314a' };
 
 /** The suit's mask at `w` x `h` (the texture's size), loaded once. */
 let maskP: Promise<HTMLImageElement> | null = null;
@@ -234,7 +241,10 @@ function suitMask(w: number, h: number): Promise<ImageData | null> {
 /** What is on a model now, so a change only redoes its part. */
 interface Dressed { hat: string | null; glasses: string | null; jacket: string | null; pants: string | null; hair: string | null }
 
-/** Puts a `Wear` on one model (the player's Chen Ye): hats and glasses on the head bone, the suit and hair recoloured. */
+/**
+ * Puts a `Wear` on one model (the player's: Chen Ye, or another persona in the same MakeHuman suit - one mask fits them
+ * all, it is in the suit's UV): hats and glasses on the head bone, the suit and hair recoloured.
+ */
 export class Wardrobe {
   private hat: THREE.Object3D | null = null;
   private glasses: THREE.Object3D | null = null;
@@ -245,7 +255,7 @@ export class Wardrobe {
   private hair: THREE.MeshPhysicalMaterial[] = [];
   private hairBase: THREE.Color | null = null;
 
-  constructor(private readonly hero: Hero) {
+  constructor(private readonly hero: Hero, private readonly head: HeadFit = CHENYE_HEAD, private readonly base: SuitBase = CHENYE_SUIT) {
     hero.root.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh || Array.isArray(m.material)) return;
@@ -269,12 +279,12 @@ export class Wardrobe {
     const hat = w.hat ? `${w.hat}|${w.hatColor ?? ''}` : null;
     if (hat !== this.now.hat) {
       if (this.hat) { this.hat.removeFromParent(); dispose(this.hat); this.hat = null; }
-      if (w.hat) { const h = hatMesh(w.hat, w.hatColor ?? '#333333'); if (hangOn(this.hero, 'Head', h)) this.hat = h; }
+      if (w.hat) { const h = hatMesh(w.hat, w.hatColor ?? '#333333', this.head); if (hangOn(this.hero, 'Head', h)) this.hat = h; }
       this.now.hat = hat;
     }
     if (w.glasses !== this.now.glasses) {
       if (this.glasses) { this.glasses.removeFromParent(); dispose(this.glasses); this.glasses = null; }
-      if (w.glasses) { const g = glassesMesh(w.glasses); if (hangOn(this.hero, 'Head', g)) this.glasses = g; }
+      if (w.glasses) { const g = glassesMesh(w.glasses, this.head); if (hangOn(this.hero, 'Head', g)) this.glasses = g; }
       this.now.glasses = w.glasses ?? null;
     }
     if ((w.jacket ?? null) !== this.now.jacket || (w.pants ?? null) !== this.now.pants) {
@@ -297,7 +307,7 @@ export class Wardrobe {
     void suitMask(src.width, src.height).then((mask) => {
       // a later change came first
       if (!mask || n !== this.paints) return;
-      const c = recolorSuit(src, mask, jacket, pants);
+      const c = recolorSuit(src, mask, jacket, pants, this.base);
       if (!c) return;
       const t = new THREE.CanvasTexture(c);
       t.flipY = orig.flipY; t.colorSpace = orig.colorSpace; t.wrapS = orig.wrapS; t.wrapT = orig.wrapT;

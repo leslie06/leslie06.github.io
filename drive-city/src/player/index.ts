@@ -17,6 +17,7 @@ import type { Look } from '../character/Body';
 import { Hero } from '../character/hero/Hero';
 import { CAST_ON, castModel } from '../character/Cast';
 import { Wardrobe, wearOnLook } from '../character/hero/Wear';
+import { PERSONA, personaPref, wearFor, type Persona } from './Persona';
 import type { RenderSystem } from '../render/RenderSystem';
 
 /** The player: a Beijing cabbie in a slate jacket over a white tee. */
@@ -59,12 +60,36 @@ export async function install(engine: Engine): Promise<void> {
   const baseLook = { ...look, shirt: look.shirt.clone(), pants: look.pants.clone(), hair: look.hair.clone() };
   const oldHero = () => Hero.load(`${import.meta.env.BASE_URL}models/hero/`, look)
     .then((h) => { engine.get<RenderSystem>('render')?.prepare(h.root); engine.scene.add(h.root); hero = h; });
-  const heroReady: Promise<void> = new URLSearchParams(location.search).get('hero') === '0' ? Promise.resolve()
-    // Chen Ye, the realistic cast's model (character/Cast.ts); the old placeholder with ?cast=0 or if his fails
-    : (CAST_ON ? castModel(engine, 'chenye', look).then((h) => { hero = h; foot.getupSecs = h.getupSecs ?? 0.9; wardrobe = new Wardrobe(h); wardrobe.apply(wear); })
+  // who the player is (player/Persona.ts: 陈野 or 夜班司机, picked on the title and the pause screen): their model, and
+  // what they wear unless the player chose otherwise
+  let persona: Persona = PERSONA[personaPref.value];
+  const worn = (): Wear => wearFor(persona, wear);
+  let loads = 0;
+  const loadPersona = (p: Persona): Promise<void> => {
+    const n = ++loads;
+    return castModel(engine, p.model, look).then((h) => {
+      // a later pick came in first
+      if (n !== loads) { h.root.removeFromParent(); return; }
+      // the old one is only taken out (not disposed: core/Assets.compact has released its textures' sources, and a pick
+      // back would load the file again anyway)
+      hero?.root.removeFromParent();
+      hero = h; foot.getupSecs = h.getupSecs ?? 0.9;
+      wardrobe = new Wardrobe(h, p.head, p.suit); wardrobe.apply(worn());
+    });
+  };
+  const heroOn = new URLSearchParams(location.search).get('hero') !== '0';
+  wearOnLook(look, worn(), baseLook);
+  const heroReady: Promise<void> = !heroOn ? Promise.resolve()
+    // the persona's model from the realistic cast (character/Cast.ts); the old placeholder with ?cast=0 or if it fails
+    : (CAST_ON ? loadPersona(persona)
       .catch((e) => { console.warn('cast model failed to load; the old player model instead', e); return oldHero(); })
       : oldHero())
     .catch((e) => console.warn('hero model failed to load; drawing the player with the crowd', e));
+  personaPref.onChange((id) => {
+    persona = PERSONA[id];
+    wearOnLook(look, worn(), baseLook);
+    if (heroOn && CAST_ON) loadPersona(persona).catch((e) => console.warn(`persona ${id} failed to load`, e));
+  });
   let mode: 'driving' | 'onfoot' = 'driving';
   let health = 100, hurtT = 99, wastedT = -1;
   const banner = new Banner();
@@ -263,8 +288,8 @@ export async function install(engine: Engine): Promise<void> {
     offer(o) { offers.push(o); },
     dress(w) {
       wear = { ...w };
-      wardrobe?.apply(wear);
-      wearOnLook(look, wear, baseLook);
+      wardrobe?.apply(worn());
+      wearOnLook(look, worn(), baseLook);
       engine.events.emit('player:dress', { wear });
     },
     get wear() { return wear; },
