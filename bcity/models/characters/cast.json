@@ -224,8 +224,8 @@
         }
       }
     },
-    "cabbie": {
-      "file": "cabbie.glb"
+    "taxidriver": {
+      "file": "taxidriver.glb"
     }
   }
 }
