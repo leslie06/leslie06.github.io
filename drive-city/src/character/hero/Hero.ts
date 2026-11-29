@@ -97,6 +97,18 @@ const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.
  * fabric sheen, shoes a little glossy.
  */
 function physical(src: THREE.MeshStandardMaterial, name: string, o: AuthoredOpts): THREE.MeshPhysicalMaterial {
+  // A model of its own with full PBR maps (2026-11-29: an AI-generated one, skin, clothes and sunglasses in one
+  // texture, rigged by scripts/blender/characters/rig_fbx.py): its own metalness and roughness, nothing added
+  if (src.metalnessMap || src.roughnessMap) {
+    const p = new THREE.MeshPhysicalMaterial({
+      name: src.name, map: src.map, normalMap: src.normalMap, color: src.color.clone(),
+      metalnessMap: src.metalnessMap, roughnessMap: src.roughnessMap, metalness: src.metalness, roughness: src.roughness,
+    });
+    if (src.normalMap) p.normalScale.copy(src.normalScale);
+    p.userData.wet = true; p.userData.snow = 0;
+    src.dispose();
+    return p;
+  }
   const card = /short|bob|long|ponytail|braid|afro|eyebrow|eyelash/i.test(name);
   const kind = /eyelash|eyebrow/i.test(name) ? 'brow' : card ? 'hair' : /body|skin/i.test(name) ? 'skin'
     : /low-poly|high-poly|eye/i.test(name) ? 'eye' : /shoe|boot/i.test(name) ? 'shoes' : 'cloth';

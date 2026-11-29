@@ -16,7 +16,7 @@ describe('personas', () => {
   });
 
   it('the player\'s own wear goes over the persona\'s; what they left unset keeps it', () => {
-    const cab = PERSONA.cabbie;
+    const cab = { ...PERSONA.cabbie, wear: { glasses: 'aviator' } };
     expect(wearFor(cab, {}).glasses).toBe('aviator');
     expect(wearFor(cab, { glasses: null, hat: 'cap' })).toEqual({ glasses: 'aviator', hat: 'cap' });
     expect(wearFor(cab, { glasses: 'round' }).glasses).toBe('round');

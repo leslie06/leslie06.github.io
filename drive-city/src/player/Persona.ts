@@ -5,8 +5,9 @@ import { CHENYE_HEAD, CHENYE_SUIT, type HeadFit, type SuitBase } from '../charac
  * 选主角（2026-11-29，「我想做一个出租车司机的人物角色，用户进入游戏可以选择这个角色」）：标题画面和暂停菜单的「角色」，
  * 存在本地，换了当场换模型（player/index.ts）。只换外形：剧情、存档、对话里的名字都不变。
  * - chenye 陈野：原来的主角。
- * - cabbie 夜班司机：七十年代出租车司机的打扮——橄榄绿野战夹克、条纹衬衫、牛仔裤、往后梳的头发、飞行员墨镜。脸是 MPFB
- *   通用参数捏的，不照任何真人（scripts/characters/cast.json 的 cabbie）。
+ * - cabbie 夜班司机：用户自己用 AI 生成的模型（2026-11-29，art/characters/taxi_driver.fbx：莫西干头、飞行员墨镜、M-65
+ *   野战夹克、牛仔裤、工装靴），scripts/blender/characters/rig_fbx.py 绑上游戏的骨架，public/models/characters/taxidriver.glb。
+ *   墨镜是模型自带的。
  * `?persona=cabbie` 临时指定（不存）。
  */
 export const PERSONAS = ['chenye', 'cabbie'] as const;
@@ -32,11 +33,13 @@ export const PERSONA: Record<PersonaId, Persona> = {
     wear: {},
   },
   cabbie: {
-    id: 'cabbie', model: 'cabbie',
-    // headm.mjs: eyes 1.8 cm lower than Chen Ye's, forehead 0.4 cm further out, the band 1.2 cm further forward
-    head: { cx: 0, cy: 1.676, cz: 0.043, rx: 0.096, rz: 0.112, eyeY: 1.636, eyeX: 0.033, faceZ: 0.163, earX: 0.080, earZ: 0.042 },
+    id: 'cabbie', model: 'taxidriver',
+    // measured off the rigged model's slices (the glasses' middle 1.655 m up; the skull 19 cm deep, 15 wide at the band)
+    head: { cx: 0, cy: 1.695, cz: 0.047, rx: 0.077, rz: 0.097, eyeY: 1.655, eyeX: 0.033, faceZ: 0.15, earX: 0.085, earZ: 0.04 },
+    // one PBR texture, no MakeHuman suit: the clothes shop's jacket and trouser colours do not apply (no suit material)
     suit: { jacket: '#3d3e27', pants: '#34425c' },
-    wear: { glasses: 'aviator' },
+    // the sunglasses are part of the model
+    wear: {},
   },
 };
 

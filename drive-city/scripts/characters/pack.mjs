@@ -66,7 +66,9 @@ await applyLook(doc, look);
 await doc.transform(
   dedup(), prune({ keepLeaves: false }),
   textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [1024, 1024], pattern: new RegExp(`^(${[...skinTex].map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') || '$^'})$`) }),
-  textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [512, 512], pattern: new RegExp(`^(?!(${[...skinTex].map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') || '$^'})$).*`) }),
+  // `.+`, not `.*`: textureCompress tests the name and the URI, and a glb's URI is '' - which `.*` matched, so until
+  // 2026-11-29 the skin went down to 512 here too (every character packed before then has 512 textures)
+  textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [512, 512], pattern: new RegExp(`^(?!(${[...skinTex].map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') || '$^'})$).+`) }),
   meshopt({ encoder: MeshoptEncoder, level: 'medium' }),
 );
 fs.mkdirSync(path.dirname(dst), { recursive: true });
