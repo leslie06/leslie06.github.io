@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apply, DEVICE_KEYS, fingerprint, meaningful, serialise, snapshot, summary } from './CloudSave';
+import { apply, DEVICE_KEYS, fingerprint, meaningful, poorer, serialise, snapshot, summary } from './CloudSave';
 
 /** A localStorage stand-in. */
 function store(init: Record<string, string>) {
@@ -41,5 +41,17 @@ describe('cloud saves', () => {
     expect(meaningful({ 'drivecity.pid': '"abc"', 'drivecity.jumps.v1': '[]', 'drivecity.intro.v1': '1' })).toBe(false);
     expect(meaningful({ 'drivecity.cash': '5' })).toBe(true);
     expect(summary({ 'drivecity.campaign.v1': 'not json' }).chapters).toBe(0);
+  });
+
+  it('a save with clearly less progress is poorer (the conflict dialog asks twice before it replaces the other)', () => {
+    const rich = { chapters: 3, cash: 600000, car: true, keys: 80, secs: 40000 };
+    expect(poorer({ ...rich, cash: 20000 }, rich)).toBe(true);
+    expect(poorer(rich, { ...rich, cash: 20000 })).toBe(false);
+    expect(poorer({ ...rich, chapters: 2 }, rich)).toBe(true);
+    expect(poorer({ ...rich, secs: 20000 }, rich)).toBe(true);
+    // a little less is not "clearly less": spent some, played a bit less
+    expect(poorer({ ...rich, cash: 590000, secs: 39000 }, rich)).toBe(false);
+    expect(poorer({ ...rich, cash: 3000 }, { ...rich, cash: 7000 })).toBe(false);
+    expect(poorer({ ...rich, secs: 300 }, { ...rich, secs: 800 })).toBe(false);
   });
 });

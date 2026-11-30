@@ -1,6 +1,7 @@
 import './core/Polyfill';
 import { Engine } from './core/Engine';
 import { t } from './core/I18n';
+import { installTabGuard } from './core/TabGuard';
 import { afterTitle, boot as bootBar } from './core/Boot';
 import { installShotMode, shotMode } from './debug/ShotMode';
 import { Diagnostics } from './debug/Diagnostics';
@@ -122,6 +123,8 @@ async function boot() {
   const loading = document.getElementById('loading');
   if (loading) loading.querySelector('b')!.textContent = t('title.loading');
   const engine = new Engine(container);
+  // one game page at a time: an older page stops and saves nothing (core/TabGuard.ts)
+  installTabGuard(engine);
   // The Blender car bodies are their own chunks (~1.3 MB gzipped): fetched alongside the physics, render and city
   // setup, needed from the vehicle on (and by the yard's parked coach). Awaiting them before the city serialised
   // the two downloads: +12 s to playable at 500 KB/s.

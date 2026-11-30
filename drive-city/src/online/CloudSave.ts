@@ -50,3 +50,14 @@ export function meaningful(s: Snapshot): boolean {
   return m.chapters > 0 || m.cash > 0 || m.car;
 }
 
+
+/**
+ * `a` has clearly less progress than `b`: fewer chapters, under half the money (and at least ¥5,000 less), or a fifth
+ * less play time (and at least 10 minutes). Replacing `b` with `a` loses that, so the conflict dialog asks twice
+ * (2026-11-30, 「我以前的资产有60多万，现在怎么变成两万了？」「我登过几个电脑，可能是覆盖了」).
+ */
+export function poorer(a: Summary, b: Summary): boolean {
+  return a.chapters < b.chapters
+    || (a.cash < b.cash / 2 && b.cash - a.cash >= 5000)
+    || (a.secs < b.secs * 0.8 && b.secs - a.secs >= 600);
+}

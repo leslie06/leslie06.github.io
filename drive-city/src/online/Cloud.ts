@@ -1,5 +1,6 @@
 import type { Engine, System } from '../core/Engine';
 import { statsEndpoint } from './Leaderboard';
+import { tabStale } from '../core/TabGuard';
 import { ACCT, SYNC, apply, fingerprint, meaningful, parse, serialise, snapshot, summary, type Snapshot, type Summary } from './CloudSave';
 
 export { DEVICE_KEYS, snapshot, apply, serialise, fingerprint, summary, meaningful } from './CloudSave';
@@ -120,7 +121,7 @@ export function install(engine: Engine): CloudApi {
 
   /** The local save up (if changed), on the version last synced; `force` over whatever is there. */
   const push = async (force = false, keepalive = false) => {
-    if (!acct || busy || conflict) return;
+    if (!acct || busy || conflict || tabStale()) return;
     const text = local(), fp = fingerprint(text);
     if (!force && sync && sync.fp === fp) { set('ok'); return; }
     busy = true; set('syncing');
@@ -133,7 +134,7 @@ export function install(engine: Engine): CloudApi {
   };
   /** The cloud's save: the same as here, newer and nothing changed here (taken, reload), or a conflict. */
   const pull = async (fresh = false) => {
-    if (!acct || busy) return;
+    if (!acct || busy || tabStale()) return;
     busy = true; set('syncing');
     const r = await call('/save/get', { t: acct.token });
     busy = false;

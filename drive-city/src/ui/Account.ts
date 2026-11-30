@@ -1,7 +1,7 @@
 import type { Engine } from '../core/Engine';
 import { lang, onLangChange, t, type TKey } from '../core/I18n';
 import type { CloudApi } from '../online/Cloud';
-import type { Summary } from '../online/CloudSave';
+import { poorer, type Summary } from '../online/CloudSave';
 import { C, F, css, el } from './theme';
 import { formatPlaytime, readPlaytime } from './PlayTime';
 
@@ -34,6 +34,9 @@ css(`
 .acct .side h3{margin:0 0 8px;font:800 13px/1 ${F.ui};color:${C.yellow}}
 .acct .side div{font:600 13px/1.7 ${F.ui}}
 .acct .side .when{color:${C.muted};font-size:12px}
+.acct .side.more{border-color:${C.yellow}}
+.acct .side .tag{display:inline-block;margin-bottom:4px;padding:0 6px;border-radius:4px;background:${C.yellow};color:${C.ink};font:800 11px/1.6 ${F.ui}}
+.acct .warn{margin-top:14px;padding:10px 12px;border-radius:8px;background:rgba(230,80,60,.18);border:1px solid rgba(230,80,60,.6);font:600 13px/1.6 ${F.ui}}
 `);
 
 /** A time in the game's language (the browser's own locale may be another). */
@@ -218,20 +221,39 @@ export class AccountPanel {
     if (!k) { this.view = c.user ? 'me' : 'login'; this.build(); return; }
     el('div', 'st', b).textContent = t('acct.conflictNote');
     const pair = el('div', 'pair', b);
-    const side = (title: TKey, s: Summary, when: string) => {
-      const d = el('div', 'side', pair);
+    // the side with clearly more progress is marked; picking the other asks again (a save of ¥20,000 from another computer
+    // replaced one of ¥600,000 - 2026-11-30)
+    const localLess = poorer(k.local, k.cloud), cloudLess = poorer(k.cloud, k.local);
+    const side = (title: TKey, s: Summary, when: string, more: boolean) => {
+      const d = el('div', more ? 'side more' : 'side', pair);
       el('h3', '', d).textContent = t(title);
+      if (more) el('div', 'tag', d).textContent = t('acct.more');
       el('div', '', d).textContent = t('acct.chapters', { n: s.chapters });
       el('div', '', d).textContent = `¥${s.cash.toLocaleString()}`;
       el('div', '', d).textContent = t(s.car ? 'acct.car' : 'acct.noCar');
       el('div', '', d).textContent = t('pause.playtime', { time: formatPlaytime(s.secs) });
       if (when) el('div', 'when', d).textContent = when;
     };
-    side('acct.local', k.local, '');
-    side('acct.cloud', k.cloud, k.cloudTs ? t('acct.savedAt', { when: when(k.cloudTs) }) : '');
-    const keepCloud = el('button', 'go', b); keepCloud.textContent = t('acct.keepCloud');
-    keepCloud.addEventListener('click', () => k.resolve('cloud'));
-    const keepLocal = el('button', 'alt', b); keepLocal.textContent = t('acct.keepLocal');
-    keepLocal.addEventListener('click', () => { k.resolve('local'); this.view = 'me'; this.build(); });
+    side('acct.local', k.local, '', cloudLess && !localLess);
+    side('acct.cloud', k.cloud, k.cloudTs ? t('acct.savedAt', { when: when(k.cloudTs) }) : '', localLess && !cloudLess);
+    const done = (keep: 'local' | 'cloud') => { k.resolve(keep); if (keep === 'local') { this.view = 'me'; this.build(); } };
+    const buttons = el('div', '', b);
+    const pick = (keep: 'local' | 'cloud') => {
+      const lose = keep === 'local' ? (localLess ? k.cloud : null) : (cloudLess ? k.local : null);
+      if (!lose) { done(keep); return; }
+      // the poorer one: say what goes, and ask again
+      buttons.textContent = '';
+      el('div', 'warn', buttons).textContent = t(keep === 'local' ? 'acct.sureLocal' : 'acct.sureCloud', {
+        cash: `¥${lose.cash.toLocaleString()}`, n: lose.chapters, time: formatPlaytime(lose.secs),
+      });
+      const yes = el('button', 'alt', buttons); yes.textContent = t('acct.sureYes');
+      yes.addEventListener('click', () => done(keep));
+      const back = el('button', 'go', buttons); back.textContent = t('acct.sureBack');
+      back.addEventListener('click', () => this.build());
+    };
+    const keepCloud = el('button', 'go', buttons); keepCloud.textContent = t('acct.keepCloud');
+    keepCloud.addEventListener('click', () => pick('cloud'));
+    const keepLocal = el('button', 'alt', buttons); keepLocal.textContent = t('acct.keepLocal');
+    keepLocal.addEventListener('click', () => pick('local'));
   }
 }
