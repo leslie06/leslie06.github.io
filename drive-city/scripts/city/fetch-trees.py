@@ -35,6 +35,8 @@ if '--box' in args:
     W, S, E, N = BOX
 SPACING = float(args[0]) if args else 7.0
 TILES = ['data/chm-132100121.tif', 'data/chm-132100103.tif']
+# 这两块只到东经 116.71875；通燕高速往东（2026-11-30）要东边那两块
+if BOX is not None and BOX[2] > 116.71875: TILES += ['data/chm-132100130.tif', 'data/chm-132100112.tif']
 CHM_URL = 'https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/alsgedi_global_v6_float/chm/'
 TILES = [t if os.path.exists(t) else '/vsicurl/' + CHM_URL + t.split('chm-')[1] for t in TILES]
 LAT0, LON0, R = 39.90883, 116.39757, 6378137.0

@@ -55,6 +55,8 @@ function classify(t, ha) {
   if (t.landuse === 'residential') return ha > 0.3 ? [C.resid, 3] : null;
   if (t.office || t.building === 'office' || t.building === 'commercial') return [C.office, ha > 0.8 ? 2 : 3];
   if (t.building === 'retail') return [C.mall, 2];
+  // 通州万达广场（2026-11-30，「G103到通州万达」）在 OSM 里只是一块 landuse=retail：名字像商场的零售用地也算商场
+  if (t.landuse === 'retail' && /购物中心|广场$|商城|百货|万达|奥莱|奥特莱斯/.test(t.name)) return [C.mall, ha > 2 ? 1 : 2];
   return null;
 }
 

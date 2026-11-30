@@ -49,6 +49,23 @@ if (!fs.existsSync(filtered) || fs.statSync(filtered).mtimeMs < fs.statSync(PBF)
 }
 
 // OPL escapes anything but plain characters as %<hex codepoint>%.
+// 过了省界的框（2026-11-30 通燕高速到燕郊，region.mjs `also`）：北京的提取在京冀界上截断，同一个框再从河北的提取里切一份，
+// 写成 chunk-<tag>1-0.json。build.mjs 按编号读，同一个元素先读到北京那份就不换。
+const filteredOf = new Map([[PBF, filtered]]);
+function filteredFor(src) {
+  const pbf = path.resolve(src);
+  if (!filteredOf.has(pbf)) {
+    if (!fs.existsSync(pbf)) throw new Error(`no ${pbf}`);
+    const out = path.join(TMP, `filtered-${path.basename(pbf, '.osm.pbf')}.osm.pbf`);
+    if (!fs.existsSync(out) || fs.statSync(out).mtimeMs < fs.statSync(pbf).mtimeMs) {
+      console.log(`tags-filter ${path.basename(pbf)} ...`);
+      osmium('tags-filter', pbf, ...FILTER, '-o', out, '-O');
+    }
+    filteredOf.set(pbf, out);
+  }
+  return filteredOf.get(pbf);
+}
+
 const unesc = (s) => s.replace(/%([0-9a-fA-F]+)%/g, (_, h) => String.fromCodePoint(parseInt(h, 16)));
 function tagsOf(s) {
   const t = {};
@@ -57,11 +74,11 @@ function tagsOf(s) {
 }
 const round7 = (v) => Math.round(v * 1e7) / 1e7;
 
-async function convert(tag, box) {
+async function convert(tag, box, src = filtered, part = 0) {
   const air = (box.since ?? '') >= AIR_SINCE;
-  const cut = path.join(TMP, `${tag || 'main'}.osm.pbf`);
+  const cut = path.join(TMP, `${tag || 'main'}${part ? part : ''}.osm.pbf`);
   // smart: ways whole, and multipolygon / building relations with all their members.
-  osmium('extract', '-b', `${box.w},${box.s},${box.e},${box.n}`, '-s', 'smart', '-S', 'types=multipolygon,building', filtered, '-o', cut, '-O');
+  osmium('extract', '-b', `${box.w},${box.s},${box.e},${box.n}`, '-s', 'smart', '-S', 'types=multipolygon,building', src, '-o', cut, '-O');
   const coords = new Map(), wayNodes = new Map(), elements = [], relsRaw = [];
   const opl = spawn('osmium', ['cat', cut, '-f', 'opl,add_metadata=false', '-o', '-']);
   const lines = readline.createInterface({ input: opl.stdout, crlfDelay: Infinity });
@@ -99,8 +116,8 @@ async function convert(tag, box) {
     });
     elements.push({ type: 'relation', id: r.id, members, tags: r.tags });
   }
-  const file = path.join(OUT, `chunk-${tag}0-0.json`);
-  const text = JSON.stringify({ version: 0.6, generator: `osmium extract of ${path.basename(PBF)}`, osm3s: { timestamp_osm_base: stamp }, elements });
+  const file = path.join(OUT, `chunk-${tag}${part}-0.json`);
+  const text = JSON.stringify({ version: 0.6, generator: `osmium extract of ${path.basename(part ? box.also : PBF)}`, osm3s: { timestamp_osm_base: stamp }, elements });
   fs.writeFileSync(file, text);
   const count = { node: 0, way: 0, relation: 0 };
   for (const e of elements) count[e.type]++;
@@ -119,7 +136,10 @@ if (old.some((f) => !head(f).includes('osmium extract'))) {
 
 console.log(`${path.basename(PBF)}, data as of ${stamp}`);
 await convert('', BBOX);
-for (const box of EXTRA) await convert(box.tag, box);
+for (const box of EXTRA) {
+  await convert(box.tag, box);
+  if (box.also) await convert(box.tag, box, filteredFor(box.also), 1);
+}
 // The map's places: points and areas (osmium assembles the multipolygons), over the regions' box.
 const POI = [
   'n/railway=station,halt', 'nwr/public_transport=station',
@@ -127,7 +147,7 @@ const POI = [
   'nwr/shop=mall,department_store', 'nwr/tourism=hotel,attraction,museum,theme_park,zoo,gallery',
   'wr/leisure=park,stadium,sports_centre,garden', 'nwr/historic', 'n/place=suburb,quarter,neighbourhood',
   'wr/landuse=residential', 'nwr/office', 'wr/building=office,commercial,hotel,retail',
-  'wr/aeroway=terminal',
+  'wr/aeroway=terminal', 'wr/landuse=retail',
 ];
 const box = [Math.min(...REGIONS.map((r) => r.w)), Math.min(...REGIONS.map((r) => r.s)), Math.max(...REGIONS.map((r) => r.e)), Math.max(...REGIONS.map((r) => r.n))];
 const poi = path.join(TMP, 'poi.osm.pbf'), poiBox = path.join(TMP, 'poi-box.osm.pbf');

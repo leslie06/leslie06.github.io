@@ -9,6 +9,7 @@ scripts/blender/*.zip
 __pycache__/
 *.blend1
 data/*.pbf
+data/*/*.pbf
 data/*.zip
 data/*.tif
 # the NPC barks' packed sprites are source for the build (src/voice imports them), not build output

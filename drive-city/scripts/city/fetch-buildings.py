@@ -40,7 +40,9 @@ if '--box' in args:
     W, S, E, N = BOX
     OLD_S = -1  # append mode
     ONLY = (f' AND NOT ({{x0}} > {OLD[0]} AND {{x1}} < {OLD[2]} AND {{y0}} > {OLD[1]} AND {{y1}} < {OLD[3]})')
-OVERTURE = 's3://overturemaps-us-west-2/release/2026-09-23.1/theme=buildings/type=building/*'
+# S3 上只留最近两三个版本：老框用的 2026-09-23.1 已经撤了，通州那次（2026-11-30）用 OVERTURE_RELEASE=2026-11-18.0。
+RELEASE = os.environ.get('OVERTURE_RELEASE', '2026-09-23.1')
+OVERTURE = f's3://overturemaps-us-west-2/release/{RELEASE}/theme=buildings/type=building/*'
 OUT = '.cache/buildings'
 os.makedirs(OUT, exist_ok=True)
 
@@ -83,7 +85,7 @@ def overture():
       SELECT ST_AsGeoJSON(geometry) FROM read_parquet('{OVERTURE}', hive_partitioning=1)
       WHERE bbox.xmin > {W} AND bbox.xmax < {E} AND bbox.ymin > {S} AND bbox.ymax < {N}{only('bbox.xmin', 'bbox.xmax', 'bbox.ymin', 'bbox.ymax')}
         AND sources[1].dataset <> 'OpenStreetMap'""").fetchall()
-    write('clsm.json', {'src': 'Overture 2026-09-23.1 buildings, non-OSM (CLSM, Shi et al. 2023, CC BY 4.0)', 'p': [r for (g,) in rows for r in rings(g)]})
+    write('clsm.json', {'src': f'Overture {RELEASE} buildings, non-OSM (CLSM, Shi et al. 2023, CC BY 4.0)', 'p': [r for (g,) in rows for r in rings(g)]})
     print(f'  {time.time() - t0:.0f} s')
 
 

@@ -254,6 +254,13 @@ for (const w of ways) {
   const info = w.tags && roadInfo(w.tags);
   if (!info || !w.geometry || w.geometry.length < 2) continue;
   if (AIR.dropRoad(w)) continue;
+  // 两头都在可玩区域外的隧道不建（2026-11-30 通燕高速）：东六环隧道（tunnel=yes、layer=-1 的 motorway）从 tb 框底下
+  // 南北穿过，框里只有 300 米，进不去也出不来。它按「高速路堑」算成敞口的沟，从后屯路上通燕高速的匝道横跨过去，被「并进
+  // 路堑的匝道」那条规则拉到 -6 m，通燕高速西行跟着沉下去，车撞在沟墙上。只对 11-30 起的框（老框的隧道不动）。
+  if (info.tunnel && (w._since ?? '') >= '2026-11-30') {
+    const p = proj([w.geometry[0], w.geometry.at(-1)]);
+    if (!inRegion(...p[0]) && !inRegion(...p[1])) continue;
+  }
   w._road = info;
   w._pts = proj(w.geometry);
   w._ids = w.nodes.slice();
