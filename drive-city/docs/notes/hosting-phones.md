@@ -97,3 +97,4 @@ Moved verbatim from CLAUDE.md on 2026-10-13. Dated entries say when and why (the
 
 
 - **柜台和地图的快速连续点击**（2026-11-12，「继续做吧」，名片街收尾时发现）：`Touch.ts` 的全局 `noZoom` 会取消 350 ms 内第二次 `touchend`，误吞原生 `click`——点开柜台马上买东西，按钮没有反应。现在对游戏操控区以外、明确设了 `touch-action: manipulation` 的原生按钮/链接保留 click；这些控件的双击缩放交给 CSS，操控区原来的防缩放和全局防捏合保留。`node scripts/qa/famous.mjs phone` 在 851×393 横屏验证三条街的触屏前进、开柜台后购买、离开、打开并关闭地图；390×844 竖屏重新打开柜台并点离开，无页面横向溢出、无浏览器错误。低画质与省电档一并开启；这是 Chromium 模拟，未做 iOS Safari / 安卓实机验证。
+- **我家重做上线当天 iPhone 一到家就崩**（2026-12-01，「苹果手机一直报这个错」，Chrome 的「无法打开此网页」）：新房子没有手机档，贴图在显卡里多了约 450 MB。现在手机取小一半的 `house.m.glb` 和 `lm_*.m.webp`，离家 420 米卸载。量法 `node .scratch/phone/homemem.mjs`，细节在 `docs/home-design.md`「手机」。教训：按距离才加载的大件（地标、家）都要有手机档（小贴图、走远卸载、上传后放掉几何体），上线前在手机模拟里开到跟前量一次内存。

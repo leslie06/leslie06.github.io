@@ -7,7 +7,11 @@ import { dedup, meshopt, prune, textureCompress } from '@gltf-transform/function
 import { MeshoptEncoder } from 'meshoptimizer';
 import { createIO } from '../landmarks/lib.mjs';
 
-const [, , src, dst] = process.argv;
+const [, , src, dst, mode] = process.argv;
+// --phone：手机用的那份（House.ts 在触屏设备上取 house.m.glb）：图集边长减半，外壳 512，零散的 256。
+// 电脑那份的贴图在显卡里约 350 MB，iPhone 的网页本来就贴着内存上限，一到家就被系统杀掉（2026-12-01）。
+const phone = mode === '--phone';
+const CAP = phone ? { shell: 512, furn: 256 } : { shell: 1024, furn: 512 };
 const io = await createIO();
 const doc = await io.read(src);
 // which textures the shell uses (floors, walls: seen close and tiled), and the furniture's atlases (one image a zone,
@@ -23,12 +27,13 @@ for (const mesh of doc.getRoot().listMeshes()) {
 }
 let i = 0;
 for (const t of doc.getRoot().listTextures()) t.setName(`${atlas.has(t) ? 'atlas' : big.has(t) ? 'shell' : 'furn'}_${i++}`);
+if (phone) for (const t of atlas) { const [w, h] = t.getSize(); t.setImage(await sharp(t.getImage()).resize(w >> 1, h >> 1).png().toBuffer()).setMimeType('image/png'); }
 await doc.transform(
   // keepAttributes: the second UV set is the lightmap's, and no texture in the file need use it
   dedup(), prune({ keepAttributes: true }),
   textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [4096, 4096], quality: 84, pattern: /^atlas_/ }),
-  textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [1024, 1024], quality: 82, pattern: /^shell_/ }),
-  textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [512, 512], quality: 80, pattern: /^furn_/ }),
+  textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [CAP.shell, CAP.shell], quality: 82, pattern: /^shell_/ }),
+  textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [CAP.furn, CAP.furn], quality: 80, pattern: /^furn_/ }),
   meshopt({ encoder: MeshoptEncoder, level: 'medium' }),
 );
 fs.mkdirSync(path.dirname(dst), { recursive: true });

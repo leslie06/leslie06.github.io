@@ -31,10 +31,13 @@ for f in sorted(os.listdir(src)):
     a = denoise(np.load(os.path.join(src, f)))
     if f.endswith('_night.npy'): a = a * np.array([0.86, 1.0, 1.22], dtype=np.float32)   # 灯泡烘的是 2700K 的橙色，眼睛在屋里会适应掉一半
     v = np.clip(a / S, 0, 1)
-    srgb = np.where(v <= 0.0031308, v * 12.92, 1.055 * np.power(v, 1 / 2.4) - 0.055)
-    img = Image.fromarray((srgb[::-1] * 255 + 0.5).astype(np.uint8), 'RGB')
+    enc = lambda v: Image.fromarray((np.where(v <= 0.0031308, v * 12.92, 1.055 * np.power(v, 1 / 2.4) - 0.055)[::-1] * 255 + 0.5).astype(np.uint8), 'RGB')
+    img = enc(v)
     name = f[:-4] + '.webp'
     img.save(os.path.join(dst, name), quality=90, method=6)
+    # 手机用的一半大小（House.ts 在触屏设备上取 .m.webp）：线性空间里 2×2 取平均。全尺寸的六张在显卡里 96 MB，iPhone 的网页撑不住
+    h, w = v.shape[0] // 2, v.shape[1] // 2
+    enc(v[:h * 2, :w * 2].reshape(h, 2, w, 2, 3).mean((1, 3))).save(os.path.join(dst, f[:-4] + '.m.webp'), quality=90, method=6)
     meta['maps'][f[:-4]] = name
     print(name, img.size, os.path.getsize(os.path.join(dst, name)) // 1024, 'KB', 'clipped %.2f%%' % (100 * float((a.max(2) > S).mean())))
 # 光照图的清单：<name>.lm.json（房间、碰撞体在 src/home/house.json，随主包走）。

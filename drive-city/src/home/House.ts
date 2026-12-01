@@ -5,6 +5,7 @@ import type { Engine } from '../core/Engine';
 import type { EnvUniforms } from '../game/Contracts';
 import type { RenderSystem } from '../render/RenderSystem';
 import { retry } from '../core/Retry';
+import { freeAfterUpload } from '../city/landmarks/glb/Glb';
 import HOUSE_DATA from './house.json';
 
 /**
@@ -20,6 +21,13 @@ import HOUSE_DATA from './house.json';
  * - 离家 `LOAD` 米以内才下载；`FURN` 米以外不画家具。碰撞体和能用的东西的位置在 house.json 里（开局就要，随主包走）。
  */
 const LOAD = 260, FURN = 70;
+/**
+ * 手机（触屏）：取小一半的那份（`house.m.glb`、`lm_*.m.webp`，scripts/home/pack.mjs --phone、lightmap.py），走出 UNLOAD 米就整个卸掉，
+ * 几何体上传显卡后不留内存副本。电脑那份的贴图在显卡里约 450 MB，而 iPhone 的网页本来就贴着系统的内存上限：
+ * 上线当天「苹果手机一直报这个错」（一到家网页就被系统杀掉，2026-12-01，docs/home-design.md「手机」）。
+ */
+const PHONE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const UNLOAD = 420;
 /** How much brighter the rooms are drawn than the bake says: the eye's adaptation indoors. */
 const INDOOR = 2.2, INDOOR_NIGHT = 2.4;
 /** A room's mean baked light is brought up towards TARGET (the living room's by day), by EVEN at most. */
@@ -82,6 +90,7 @@ export class House {
   private stamp = 1;
   private readonly base = `${import.meta.env.BASE_URL}models/home/`;
   private readonly centre = new THREE.Vector3();
+  private scene: THREE.Object3D | null = null;
 
   constructor(private readonly engine: Engine, private readonly root: THREE.Group, private readonly env: EnvUniforms) {
     this.group.name = 'house';
@@ -99,6 +108,7 @@ export class House {
   update(dt: number, camWorld: THREE.Vector3): void {
     this.root.getWorldPosition(this.centre);
     const d = Math.hypot(camWorld.x - (this.centre.x - 12), camWorld.z - (this.centre.z - 9));
+    if (PHONE && this.ready && d > UNLOAD && !this.swapping) this.unload();
     if (!this.ready) {
       if (!this.loading && d < LOAD) { this.loading = true; void this.load().catch((e) => { console.warn('[home] house', e); this.loading = false; }); }
       return;
@@ -119,7 +129,12 @@ export class House {
   private async texture(name: string): Promise<THREE.Texture> {
     const have = this.tex.get(name);
     if (have) return have;
-    const t = await retry(`home ${name}`, () => new THREE.TextureLoader().loadAsync(this.base + this.lm!.maps[name]));
+    const url = this.base + (PHONE ? this.lm!.maps[name].replace(/\.webp$/, '.m.webp') : this.lm!.maps[name]);
+    // 手机上用 ImageBitmap：上传显卡后 Assets.compact 会把它关掉；<img> 解码出来的那份在 iPhone 上一直留在网页进程里
+    const t = PHONE && typeof createImageBitmap === 'function'
+      ? new THREE.Texture(await retry(`home ${name}`, () => new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'none', premultiplyAlpha: 'none' }).loadAsync(url)))
+      : await retry(`home ${name}`, () => new THREE.TextureLoader().loadAsync(url));
+    t.needsUpdate = true;
     t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.channel = 1;
     t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
     this.tex.set(name, t);
@@ -134,13 +149,13 @@ export class House {
     const names = new Set<string>();
     for (const [z, v] of Object.entries(HOUSE.zones)) { names.add(this.mapName(z, 'shell', night)); if (v.furn) names.add(this.mapName(z, 'furn', night)); }
     const [gltf] = await Promise.all([
-      retry('home house', () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${this.base}house.glb`)),
+      retry('home house', () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${this.base}house${PHONE ? '.m' : ''}.glb`)),
       ...[...names].map((n) => this.texture(n)),
     ]);
     this.night = this.wantNight = night;
     const origin = this.root.getWorldPosition(new THREE.Vector3());
     for (const [id, meta] of Object.entries(HOUSE.rooms)) {
-      const probe = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+      const probe = new THREE.WebGLCubeRenderTarget(PHONE ? 64 : 128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
       const cam = new THREE.CubeCamera(0.05, 60, probe);
       const c = new THREE.Vector3((meta.min[0] + meta.max[0]) / 2, meta.min[1] + Math.min(1.3, (meta.max[1] - meta.min[1]) / 2), (meta.min[2] + meta.max[2]) / 2);
       cam.position.copy(c).add(origin);
@@ -214,8 +229,36 @@ export class House {
     // the outside takes the city's night, wet and shadow patch like any building; the meshes stay where the file put them
     const render = this.engine.get<RenderSystem>('render');
     for (const o of ext) render?.prepare?.(o);
+    if (PHONE) freeAfterUpload(scene);
+    this.scene = scene;
     this.level();
     this.ready = true;
+  }
+
+  /** Everything `load` made goes (a phone that has left): the file comes back from the browser's cache on the way home. */
+  private unload(): void {
+    const scene = this.scene;
+    if (!scene) return;
+    this.group.remove(scene);
+    scene.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.geometry.dispose();
+      for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        const map = (m as THREE.MeshBasicMaterial).map;
+        if (map) { map.dispose(); (map.image as ImageBitmap | null)?.close?.(); }
+        m.dispose();
+      }
+    });
+    for (const t of this.tex.values()) t.dispose();
+    this.tex.clear();
+    for (const r of this.rooms.values()) r.probe.dispose();
+    this.rooms.clear();
+    this.furn.length = 0; this.mats.length = 0; this.panes.length = 0;
+    this.keeps.clear();
+    this.glossOn.value = 0;
+    this.scene = null;
+    this.ready = false; this.loading = false;
   }
 
   /** How many chapters' keepsakes stand on the study's shelf. */
@@ -235,7 +278,7 @@ export class House {
   private gloss(m: THREE.MeshBasicMaterial, r: Room, g: number[]): void {
     if (!g[0]) return;
     m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, r.u, { uGloss: { value: new THREE.Vector3(g[0], g[1], g[2]) }, uGlossOn: this.glossOn });
+      Object.assign(sh.uniforms, r.u, { uGloss: { value: new THREE.Vector3(g[0], PHONE ? Math.max(0, g[1] - 1) : g[1], g[2]) }, uGlossOn: this.glossOn });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRoomPos;\nvarying vec3 vRoomNrm;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvRoomPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvRoomNrm = mat3(modelMatrix) * normal;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
