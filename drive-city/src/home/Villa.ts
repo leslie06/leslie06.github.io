@@ -3,10 +3,12 @@ import type { ColliderSpec, EnvUniforms } from '../game/Contracts';
 import { Parts, box, circlePoly, cyl, flat, hexa, lathe, prism, rectPoly, tube, type V3 } from '../city/landmarks/kit/geo';
 import { landmarkMaterials, nightGlow } from '../city/landmarks/kit/mats';
 import { grimeTex, marbleTex, pavingTex } from '../city/landmarks/kit/tex';
+import HOUSE_DATA from './house.json';
 import {
   BAR, BED, BEDROOMS, CURVES, DECK, DOOR, DOOR_HEAD, DRIVE, DRIVE_CLEAR, EDGE, ENTRY, GARAGE, GARAGE_DOOR, GATE,
   HERO_TREE, HOUSE, LANDING, LIGHTS, PARK_AT, PLINTH, PLOT, POOL, REFLECT, ROOM, SLIDER, STAIR,
   TERRACE, TREES, UPPER_ROOM, UPPER_WALL, VOID, Y, driveInPoly, gateMouth, gateWing, stairAngle, stairPoint,
+  NEW_GARAGE, NEW_HOME, NEW_HOUSE, NEW_POOL, NEW_TRELLIS,
 } from './Layout';
 import {
   armchair, art, basin, bed, bench, bookRow, bookStack, bowl, chair, curtains, dressingRun,
@@ -68,6 +70,8 @@ export const VILLA_KEYS = [
   'vHedge', 'vTrunk', 'vLeaf', 'vFabricWhite', 'vFabricTan', 'vBrass', 'vLight', 'vFire', 'vRug',
   // The soft furnishings (Furniture.ts): upholstery, curtains, art, mirrors, books, board floors.
   'vFloorWood', 'vVelvet', 'vSheer', 'vDrape', 'vArt', 'vMirror', 'vBook',
+  // The new house's grounds: paving laid on the ground, layered over the city's own lawns and paving (up to 5).
+  'vCourt', 'vPave', 'vDeckLow',
 ] as const;
 export type VillaKey = (typeof VILLA_KEYS)[number];
 
@@ -119,6 +123,11 @@ export function villaMaterials(env: EnvUniforms): Record<string, THREE.Material>
     vStoneWall: std({ color: '#c6b291', map: rep(marbleTex(), 2.2), roughness: 0.88 }, 'flood', '#ffe8c8', true),
     /** Pale stone floors, terrace and steps. */
     vTravertine: std({ color: '#d6c8a8', map: rep(pavingTex(), 4), roughness: 0.52 }, 'lamp', '#ffe6bc', true),
+    // On the ground itself, these must out-layer the city's grass at any distance: with the concrete's 2 the court
+    // in front of the roller door turned to lawn from the drive (a grazing view multiplies the offsets apart).
+    vCourt: layer(std({ color: '#b8b3a8', map: rep(grimeTex(), 6), roughness: 0.78 }, 'flood', '#ffe3b8', true), 5.5),
+    vPave: layer(std({ color: '#d6c8a8', map: rep(pavingTex(), 4), roughness: 0.52 }, 'lamp', '#ffe6bc', true), 5.5),
+    vDeckLow: layer(std({ color: '#a8794a', roughness: 0.7 }, 'flood', '#ffd9a0', true), 5.5),
     /** Pale vertical timber cladding on the upper bar. */
     vTimberClad: std({ color: '#c79a63', roughness: 0.62 }, 'flood', '#ffd9a0', true),
     /** Warm plank ceilings: the great room and the bedrooms. */
@@ -357,6 +366,14 @@ function plinthAndGround(P: Parts): ColliderSpec[] {
     prism(conc, ringSeg(t.r, t.r + t.wall, cx, cz, Math.PI * 0.06, Math.PI * 0.74, 26), y - 0.9, y);
   }
 
+  out.push(...plotEdge(P));
+  return out;
+}
+
+/** The plot's wall, hedge and splayed gate: the same for the old villa and the new house. */
+function plotEdge(P: Parts): ColliderSpec[] {
+  const out: ColliderSpec[] = [];
+  const conc = P.get('vConcrete');
   // Low concrete wall and clipped hedge on the plot line. The gate on the west is splayed (GATE in
   // Layout.ts): the last `splay` metres of wall each side turn 45° away from the drive, and the
   // piers stand at the inner ends of those wings, turned with them so their faces continue the
@@ -1114,10 +1131,57 @@ function terraceFurniture(P: Parts): void {
   }
 }
 
+/**
+ * The grounds of the new house (NEW_HOME): lawn, drive and court, the plot's edge and the trees that do not stand
+ * where it does. The house itself is home/House.ts (a glb, lightmapped); its colliders come from house.json.
+ */
+function newGrounds(P: Parts): ColliderSpec[] {
+  const conc = P.get('vCourt');
+  // nothing is laid under the buildings: their floors are a few centimetres up, and the lawn's depth offset drew over them
+  const built = [NEW_GARAGE, NEW_HOUSE, { x0: -12.0, x1: 0.12, z0: -3.88, z1: -1.6 }];
+  for (const c of tileAround({ x0: -PLOT.hw, x1: PLOT.hw, z0: -PLOT.hd, z1: PLOT.hd }, built)) flat(P.get('vLawn'), poly(c), Y.lawn);
+  flat(conc, driveInPoly(), Y.court);
+  for (const c of tileAround(DRIVE.court, built)) flat(conc, poly(c), Y.court);
+  // a path from the court along the porch's step; the apron in front of the roller door is the court itself
+  flat(conc, poly({ x0: -9, x1: 0.6, z0: -1.6, z1: -0.5 }), Y.court);
+  const out = plotEdge(P);
+  // stone paving under the trellis and its tea table (the posts, the table and the stools are in the house's file)
+  flat(P.get('vPave'), poly(NEW_TRELLIS), Y.path);
+  // the pool: a raised stone surround with the water just under its lip, a strip of deck and two loungers on its south side
+  const pl = NEW_POOL, stone = P.get('vTravertine'), w = 0.45;
+  const ring: Rect[] = [
+    { x0: pl.x0 - w, x1: pl.x1 + w, z0: pl.z0 - w, z1: pl.z0 }, { x0: pl.x0 - w, x1: pl.x1 + w, z0: pl.z1, z1: pl.z1 + w },
+    { x0: pl.x0 - w, x1: pl.x0, z0: pl.z0, z1: pl.z1 }, { x0: pl.x1, x1: pl.x1 + w, z0: pl.z0, z1: pl.z1 },
+  ];
+  for (const r of ring) { prism(stone, poly(r), 0, pl.rim); out.push(slab(r, 0, pl.rim)); }
+  flat(P.get('vLouvre'), poly(pl), 0.05);
+  flat(P.get('vWaterDark'), poly(pl), pl.lip);
+  out.push(slab(pl, 0, 0.12));
+  const deck = { x0: pl.x0 - w, x1: pl.x1 + w, z0: pl.z1 + w, z1: pl.z1 + w + 2.6 };
+  flat(P.get('vDeckLow'), poly(deck), Y.path);
+  for (const lx of [pl.x0 + 1.6, pl.x0 + 4.0]) P.at(lx, Y.path, deck.z0 + 1.2, Math.PI, () => lounger(P));
+  P.at(pl.x0 + 6.4, Y.path, deck.z0 + 1.3, 0, () => parasol(P, 2.4, 1.4));
+  const trunk = P.get('vTrunk');
+  const keep = grow({ x0: NEW_GARAGE.x0, x1: pl.x1 + w, z0: NEW_GARAGE.z0, z1: 6.5 }, 3.5);
+  for (const [x, z, h] of TREES) {
+    if (x > keep.x0 && x < keep.x1 && z > keep.z0 && z < keep.z1) continue;
+    const th = h * 0.42;
+    cyl(trunk, x, 0, z, 0.26, 0.18, th, 6);
+    const r = h * 0.33, cy = th + (h - th) / 2, ch = h - th;
+    blob(P, 'vLeaf', x, z, r, cy, ch);
+    blob(P, 'vLeaf', x + (hash(x * 3.1 + z) - 0.5) * r * 0.8, z + (hash(z * 2.7 + x) - 0.5) * r * 0.8, r * 0.62, cy + ch * 0.16, ch * 0.66);
+  }
+  return out;
+}
+
 export interface VillaStatic { parts: Parts; colliders: ColliderSpec[]; footprint: [number, number][]; clear: [number, number][][]; height: number }
 
 export function buildVillaStatic(): VillaStatic {
   const P = new Parts();
+  if (NEW_HOME) {
+    const colliders = [...newGrounds(P), ...(HOUSE_DATA.colliders as ColliderSpec[])];
+    return { parts: P, colliders, footprint: rectPoly(PLOT.hw, PLOT.hd), clear: [poly(DRIVE_CLEAR)], height: NEW_HOUSE.h };
+  }
   const colliders: ColliderSpec[] = [
     ...plinthAndGround(P), ...garage(P), ...groundFloor(P), ...curvedStair(P), ...upperBar(P),
   ];
@@ -1129,13 +1193,20 @@ export function buildVillaStatic(): VillaStatic {
 /** Outside the footprint: the drive crossing the verge to 恒惠路's kerb. */
 export function buildVillaExtras(): Parts {
   const P = new Parts();
-  flat(P.get('vConcrete'), poly(DRIVE.kerb), Y.court);
+  flat(P.get(NEW_HOME ? 'vCourt' : 'vConcrete'), poly(DRIVE.kerb), Y.court);
   return P;
 }
 
 /** Far LOD: the plinth, the two volumes, the pool and the trees as massing. */
 export function buildVillaFar(): Parts {
   const P = new Parts();
+  if (NEW_HOME) {
+    prism(P.get('vConcrete'), poly(NEW_GARAGE), 0, NEW_GARAGE.h);
+    prism(P.get('vConcrete'), poly(NEW_HOUSE), 0, 3.2);
+    prism(P.get('vTravertine'), poly(NEW_HOUSE), 3.2, NEW_HOUSE.h);
+    flat(P.get('vLawn'), rectPoly(PLOT.hw, PLOT.hd), Y.lawn);
+    return P;
+  }
   const t = HOUSE.wall;
   prism(P.get('vTravertine'), poly(PLINTH), 0, Y.plinth);
   prism(P.get('vGlass'), poly({ x0: HOUSE.x0, x1: HOUSE.x1, z0: HOUSE.z0, z1: HOUSE.z1 }), Y.plinth, HOUSE.ceil0);

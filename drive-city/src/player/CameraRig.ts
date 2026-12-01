@@ -52,6 +52,7 @@ export class CameraRig implements CameraApi {
   mode: CameraMode = 'chase';
   override: CameraApi['override'] = null;
   indoor = 0;
+  indoorHome = 0;
   /** `indoor` eased: the room's camera comes in over a second. */
   private inK = 0;
   private yaw = 0;
@@ -263,7 +264,7 @@ export class CameraRig implements CameraApi {
     if (this.sinceOrbit > 2 && speed > 1.5) this.footYaw += wrapAngle(f.yaw - this.footYaw) * (1 - Math.exp(-dt * 1.2));
     this.y += (f.pos.y - this.y) * (1 - Math.exp(-dt * 8));
     // in a small room (a shop: `indoor`) closer and wider, lower over the shoulder, else the walls push it onto his head
-    this.inK += (THREE.MathUtils.clamp(this.indoor, 0, 1) - this.inK) * (1 - Math.exp(-dt * 3));
+    this.inK += (THREE.MathUtils.clamp(Math.max(this.indoor, this.indoorHome), 0, 1) - this.inK) * (1 - Math.exp(-dt * 3));
     const k = this.inK;
     const dist = (3.3 + smoothstep(3, 6.5, speed) * 0.7) * (1 - 0.48 * k);
     this.look.set(f.pos.x, this.y + 1.55 - 0.12 * k, f.pos.z);

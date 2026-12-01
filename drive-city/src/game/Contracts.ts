@@ -85,6 +85,8 @@ export interface CameraApi extends System {
    * shoulder and widens, eased. The owner sets it every frame it knows; nobody else touches it.
    */
   indoor?: number;
+  /** The same for the player's own house (home/, 2026-12-02): its own slot, since district/ writes `indoor` every frame. */
+  indoorHome?: number;
 }
 
 /** A shared bike standing in a street rack (city/): the player rides off on one with F. */

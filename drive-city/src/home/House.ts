@@ -1,0 +1,313 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import type { Engine } from '../core/Engine';
+import type { EnvUniforms } from '../game/Contracts';
+import type { RenderSystem } from '../render/RenderSystem';
+import { retry } from '../core/Retry';
+import HOUSE_DATA from './house.json';
+
+/**
+ * 我家的新房子（2026-12-02，docs/home-design.md 第 1 步，「质感可以，按这个做」；`?home=new`）：车库旁的两层小楼。
+ * scripts/blender/home/house.py 建的 glb：每个房间一组墙地顶（`<room>__shell`）和一组家具（`<room>__furn`），屋外 `ext`，玻璃 `glass`。
+ *
+ * - **屋里**不受场景的灯影响：`MeshBasicMaterial`，颜色贴图 × 烘焙的光照图（第二套 UV；每个区一张墙地的、一张家具的，白天晚上
+ *   各一套，`house.lm.json`）。白天的亮度跟着游戏的太阳走（烘焙时太阳是 `sun`），所以屋里和窗外是一个曝光；晚上按灯烘的，
+ *   除掉游戏夜里放大的曝光。天黑（`uNight` 过半）换成晚上那套，灯泡、灯管、电视屏幕自己发亮。
+ * - **光泽**：每个房间一张反射立方体贴图（在房间中心拍，离家近了以后一帧拍一个房间），材质里按菲涅耳加上去，反射方向按
+ *   房间的盒子做视差修正。每种材质多亮多糊在 GLOSS 里按名字给。
+ * - **屋外**（`ext`：外墙、屋顶、露台、门廊）是普通材质，和城里别的楼一样受太阳、夜晚、雨的影响（`render.prepare`）。
+ * - 离家 `LOAD` 米以内才下载；`FURN` 米以外不画家具。碰撞体和能用的东西的位置在 house.json 里（开局就要，随主包走）。
+ */
+const LOAD = 260, FURN = 70;
+/** How much brighter the rooms are drawn than the bake says: the eye's adaptation indoors. */
+const INDOOR = 2.2, INDOOR_NIGHT = 2.4;
+/** A room's mean baked light is brought up towards TARGET (the living room's by day), by EVEN at most. */
+const TARGET = 0.13, EVEN = 2.6;
+
+/** [strength, blur (mip levels), F0] by material name; the first match. */
+const GLOSS: [RegExp, number, number, number][] = [
+  [/^wood/, 0.38, 3.0, 0.05], [/^flat/, 0.3, 3.0, 0.04], [/^furnatlas/, 0.4, 3.0, 0.045], [/^(duvet|blanket)/, 0, 0, 0], [/^(tile|stone|white|mirror)/, 0.6, 2.0, 0.06], [/^concrete/, 0.2, 3.5, 0.04], [/^(tv|black|safe)/, 1, 1.2, 0.06],
+  [/^(rug|curtain|ceil|cork|paper|block)/, 0, 0, 0], [/^(wall|trim|doorleaf)/, 0.1, 4, 0.04], [/^(frame|steel|cabinet|oak)/, 0.5, 2.6, 0.05],
+  [/sofa|lounge_chair|arm_chair|covered_car/, 0.75, 3.0, 0.05], [/coffee_table|cabinet|side_table|shelves|Ukulele|baseball|desk|bookshelf|bench|table/, 0.4, 3.2, 0.04],
+  [/boombox|console|gamepad|toolbox|tool_chest|lamp|clock|thermos|spray|tyre|glass|bottle|tea_set|stove|microwave|kettle|laptop|jerrycan|cart|rim|pan|pot/, 0.6, 2.6, 0.05],
+  [/plant|basket|box|pillow|football|suitcase|croissant|apple|banana|bag|boots|ladder|crate/, 0.12, 4, 0.04],
+];
+/** At night these are the light: [r, g, b] over white (the bloom picks up what is past 1). */
+const GLOW: [RegExp, number[]][] = [
+  [/ceiling_globe|pipe_lamp_glass|desk_lamp.*(bulb|glass|light)/, [5.5, 4.2, 2.6]], [/fluorescent/, [4.2, 4.6, 5.0]], [/^tv/, [0.22, 0.36, 0.7]],
+];
+
+/** The floors downstairs are a few centimetres over the city's ground, whose lawns and paving are drawn with a depth
+ *  offset (city/Materials.ts `layer`, up to 7): without one of their own the grass shows through at a grazing angle. */
+const FLOORS = /^(wood|tile|concrete|white|rug)/;
+const lift = (m: THREE.Material): void => { m.polygonOffset = true; m.polygonOffsetFactor = -8; m.polygonOffsetUnits = -8; };
+
+interface RoomMeta { zone: string; min: number[]; max: number[]; lamps: number[][]; lum?: number | null; lumNight?: number | null }
+interface LmMeta { scale: number; maps: Record<string, string> }
+export const HOUSE = HOUSE_DATA as unknown as {
+  sun: number; rooms: Record<string, RoomMeta>; zones: Record<string, { furn: boolean }>; spots: Record<string, number[]>;
+  /** Where what the player has won stands: [x, y, z, yaw] in the villa's frame. */
+  slots: Record<string, number[][]>;
+  /** Walls that fill with pictures: the lower left corner, the direction along the wall (x, z), width and height. */
+  walls: Record<string, { o: number[]; u: number[]; w: number; h: number }[]>;
+  levels: { garage: number; ground: number; upper: number; roof: number };
+};
+
+interface Room {
+  meta: RoomMeta; probe: THREE.WebGLCubeRenderTarget; cam: THREE.CubeCamera; captured: number;
+  u: { uProbe: { value: THREE.Texture }; uProbePos: { value: THREE.Vector3 }; uBoxMin: { value: THREE.Vector3 }; uBoxMax: { value: THREE.Vector3 } };
+}
+
+export class House {
+  /** Loaded and in the scene. */
+  ready = false;
+  private loading = false;
+  private readonly group = new THREE.Group();
+  private readonly furn: THREE.Object3D[] = [];
+  private readonly mats: { m: THREE.MeshBasicMaterial; zone: string; kind: 'shell' | 'furn'; glow: number[] | null; day: THREE.Color; room: RoomMeta }[] = [];
+  private readonly rooms = new Map<string, Room>();
+  private readonly panes: THREE.MeshBasicMaterial[] = [];
+  /** What each chapter left on the study's shelf (`study__sv1`…): shown as the chapters are cleared. */
+  private readonly keeps = new Map<number, THREE.Object3D>();
+  private shown = 0;
+  private k = 1;
+  private readonly glossOn = { value: 0 };
+  private lm: LmMeta | null = null;
+  private readonly tex = new Map<string, THREE.Texture>();
+  private night = false;
+  private wantNight = false;
+  private swapping = false;
+  private t = 0;
+  private stamp = 1;
+  private readonly base = `${import.meta.env.BASE_URL}models/home/`;
+  private readonly centre = new THREE.Vector3();
+
+  constructor(private readonly engine: Engine, private readonly root: THREE.Group, private readonly env: EnvUniforms) {
+    this.group.name = 'house';
+    root.add(this.group);
+  }
+
+  /** The house's box in the villa's frame, a little grown: is this point (villa-local) indoors? Returns the room, or null. */
+  roomAt(x: number, y: number, z: number): string | null {
+    for (const [id, r] of Object.entries(HOUSE.rooms)) {
+      if (x > r.min[0] - 0.1 && x < r.max[0] + 0.1 && z > r.min[2] - 0.1 && z < r.max[2] + 0.1 && y > r.min[1] - 0.5 && y < r.max[1]) return id;
+    }
+    return null;
+  }
+
+  update(dt: number, camWorld: THREE.Vector3): void {
+    this.root.getWorldPosition(this.centre);
+    const d = Math.hypot(camWorld.x - (this.centre.x - 12), camWorld.z - (this.centre.z - 9));
+    if (!this.ready) {
+      if (!this.loading && d < LOAD) { this.loading = true; void this.load().catch((e) => { console.warn('[home] house', e); this.loading = false; }); }
+      return;
+    }
+    const near = d < FURN;
+    for (const o of this.furn) o.visible = near;
+    for (const [n, o] of this.keeps) o.visible = near && n <= this.shown;
+    this.t += dt;
+    // day or night: by the sky, with some slack so dusk does not flap
+    const n = this.env.uNight.value;
+    this.wantNight = this.wantNight ? n > 0.35 : n > 0.6;
+    if (this.wantNight !== this.night && !this.swapping) void this.swap(this.wantNight);
+    if (this.t > 0.5) { this.t = 0; this.level(); }
+    // one room's reflections a frame, the nearest first, until all are of this lighting
+    if (near) this.captureOne(camWorld);
+  }
+
+  private async texture(name: string): Promise<THREE.Texture> {
+    const have = this.tex.get(name);
+    if (have) return have;
+    const t = await retry(`home ${name}`, () => new THREE.TextureLoader().loadAsync(this.base + this.lm!.maps[name]));
+    t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.channel = 1;
+    t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
+    this.tex.set(name, t);
+    return t;
+  }
+
+  private mapName(zone: string, kind: string, night: boolean): string { return `lm_${zone}_${kind}${night ? '_night' : ''}`; }
+
+  private async load(): Promise<void> {
+    this.lm = await retry('home lightmaps', async () => (await fetch(`${this.base}house.lm.json`)).json() as Promise<LmMeta>);
+    const night = this.env.uNight.value > 0.6;
+    const names = new Set<string>();
+    for (const [z, v] of Object.entries(HOUSE.zones)) { names.add(this.mapName(z, 'shell', night)); if (v.furn) names.add(this.mapName(z, 'furn', night)); }
+    const [gltf] = await Promise.all([
+      retry('home house', () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${this.base}house.glb`)),
+      ...[...names].map((n) => this.texture(n)),
+    ]);
+    this.night = this.wantNight = night;
+    const origin = this.root.getWorldPosition(new THREE.Vector3());
+    for (const [id, meta] of Object.entries(HOUSE.rooms)) {
+      const probe = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+      const cam = new THREE.CubeCamera(0.05, 60, probe);
+      const c = new THREE.Vector3((meta.min[0] + meta.max[0]) / 2, meta.min[1] + Math.min(1.3, (meta.max[1] - meta.min[1]) / 2), (meta.min[2] + meta.max[2]) / 2);
+      cam.position.copy(c).add(origin);
+      this.rooms.set(id, {
+        meta, probe, cam, captured: 0,
+        u: { uProbe: { value: probe.texture }, uProbePos: { value: cam.position.clone() },
+          uBoxMin: { value: new THREE.Vector3(meta.min[0], meta.min[1], meta.min[2]).add(origin) }, uBoxMax: { value: new THREE.Vector3(meta.max[0], meta.max[1], meta.max[2]).add(origin) } },
+      });
+    }
+    const scene = gltf.scene;
+    const ext: THREE.Object3D[] = [];
+    const where = (o: THREE.Object3D): [string, string] => {
+      for (let p: THREE.Object3D | null = o; p; p = p.parent) {
+        if (/^ext/.test(p.name)) return ['', 'ext'];
+        const m = /^([a-z]+)__(shell|furn|sv\d+)/.exec(p.name);
+        if (m) return [m[1], m[2]];
+        if (/^glass/.test(p.name)) return ['', 'glass'];
+      }
+      return ['', 'ext'];
+    };
+    scene.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const src = mesh.material as THREE.MeshStandardMaterial;
+      const [room, kind0] = where(mesh);
+      const sv = /^sv(\d+)/.exec(kind0), kind = sv ? 'furn' : kind0;
+      if (kind === 'ext') {
+        src.metalness = 0; src.roughness = 0.9;
+        src.side = THREE.FrontSide;   // the file says double-sided (Blender's default): both faces in the shadow map drew dark slits along the roof's edge
+        if (/^deck/.test(src.name)) lift(src);
+        src.userData.wet = 'surface';
+        // the yard's chairs and planters (`ext__furn`, twenty-odd meshes) cast nothing: three cascades of them were sixty draw calls
+        let furn = false;
+        for (let p: THREE.Object3D | null = mesh; p; p = p.parent) if (/^ext__furn/.test(p.name)) furn = true;
+        mesh.castShadow = !furn; mesh.receiveShadow = true;
+        ext.push(mesh);
+        return;
+      }
+      mesh.castShadow = false; mesh.receiveShadow = false;
+      if (kind === 'glass') {
+        const g = new THREE.MeshBasicMaterial({ name: 'glass', color: 0xa9c0c8, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide });
+        this.panes.push(g);
+        mesh.material = g;
+        mesh.renderOrder = 2;
+        return;
+      }
+      const r = this.rooms.get(room)!;
+      // the glass of a picture frame or a clock face: a pane with a sheen, not the dark slab its colour alone would be
+      if (/_glass$|_Glass$|_alpha$/.test(src.name) && src.transparent && !/lamp/.test(src.name)) {
+        const g = new THREE.MeshBasicMaterial({ name: 'glass', color: 0xffffff, transparent: true, opacity: 0.06, depthWrite: false });
+        this.gloss(g, r, [1, 0.6, 0.08]);
+        mesh.material = g; mesh.renderOrder = 1;
+        src.dispose();
+        return;
+      }
+      // the walls are single faces looking into the room (the file says double-sided: Blender's default)
+      const m = new THREE.MeshBasicMaterial({ name: src.name, map: src.map, color: src.color.clone(), vertexColors: src.vertexColors, side: kind === 'shell' && !/curtain/.test(src.name) ? THREE.FrontSide : src.side, alphaTest: src.alphaTest });
+      if (src.transparent && !m.alphaTest) m.alphaTest = 0.5;
+      if (kind === 'shell' && r.meta.zone !== 'u' && (FLOORS.test(m.name) || (r.meta.zone === 'gar' && m.name === 'flat'))) lift(m);
+      const glow = GLOW.find(([re]) => re.test(m.name))?.[1] ?? null;
+      m.lightMap = glow && night ? null : this.tex.get(this.mapName(r.meta.zone, kind, night)) ?? null;
+      const g = GLOSS.find(([re]) => re.test(m.name));
+      this.gloss(m, r, g ? [g[1], g[2], g[3]] : [0.25, 4, 0.04]);
+      this.mats.push({ m, zone: r.meta.zone, kind: kind as 'shell' | 'furn', glow, day: m.color.clone(), room: r.meta });
+      mesh.material = m;
+      src.dispose();
+      if (sv) { let top: THREE.Object3D = mesh; while (top.parent && !/__sv\d/.test(top.name)) top = top.parent; top.visible = Number(sv[1]) <= this.shown; this.keeps.set(Number(sv[1]), top); }
+      else if (kind === 'furn') { let top: THREE.Object3D = mesh; while (top.parent && !/__furn/.test(top.name)) top = top.parent; if (!this.furn.includes(top)) this.furn.push(top); }
+    });
+    this.group.add(scene);
+    // the outside takes the city's night, wet and shadow patch like any building; the meshes stay where the file put them
+    const render = this.engine.get<RenderSystem>('render');
+    for (const o of ext) render?.prepare?.(o);
+    this.level();
+    this.ready = true;
+  }
+
+  /** How many chapters' keepsakes stand on the study's shelf. */
+  setKeeps(n: number): void { this.shown = n; }
+
+  /**
+   * What a thing that is not in the bake (home/Progress.ts: the 兔儿爷, the photographs, the cups) multiplies its colour
+   * by to sit in `room`'s light: the room's mean baked light at the strength the lightmaps are drawn with now.
+   */
+  shade(room: string): number {
+    const r = HOUSE.rooms[room];
+    const lum = (this.night ? r?.lumNight : r?.lum) ?? 0.1;
+    return THREE.MathUtils.clamp(lum * this.k * THREE.MathUtils.clamp(TARGET / Math.max(lum, 1e-4), 1, EVEN) / Math.PI, 0.05, 1.6);
+  }
+
+  /** The room's reflections on a material: Fresnel, the probe asked for where the reflected ray leaves the room's box. */
+  private gloss(m: THREE.MeshBasicMaterial, r: Room, g: number[]): void {
+    if (!g[0]) return;
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, r.u, { uGloss: { value: new THREE.Vector3(g[0], g[1], g[2]) }, uGlossOn: this.glossOn });
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRoomPos;\nvarying vec3 vRoomNrm;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvRoomPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvRoomNrm = mat3(modelMatrix) * normal;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vRoomPos; varying vec3 vRoomNrm;
+uniform samplerCube uProbe; uniform vec3 uProbePos, uBoxMin, uBoxMax, uGloss; uniform float uGlossOn;`)
+        .replace('#include <envmap_fragment>', `{
+  vec3 V = normalize(cameraPosition - vRoomPos), N = normalize(vRoomNrm);
+  if (!gl_FrontFacing) N = -N;
+  vec3 R = reflect(-V, N);
+  vec3 a = (uBoxMax - vRoomPos) / R, b = (uBoxMin - vRoomPos) / R, far = max(a, b);
+  vec3 hit = vRoomPos + R * max(min(min(far.x, far.y), far.z), 0.0);
+  float fres = uGloss.z + (1.0 - uGloss.z) * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0);
+  outgoingLight += min(textureCube(uProbe, hit - uProbePos, uGloss.y).rgb, vec3(6.0)) * fres * uGloss.x * uGlossOn;
+}`);
+    };
+    m.customProgramCacheKey = () => 'room-gloss';
+  }
+
+  /** The lightmaps' strength for the light outside now, and the lamps' glow. */
+  private level(): void {
+    if (!this.lm) return;
+    let sun = 0;
+    this.engine.scene.traverse((o) => { const l = o as THREE.DirectionalLight; if (l.isDirectionalLight && l.intensity > sun) sun = l.intensity; });
+    const ex = 0.5 / Math.max(0.2, (this.engine.get('render') as unknown as { exposure?: number } | null)?.exposure ?? 1);
+    const k = Math.PI * this.lm.scale * (this.night ? ex * INDOOR_NIGHT : Math.max(0.25, (sun || 3) / HOUSE.sun) * INDOOR);
+    // window glass: a pale film by day, dark at night (a pale one over a black sky reads as frosted)
+    for (const g of this.panes) { g.color.setHex(this.night ? 0x070a0e : 0xa9c0c8); g.opacity = this.night ? 0.28 : 0.12; }
+    this.k = k;
+    for (const e of this.mats) {
+      // a room with one north window is a tenth as bright as the one with the glass doors: the eye evens them out, so do we (up to EVEN)
+      const lum = this.night ? e.room.lumNight : e.room.lum;
+      e.m.lightMapIntensity = k * (lum ? THREE.MathUtils.clamp(TARGET / lum, 1, EVEN) : 1);
+      if (e.glow) {
+        if (this.night) e.m.color.setRGB(e.glow[0] * ex, e.glow[1] * ex, e.glow[2] * ex);
+        else e.m.color.copy(e.day);
+      }
+    }
+  }
+
+  private async swap(night: boolean): Promise<void> {
+    this.swapping = true;
+    try {
+      const names: string[] = [];
+      for (const [z, v] of Object.entries(HOUSE.zones)) { names.push(this.mapName(z, 'shell', night)); if (v.furn) names.push(this.mapName(z, 'furn', night)); }
+      await Promise.all(names.map((n) => this.texture(n)));
+      // a bulb or a screen at night is drawn at its own colour, with no lightmap over it
+      for (const e of this.mats) {
+        const had = !!e.m.lightMap;
+        e.m.lightMap = e.glow && night ? null : this.tex.get(this.mapName(e.zone, e.kind, night)) ?? null;
+        if (had !== !!e.m.lightMap) e.m.needsUpdate = true;
+      }
+      // the other set goes: two sets of five atlases is too much to keep on a phone
+      for (const [name, t] of this.tex) if (/_night$/.test(name) !== night) { t.dispose(); this.tex.delete(name); }
+      this.night = night;
+      this.stamp++;
+      this.level();
+    } finally { this.swapping = false; }
+  }
+
+  private captureOne(cam: THREE.Vector3): void {
+    let best: Room | null = null, bd = Infinity;
+    for (const r of this.rooms.values()) {
+      if (r.captured === this.stamp) continue;
+      const d = r.cam.position.distanceToSquared(cam);
+      if (d < bd) { bd = d; best = r; }
+    }
+    if (!best) { this.glossOn.value = 1; return; }
+    const r = this.engine.renderer, tm = r.toneMapping, rt = r.getRenderTarget();
+    const on = this.glossOn.value;
+    this.glossOn.value = 0; r.toneMapping = THREE.NoToneMapping;
+    best.cam.update(r, this.engine.scene);
+    r.toneMapping = tm; r.setRenderTarget(rt); this.glossOn.value = on;
+    best.captured = this.stamp;
+  }
+}

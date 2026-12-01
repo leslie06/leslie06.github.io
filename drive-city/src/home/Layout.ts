@@ -26,6 +26,19 @@
  */
 
 /** WGS84 anchor of the plot centre, and the heading of local -Z (degrees clockwise from north). */
+/**
+ * 新房子（2026-12-02，docs/home-design.md）：车库旁的两层小楼（home/House.ts，Blender 脚本 scripts/blender/home/house.py 建、
+ * 光照烘焙）。大门、车道、围墙、车库的位置和卷帘门不变。第 2 步（二层、院子、陈列）做完后是默认；`?home=old` 回老别墅
+ * （Node 里的测试没有 location，测的还是老别墅：Villa/Stair/Gate.test）。
+ */
+export const NEW_HOME = typeof location !== 'undefined' && new URLSearchParams(location.search).get('home') !== 'old';
+/** The new house and its garage in plan (villa-local x, z): what the grounds keep clear, the far level's massing. */
+export const NEW_HOUSE = { x0: -12.12, x1: 0.12, z0: -13.12, z1: -3.88, h: 6.6 };
+export const NEW_GARAGE = { x0: -26.12, x1: -11.88, z0: -16.12, z1: -3.88, h: 4.2 };
+/** The yard's raised pool (a stone surround 0.45 m high, the water just under its lip) and the paving under the trellis. */
+export const NEW_POOL = { x0: 3, x1: 11, z0: -2.6, z1: 1.6, rim: 0.45, lip: 0.4 };
+export const NEW_TRELLIS = { x0: -8.9, x1: -3.1, z0: 0.7, z1: 5.7 };
+
 export const ANCHOR = { lat: 39.904455, lon: 116.450504, headingDeg: 0 };
 
 /** Half-extent of the plot: the landmark footprint, and where the hedge runs. */

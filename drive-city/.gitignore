@@ -17,3 +17,6 @@ data/*.tif
 
 # Mixamo source animations (FBX): their terms allow them in the game, not redistributing the raw files. The game uses public/models/anims/.
 /assets/anims/
+
+# 我家的 Poly Haven 原文件（scripts/home/polyhaven.txt 里的清单，fetch-polyhaven.py 重新下载）
+art/home/polyhaven/
