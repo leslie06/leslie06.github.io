@@ -47,7 +47,7 @@ export interface Row {
 }
 
 /** A modal the world pauses under (the garage's and the adventure panel's way): `ui.overlay` plus `engine.paused`. */
-abstract class Modal {
+export abstract class Modal {
   abstract readonly root: HTMLDivElement;
   protected closed?: () => void;
   constructor(protected engine: Engine) {

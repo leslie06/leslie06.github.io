@@ -302,6 +302,8 @@ export class House {
   leave(): void { if (!this.dark) { this.dark = true; this.litT = -1; this.stamp++; if (this.ready) this.level(); } }
   /** He is back through the gate. */
   arrive(): void { if (this.dark && this.ready) { this.dark = false; this.litT = this.night ? 0 : -1; this.level(); } }   // (not before the house is in: after a fast travel it arrives a second later, dark, and then lights up)
+  /** The lamps outside (home/Yard.ts): on with the first of the house's, off with them. 0..1. */
+  get outside(): number { return this.dark ? 0 : this.litT < 0 ? 1 : ramp(this.litT, 0, 0.3); }
   /** How lit a room is by its lamps now, 0..1 (1 by day): for what stands in it and is not in the bake. */
   lamps(room: string): number {
     if (!this.night) return 1;

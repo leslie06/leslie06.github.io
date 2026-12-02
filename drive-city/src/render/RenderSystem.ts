@@ -17,6 +17,11 @@ export interface RenderSystem extends RenderApi {
    * material near the camera at night (StreetLights).
    */
   setStreetLamps(xz: Float32Array): void;
+  /**
+   * Lamps of one's own in the same map (home/: the yard, the porch, the terrace), or null to put them out: world
+   * [x, z, weight, spread] each - `weight` against a street lamp's brightness, `spread` how many times narrower the pool.
+   */
+  setLampPools?(key: string, pools: Float32Array | null): void;
   /** Jump every lagging quantity (exposure, wetness, sky LUT, environment map) to its target. */
   settle(): void;
   /** Everything the current time and weather resolve to (read-only use). */

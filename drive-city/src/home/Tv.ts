@@ -56,6 +56,10 @@ export class HomeTv {
   }
 
   toggle(): void { this.on = !this.on; this.manual = true; if (this.on) this.next(true); }
+  /** He has sat down in front of it: on, if it was not. */
+  watch(): void { if (!this.on) { this.on = true; this.manual = true; this.next(true); } }
+  /** The next programme now (N on the sofa). */
+  zap(): void { if (this.on) this.next(false); }
 
   /** `inHouse`: the player is on foot indoors. `hour`: the game's clock. */
   update(dt: number, hour: number, inHouse: boolean): void {

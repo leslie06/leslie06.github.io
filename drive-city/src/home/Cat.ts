@@ -303,6 +303,12 @@ export class HomeCat {
     if (this.go('kitchen', true)) this.greet = true;
   }
 
+  /** He has sat down on the sofa: an awake cat comes up beside him. */
+  join(hour: number): void {
+    if (!this.ready || hour >= 23 || hour < 6.5 || this.follow > 0 || this.spot === 'sofa') return;
+    this.go('sofa');
+  }
+
   /** Stroked. Returns which line to show: asleep, or one of the awake ones. */
   pet(): 'asleep' | 'awake' {
     this.pets++;

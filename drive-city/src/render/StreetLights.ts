@@ -32,23 +32,29 @@ const COLOR = new THREE.Color(1.0, 0.8, 0.58);
 
 const SPLAT_VS = /* glsl */`
 attribute vec2 aHead;
+attribute vec2 aPool;
 varying vec2 vOff;
+varying vec2 vPool;
 void main() {
   vec2 p = aHead + position.xy * ${SPLAT.toFixed(1)};
   vOff = aHead - p;
+  vPool = aPool;
   gl_Position = projectionMatrix * viewMatrix * vec4(p.x, 0.0, p.y, 1.0);
 }`;
 
 const SPLAT_FS = /* glsl */`
 varying vec2 vOff;
+varying vec2 vPool;
 void main() {
-  float r2 = dot(vOff, vOff);
+  // vPool: (weight, spread). A garden lamp is a street lamp with a narrower, dimmer pool: its distances are
+  // stretched by the spread, so the same curve falls off that much sooner.
+  float r2 = dot(vOff, vOff) * vPool.y * vPool.y;
   float d2 = r2 + ${(LAMP_HEIGHT * LAMP_HEIGHT).toFixed(1)};
   float th = atan(sqrt(r2), ${LAMP_HEIGHT.toFixed(1)});
   // A little batwing (more light out along the road than straight down), and a cutoff from
   // ~49 to 66 deg (9-18 m out at 8 m), so each lamp leaves a pool with darker road between.
   float f = mix(1.0, 1.4, smoothstep(0.0, 0.7, th)) * (1.0 - smoothstep(0.85, 1.15, th));
-  float w = f / d2;
+  float w = vPool.x * f / d2;
   gl_FragColor = vec4(w, w * vOff.x, w * vOff.y, 0.0);
 }`;
 
@@ -101,6 +107,9 @@ export class StreetLights {
   private cam = new THREE.OrthographicCamera(-EXTENT, EXTENT, EXTENT, -EXTENT, -10, 10);
   private mesh: THREE.Mesh;
   private heads: THREE.InstancedBufferAttribute;
+  private pool: THREE.InstancedBufferAttribute;
+  /** Lamps that are not the street's (a yard's, a terrace's): [x, z, weight, spread] each, by who put them there. */
+  private readonly extras = new Map<string, Float32Array>();
   private geo: THREE.InstancedBufferGeometry;
   private cap = 4096;
   private all: Float32Array = new Float32Array(0);
@@ -126,6 +135,9 @@ export class StreetLights {
     this.heads = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 2), 2);
     this.heads.setUsage(THREE.DynamicDrawUsage);
     this.geo.setAttribute('aHead', this.heads);
+    this.pool = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 2), 2);
+    this.pool.setUsage(THREE.DynamicDrawUsage);
+    this.geo.setAttribute('aPool', this.pool);
     this.geo.instanceCount = 0;
     const mat = new THREE.ShaderMaterial({
       vertexShader: SPLAT_VS, fragmentShader: SPLAT_FS, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
@@ -145,9 +157,19 @@ export class StreetLights {
   /** The lamp heads the city has streamed in, as world [x, z] pairs. */
   setHeads(xz: Float32Array): void { this.all = xz; this.dirty = true; }
 
+  /**
+   * Somebody's own lamps (home/: the yard, the porch, the terrace), or null to put them out: [x, z, weight, spread]
+   * each. `weight` is the brightness against a street lamp's, `spread` how many times narrower the pool is (a street
+   * lamp's reaches 9-18 m).
+   */
+  setPools(key: string, pools: Float32Array | null): void {
+    if (pools) this.extras.set(key, pools); else if (!this.extras.delete(key)) return;
+    this.dirty = true;
+  }
+
   /** Before the frame: brightness follows the night, the map follows the camera. */
   update(focus: THREE.Vector3, night: number): void {
-    const on = this.all.length > 0 ? night * this.gain : 0;
+    const on = this.all.length > 0 || this.extras.size > 0 ? night * this.gain : 0;
     this.uniforms.dcLampColor.value.copy(COLOR).multiplyScalar(INTENSITY * on);
     if (on <= 0) return;
     if (Math.abs(focus.x - this.centre.x) > RECENTRE || Math.abs(focus.z - this.centre.y) > RECENTRE) {
@@ -160,13 +182,18 @@ export class StreetLights {
   private draw(): void {
     this.dirty = false;
     const cx = this.centre.x, cy = this.centre.y, reach = EXTENT + SPLAT;
-    const src = this.all, dst = this.heads.array as Float32Array;
+    const src = this.all, dst = this.heads.array as Float32Array, pl = this.pool.array as Float32Array;
     let n = 0;
+    // the extras first: there are a handful, and the cap must not drop them
+    for (const e of this.extras.values()) for (let i = 0; i < e.length && n < this.cap; i += 4) {
+      if (Math.abs(e[i] - cx) > reach || Math.abs(e[i + 1] - cy) > reach) continue;
+      dst[n * 2] = e[i]; dst[n * 2 + 1] = e[i + 1]; pl[n * 2] = e[i + 2]; pl[n * 2 + 1] = e[i + 3]; n++;
+    }
     for (let i = 0; i < src.length && n < this.cap; i += 2) {
       if (Math.abs(src[i] - cx) > reach || Math.abs(src[i + 1] - cy) > reach) continue;
-      dst[n * 2] = src[i]; dst[n * 2 + 1] = src[i + 1]; n++;
+      dst[n * 2] = src[i]; dst[n * 2 + 1] = src[i + 1]; pl[n * 2] = 1; pl[n * 2 + 1] = 1; n++;
     }
-    this.heads.needsUpdate = true;
+    this.heads.needsUpdate = true; this.pool.needsUpdate = true;
     this.geo.instanceCount = n;
     this.cam.position.set(cx, 5, cy);
     this.cam.lookAt(cx, 0, cy);

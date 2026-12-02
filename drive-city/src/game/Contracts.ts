@@ -263,6 +263,8 @@ export interface HomeAmbience {
   cat: { x: number; y: number; z: number; purr: number; meows: number } | null;
   /** Counts up with each shower taken. */
   shower: number;
+  /** He is sitting out on the terrace with the radio on: the car radio plays, and N changes the station. */
+  radio?: boolean;
 }
 
 // --- Navigation (nav/): routes, GPS target, minimap and map blips -------------------------------

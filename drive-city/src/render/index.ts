@@ -150,6 +150,7 @@ class Render implements RenderSystem {
   setFocus(p: THREE.Vector3): void { this.focus.copy(p); }
   prepare(root: THREE.Object3D): void { this.lighting.prepare(root); }
   setStreetLamps(xz: Float32Array): void { this.lamps.setHeads(xz); }
+  setLampPools(key: string, pools: Float32Array | null): void { this.lamps.setPools(key, pools); }
   settle(): void { this.snapAll = true; }
   addOvercast(x: number, z: number, inner: number, outer: number, amount: number): void { this.zones.push({ x, z, inner, outer, amount }); }
 

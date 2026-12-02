@@ -231,7 +231,7 @@ export async function install(engine: Engine): Promise<void> {
     homeSounds = new HomeSounds(c, master, noiseBuf);
     // 语音导航（audio/NavVoice.ts），只在有导航的城里
     if (engine.get('nav')) navVoice = new NavVoice(c, master, new CityClips(c, 'nav'), (on) => radio?.duck(on));
-    radio.onTrack = (label) => { if (engine.get<PlayerApi>('player')?.mode === 'driving') engine.get<HudApi>('hud')?.toast(label); };
+    radio.onTrack = (label) => { if (engine.get<PlayerApi>('player')?.mode === 'driving' || engine.get<HomeApi>('home')?.ambience?.radio) engine.get<HudApi>('hud')?.toast(label); };
   }
 
   /**
@@ -587,8 +587,10 @@ export async function install(engine: Engine): Promise<void> {
       const paused = engine.paused;
       const driving = v.occupied && engine.get<PlayerApi>('player')?.mode === 'driving';
       if (radio) {
-        if (engine.input.state.radioPressed && driving) radio.next();
-        radio.update(!!driving, paused);
+        // the terrace at home has a radio too (home/Seats.ts: sitting by the fire)
+        const listening = !!driving || !!engine.get<HomeApi>('home')?.ambience?.radio;
+        if (engine.input.state.radioPressed && listening) radio.next();
+        radio.update(listening, paused);
       }
       // The street's music (life/: a square dance's speaker, a busker, birds), heard where it is.
       if (street) {

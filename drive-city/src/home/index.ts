@@ -11,6 +11,9 @@ import { ANCHOR, BED, DOOR, GARAGE, HOUSE, LEVEL, NEW_HOME, PLOT } from './Layou
 import { HomeCat } from './Cat';
 import { HomeTv } from './Tv';
 import { Guests } from './Guests';
+import { Seats } from './Seats';
+import { DeskPanel } from './Desk';
+import { Yard } from './Yard';
 import { House, HOUSE as NEW } from './House';
 import { Progress } from './Progress';
 import type { DistrictApi } from '../district';
@@ -53,7 +56,7 @@ export function readHomeSave(): HomeSave | null {
 
 /** The villa with the handles poses and probes drive it by. */
 export interface HomeSystem extends HomeApi {
-  debug: { save(): void; bed(): { x: number; z: number }; setDoor(u: number): void; state(): { door: number; atHome: boolean; savedAt: number }; house?: House | null; cat?: HomeCat | null; tv?: HomeTv | null; guests?: Guests | null };
+  debug: { save(): void; bed(): { x: number; z: number }; setDoor(u: number): void; state(): { door: number; atHome: boolean; savedAt: number }; house?: House | null; cat?: HomeCat | null; tv?: HomeTv | null; guests?: Guests | null; seats?: Seats | null; yard?: Yard | null; desk?: DeskPanel | null };
 }
 
 export async function install(engine: Engine): Promise<void> {
@@ -97,6 +100,14 @@ export async function install(engine: Engine): Promise<void> {
   const catAt = new THREE.Vector3();
   const tv = house ? new HomeTv(engine, house, root, env) : null;
   const guests = house ? new Guests(engine, ax, az) : null;
+  // somewhere to sit (the sofa, the study's chair, the tea table, the terrace), the study's computer, the lamps outside
+  const seats = house ? new Seats(engine, ax, az) : null;
+  const desk = house ? new DeskPanel(engine) : null;
+  const yard = house ? new Yard(engine, root, ax, az) : null;
+  let wasSeat: string | null = null;
+  // (a touch screen has no N: the set and the radio change by themselves there)
+  const KEYS = !(typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
+  if (seats) seats.upLabel = (id) => t(KEYS && id === 'sofa' ? 'home.seat.upTv' : KEYS && id === 'terrace' ? 'home.seat.upRadio' : 'home.seat.up');
   let wasHome = false, away = 0;
   const SHOT = new URLSearchParams(location.search).has('shot');
   // what there is to hear (audio/HomeSounds.ts), in world coordinates: the fridge, the two wall clocks, the set, the cat
@@ -161,7 +172,7 @@ export async function install(engine: Engine): Promise<void> {
       bed: () => bedAt,
       setDoor(u) { open = want = Math.max(0, Math.min(1, u)); doorCol.setEnabled(open < 0.35); },
       state() { return { door: open, atHome, savedAt }; },
-      house, cat, tv, guests,
+      house, cat, tv, guests, seats, yard, desk,
     },
 
     fixedUpdate(dt) {
@@ -200,7 +211,8 @@ export async function install(engine: Engine): Promise<void> {
         house.update(dt, engine.camera.getWorldPosition(camPos));
         progress?.update(dt);
         const cam = engine.get<CameraApi>('camera');
-        const room = f && !player.riding ? house.roomAt(f.pos.x - ax, f.pos.y, f.pos.z - az) : null;
+        // (in one of the house's own seats he is still in the room; in a taxi at the gate he is not)
+        const room = f && (!player.riding || seats?.seated) ? house.roomAt(f.pos.x - ax, f.pos.y, f.pos.z - az) : null;
         if (cam) cam.indoorHome = room && room !== 'garage' ? 1 : 0;
         // the cat (home/Cat.ts): it comes to the door when he drives in, and can be stroked
         const hour = engine.get<RenderApi>('render')?.timeOfDay ?? 12;
@@ -227,6 +239,24 @@ export async function install(engine: Engine): Promise<void> {
         }
         // friends at the tea table in the yard of an evening (home/Guests.ts)
         guests?.update(hour, house.near);
+        // the lamps outside: on with the house's at night, the fire with them (home/Yard.ts)
+        yard?.update(dt, house.ready, house.isNight, house.outside, house.glow);
+        // somewhere to sit (home/Seats.ts), and what each seat is for
+        if (seats) {
+          if (atHome || seats.seated) seats.update(dt, room);
+          const seat = seats.seated;
+          if (seat !== wasSeat) {
+            if (seat === 'sofa') { tv?.watch(); cat?.join(hour); }
+            if (seat === 'tea') hud()?.toast(t(guests?.present.length ? 'home.seat.teaWith' : 'home.seat.teaAlone'), 3.5);
+            // (the radio is the car's: if he has it switched off, it is off here too)
+            if (seat === 'terrace') hud()?.toast(t(engine.get<{ name: string; radio: { station: string | null } | null }>('audio')?.radio?.station ? 'home.seat.terraceSay' : KEYS ? 'home.seat.terraceOff' : 'home.seat.terraceQuiet'), 3.5);
+            wasSeat = seat;
+          }
+          // the set's next programme on N; the study's chair is for the computer, and closing it gets him up
+          if (seat === 'sofa' && engine.input.state.radioPressed) tv?.zap();
+          if (seat === 'desk' && seats.t > 0.7 && desk && !desk.open) { if (!desk.present(() => seats.stand())) seats.stand(); }
+          amb.radio = seat === 'terrace';
+        }
         // for the ears: is the camera in a room, where the set and the cat are
         const cr = house.roomAt(camPos.x - ax, camPos.y - 0.3, camPos.z - az);
         amb.indoor = !!cr && cr !== 'garage';
@@ -253,11 +283,6 @@ export async function install(engine: Engine): Promise<void> {
           if (now - washed < 60000) { hud()?.toast(t('home.clean'), 2.5); return; }
           washed = now; player.heal(40); hud()?.toast(t('home.showered'), 3); amb.shower++;
         });
-        // the sofa is still good for a nap
-        const so = NEW.spots.sofa;
-        if (f && room === 'living' && Math.hypot(f.pos.x - ax - so[0], f.pos.z - az - so[1]) < 1.2) {
-          player.offer?.({ x: ax + so[0], z: az + so[1], r: 1.2, label: t('home.sofa'), use: () => { const why = engine.get<EstateApi>('estate')?.sleep(); if (why) hud()?.toast(why, 3); } });
-        }
         return;
       }
       if (atHome && f && !player.riding && f.pos.y > LEVEL.floor1 - 0.6 && Math.hypot(f.pos.x - bedAt.x, f.pos.z - bedAt.z) < 1.4) {

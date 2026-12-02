@@ -1,0 +1,128 @@
+import * as THREE from 'three';
+import type { Engine } from '../core/Engine';
+import { t, type TKey } from '../core/I18n';
+import type { Action } from '../character/Animator';
+import type { CameraApi, PlayerApi } from '../game/Contracts';
+import { HOUSE } from './House';
+
+/**
+ * 在家坐下（2026-12-02，「做吧」；docs/home-design.md「在家能做什么」）：沙发看电视、书房电脑前、葡萄架下的茶桌、露台火塘边。
+ * 和南锣鼓巷的店里一个做法（district/ 的 `perch`）：`player.setRiding` 把人放到座位上、`setPose('sit')`，镜头交给一个固定的
+ * 机位（`camera.override`），再按 F 起身，回到坐下之前站的地方。坐着每秒回一点血。
+ * 每个座位坐下、坐着、起身时要做的事（开电视、开电台、打开电脑）由 home/index.ts 按 `seated` 接。
+ * 坐标是别墅的本地坐标（scripts/blender/home/house.py 里家具的位置；游戏的 z 是 Blender 的 -y）。
+ */
+export type SeatId = 'sofa' | 'desk' | 'tea' | 'terrace';
+interface Seat {
+  id: SeatId;
+  /** The room he must be standing in (null: outdoors, on the ground; 'terrace': up on the garage's roof). */
+  room: string | null;
+  /** Where the prompt is, and its reach. */
+  at: [number, number]; r: number;
+  /** The feet's place while seated, and the way he faces. */
+  seat: [number, number, number]; yaw: number;
+  pose: Action;
+  label: TKey;
+  /** The camera: where from, what at, the lens. */
+  eye: [number, number, number]; look: [number, number, number]; fov: number;
+}
+const F0 = HOUSE.levels.ground, F1 = HOUSE.levels.upper;
+export const SEATS: Seat[] = [
+  // the sofa faces the set on the north wall; the camera is behind his right shoulder, long enough a lens to read the screen
+  { id: 'sofa', room: 'living', at: [-6.6, -5.57], r: 1.75, seat: [-6.6, F0, -5.66], yaw: Math.PI, pose: 'sit', label: 'home.seat.sofa',
+    eye: [-5.8, F0 + 1.6, -4.5], look: [-6.75, F0 + 1.08, -8.44], fov: 42 },
+  // the study's chair, at the laptop
+  { id: 'desk', room: 'study', at: [-7.75, -11.43], r: 1.35, seat: [-7.75, F0, -11.5], yaw: Math.PI, pose: 'sit', label: 'home.seat.desk',
+    eye: [-6.85, F0 + 1.5, -10.45], look: [-7.85, F0 + 0.95, -12.35], fov: 46 },
+  // the fourth stool at the tea table (the other three are the friends': home/Guests.ts)
+  { id: 'tea', room: null, at: [-6.0, 4.05], r: 1.1, seat: [-6.0, 0.03, 4.05], yaw: Math.PI, pose: 'sit', label: 'home.seat.tea',
+    eye: [-4.2, 1.55, 6.3], look: [-6.1, 0.85, 3.1], fov: 50 },
+  // the chair west of the fire on the terrace: the fire in front, the town over the roof behind it
+  { id: 'terrace', room: 'terrace', at: [-21.4, -9.6], r: 1.2, seat: [-21.4, F1, -9.6], yaw: Math.atan2(0.94, -0.34), pose: 'sit', label: 'home.seat.terrace',
+    eye: [-24.9, F1 + 2.15, -7.9], look: [-14.0, F1 + 2.0, -11.4], fov: 54 },
+];
+/** Health back a second while seated. */
+const REST = 2;
+
+export class Seats {
+  /** The seat he is in, or null. */
+  seated: SeatId | null = null;
+  /** Seconds in it. */
+  t = 0;
+  private back = { x: 0, y: 0, z: 0, yaw: 0 };
+  private shot: ((c: THREE.PerspectiveCamera) => void) | null = null;
+
+  constructor(private readonly engine: Engine, private readonly ax: number, private readonly az: number) {}
+
+  private get player(): PlayerApi | undefined { return this.engine.get<PlayerApi>('player'); }
+  private get cam(): CameraApi | undefined { return this.engine.get<CameraApi>('camera'); }
+
+  /** The label of the prompt while seated in `id` (what F and N do there). */
+  upLabel: (id: SeatId) => string = () => t('home.seat.up');
+
+  /**
+   * Every frame he is on foot at home. `room`: the room his feet are in (House.roomAt), `y` their height.
+   * Offers the seats in reach; in one, counts the time, rests him and offers getting up.
+   */
+  update(dt: number, room: string | null): void {
+    const pl = this.player, f = pl?.foot;
+    if (!pl || !f) return;
+    if (this.seated) {
+      // something else took him out of the seat (a fast travel, a chapter's cutscene, the hospital): let go quietly
+      if (!pl.riding || pl.mode !== 'onfoot') { this.release(); return; }
+      this.t += dt;
+      if (pl.health < 100) pl.heal(REST * dt);
+      const s = SEATS.find((q) => q.id === this.seated)!;
+      if (this.t > 0.5) pl.offer?.({ x: this.ax + s.seat[0], z: this.az + s.seat[2], r: 9, label: this.upLabel(s.id), riding: true, use: () => this.stand() });
+      return;
+    }
+    if (pl.riding || pl.mode !== 'onfoot') return;
+    const x = f.pos.x - this.ax, z = f.pos.z - this.az, y = f.pos.y;
+    for (const s of SEATS) {
+      const where = s.room === 'terrace' ? (room === null && y > F1 - 0.3 && y < F1 + 1 ? 'terrace' : '-') : s.room === null ? (room === null && y < 1 ? null : '-') : room;
+      if (where !== s.room || Math.hypot(x - s.at[0], z - s.at[1]) > s.r) continue;
+      pl.offer?.({ x: this.ax + s.at[0], z: this.az + s.at[1], r: s.r, label: t(s.label), kind: 'seat', use: () => this.sit(s) });
+    }
+  }
+
+  private sit(s: Seat): void {
+    const pl = this.player, f = pl?.foot, cam = this.cam;
+    if (!pl || !f || this.seated) return;
+    this.back = { x: f.pos.x, y: f.pos.y + 0.05, z: f.pos.z, yaw: f.yaw };
+    pl.setRiding({ pos: new THREE.Vector3(this.ax + s.seat[0], s.seat[1], this.az + s.seat[2]), yaw: s.yaw });
+    pl.setPose?.(s.pose, 0);
+    this.seated = s.id; this.t = 0;
+    if (cam) {
+      const ex = this.ax + s.eye[0], ez = this.az + s.eye[2], lx = this.ax + s.look[0], lz = this.az + s.look[2];
+      // an upright phone sees a narrow slice: widen the lens so what he is looking at stays in the frame
+      this.shot = (c) => {
+        c.position.set(ex, s.eye[1], ez);
+        c.lookAt(lx, s.look[1], lz);
+        const fov = c.aspect < 1 ? Math.min(75, s.fov * 1.45) : s.fov;
+        if (c.fov !== fov) { c.fov = fov; c.updateProjectionMatrix(); }
+      };
+      cam.override = this.shot;
+    }
+  }
+
+  /** Up, and back to where he stood before sitting. */
+  stand(): void {
+    const pl = this.player;
+    if (!this.seated || !pl) return;
+    const b = this.back;
+    pl.setPose?.(null);
+    pl.setRiding(null, { x: b.x, y: b.y, z: b.z, yaw: b.yaw });
+    this.release();
+    this.cam?.snap();
+  }
+
+  private release(): void {
+    const id = this.seated, cam = this.cam;
+    if (!id) return;
+    this.seated = null;
+    this.player?.setPose?.(null);
+    // (only if the camera is still ours: a cutscene that began meanwhile has put its own shot there)
+    if (cam && cam.override === this.shot) cam.override = null;
+    this.shot = null;
+  }
+}
