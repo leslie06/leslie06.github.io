@@ -8,6 +8,7 @@ import { PathPilot, figureEight } from '../vehicle/Autopilot';
 import { FIGURE8 } from '../world/Layout';
 import { Hud } from './Hud';
 import { TOUCH, TouchControls, touchPrefs } from './Touch';
+import { fullscreen } from './Fullscreen';
 import { L } from './lang';
 import { Menu, type MenuState } from './Menu';
 import { Minimap } from './Minimap';
@@ -179,6 +180,8 @@ export async function install(engine: Engine, container: HTMLElement): Promise<v
     start() {
       boards?.hide(); chapters?.hide(); rooms?.hide(); daily?.hide(); whatsNew.hide();
       if (!cloud?.conflict) account?.hide();
+      // a phone: full screen with this tap (ui/Fullscreen.ts; an iPhone has no such thing, and a probe's start() is no tap: refused, quietly)
+      if (TOUCH && fullscreen.wanted) fullscreen.enter();
       engine.get<AudioApi>('audio')?.unlock();
       engine.get<VoiceApi>('voices')?.unlock();   // in the same click: three's audio shares the context
       const veh = v();
@@ -214,6 +217,23 @@ export async function install(engine: Engine, container: HTMLElement): Promise<v
         if (!TOUCH && e.type === 'pointerdown' && e.target === engine.renderer.domElement && api.state === 'playing') engine.input.requestLock();
       };
       addEventListener('pointerdown', first, true); addEventListener('keydown', first, true);
+      // A phone, full screen (ui/Fullscreen.ts): nobody tapped 进入城市, so the first finger lifted does it (the browser
+      // takes a touch's end as the player's say-so, not its start).
+      if (TOUCH && fullscreen.can) {
+        const up = () => { removeEventListener('pointerup', up, true); if (fullscreen.wanted && api.state === 'playing') fullscreen.enter(); };
+        addEventListener('pointerup', up, true);
+      }
+      // An iPhone's browser has no full screen: say once how to get it (the home screen icon), when the first minute's
+      // other hints are over.
+      if (TOUCH && !fullscreen.can && fullscreen.ios && !fullscreen.standalone) {
+        let told = false;
+        try { told = localStorage.getItem('drivecity.fstip') === '1'; } catch { /* private mode */ }
+        if (!told) setTimeout(() => {
+          if (api.state !== 'playing') return;
+          hud.coach(t('title.fsIos'), 12);
+          try { localStorage.setItem('drivecity.fstip', '1'); } catch { /* private mode */ }
+        }, 40000);
+      }
     },
     overlay(on) {
       if (on) {

@@ -11,6 +11,8 @@
 export interface TouchInput {
   steer: number; forward: number; back: number; handbrake: boolean; sprint: boolean; analog: boolean;
   lookDX: number; lookDY: number;
+  /** Called just before the look is taken, once a frame (ui/Touch.ts smooths a drag over frames). */
+  sample?: () => void;
   jumpPressed: boolean; enterPressed: boolean; punchPressed: boolean; mapPressed: boolean; cameraPressed: boolean; pausePressed: boolean;
   /** Counter in a fight (combat/). Optional: probes hand over a TouchInput without it. */
   counterPressed?: boolean;
@@ -197,6 +199,7 @@ export class Input {
     s.handbrake ||= c.handbrake;
     s.sprint ||= c.sprint;
     s.nitro ||= c.nitro;
+    c.sample?.();
     s.lookDX += c.lookDX; s.lookDY += c.lookDY;
     c.lookDX = 0; c.lookDY = 0;
     s.jumpPressed ||= c.jumpPressed; c.jumpPressed = false;

@@ -3,7 +3,8 @@ import { LANG_NAME, LANGS, lang, setLang, onLangChange, t } from '../core/I18n';
 import { QUALITY_CHOICE_KEY, type QualityTier } from '../core/Quality';
 import { C, F, css, el } from './theme';
 import { L } from './lang';
-import { TOUCH, touchPrefs } from './Touch';
+import { TOUCH, touchPrefs, type Level3 } from './Touch';
+import { fullscreen } from './Fullscreen';
 import { HUD_MODES, hudMode } from './HudMode';
 import { NAV_VOICE_PREFS, navVoicePref } from '../audio/NavVoice';
 import { STEER_LEVELS, steerPref, type SteerLevel } from '../vehicle/SteerPref';
@@ -65,6 +66,7 @@ body:has(.menu:not([hidden])) .hud .speedo{visibility:hidden}
    撑高，「进入城市」掉到屏幕下面，要在菜单里往下滑才看得到。触屏用不上键盘，矮屏放不下卡片，都不显示；触屏换成一行
    触屏操作的提示（摇杆是隐形的，按下才出现）。 */
 .menu .touchhint{display:none;font:600 13px/1.5 ${F.ui};color:${C.yellow}}
+.menu .fstip{max-width:56ch;padding:7px 11px;border-left:3px solid ${C.yellow};background:rgba(243,181,15,.1);border-radius:0 6px 6px 0;font:600 12.5px/1.5 ${F.ui};color:${C.paper}}
 body.dc-touch .menu .touchhint{display:block}
 body.dc-touch .menu .card{display:none}
 body.dc-touch .menu{grid-template-columns:1fr}
@@ -278,6 +280,36 @@ export class Menu {
           showTouchHint();
           [...gSeg.children].forEach((x, i) => x.classList.toggle('on', (i === 0) === on));
         });
+      }
+    }
+    if (TOUCH) {
+      // how big the keys are, how far a drag turns the view (ui/Touch.ts), and the page full screen (ui/Fullscreen.ts)
+      const three = (label: 'settings.keySize' | 'settings.look', ids: string, names: ('settings.small' | 'settings.mid' | 'settings.big' | 'settings.lo' | 'settings.hi')[], now: () => Level3, set: (v: Level3) => void): void => {
+        const grp = el('span', 'grp', opts);
+        el('span', 'seglabel', grp).appendChild(L(label));
+        const seg = el('div', 'seg', grp);
+        names.forEach((name, i) => {
+          const b = el('button', i === now() ? 'on' : '', seg);
+          b.id = `${ids}-${i}`;
+          b.appendChild(L(name));
+          b.addEventListener('click', () => { set(i as Level3); [...seg.children].forEach((x, j) => x.classList.toggle('on', j === i)); });
+        });
+      };
+      three('settings.keySize', 'keysize', ['settings.small', 'settings.mid', 'settings.big'], () => touchPrefs.size, (v) => touchPrefs.setSize(v));
+      three('settings.look', 'looksens', ['settings.lo', 'settings.mid', 'settings.hi'], () => touchPrefs.look, (v) => touchPrefs.setLook(v));
+      if (fullscreen.can) {
+        const grp = el('span', 'grp', opts);
+        el('span', 'seglabel', grp).appendChild(L('settings.fullscreen'));
+        const seg = el('div', 'seg', grp);
+        for (const on of [true, false]) {
+          const b = el('button', on === fullscreen.wanted ? 'on' : '', seg);
+          b.id = on ? 'fs-on' : 'fs-off';
+          b.appendChild(L(on ? 'settings.on' : 'settings.off'));
+          b.addEventListener('click', () => { fullscreen.set(on); [...seg.children].forEach((x, i) => x.classList.toggle('on', (i === 0) === on)); });
+        }
+      } else if (fullscreen.ios && !fullscreen.standalone) {
+        // an iPhone's browser cannot: the home screen icon is the way (and the save goes with the account, not the icon)
+        el('div', 'fstip', left).appendChild(L('title.fsIos'));
       }
     }
     const card = el('div', 'card', root);

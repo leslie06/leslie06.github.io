@@ -3,6 +3,8 @@ import { t } from '../core/I18n';
 import type { NavApi, ParkApi, PlayerApi, VehicleApi } from '../game/Contracts';
 import type { UiApi } from '.';
 import { C, F, css, el } from './theme';
+import { KEY_SLOP, LOOK_PITCH, LOOK_TAU, keyScale, lookGain, type Level3 } from './TouchRules';
+export type { Level3 } from './TouchRules';
 
 /** A phone or tablet. `?touch=1` forces the controls on for testing, `?touch=0` off. */
 export const TOUCH = (() => {
@@ -17,13 +19,19 @@ export const TOUCH = (() => {
  * 「默认都做成手动油门」, the same day) or the car accelerates by itself (QQ飞车). Kept on this device (online/CloudSave.ts
  * `DEVICE_KEYS`): only a choice of 'on' is stored as such, so everyone who never chose drives with the gas key.
  */
-const AUTO_GAS_KEY = 'drivecity.autogas';
+const AUTO_GAS_KEY = 'drivecity.autogas', SIZE_KEY = 'drivecity.touchsize', LOOK_KEY = 'drivecity.touchlook';
+const level = (key: string): Level3 => { try { const v = localStorage.getItem(key); return v === '0' ? 0 : v === '2' ? 2 : 1; } catch { return 1; } };
 export const touchPrefs = {
   autoGas: (() => { try { return localStorage.getItem(AUTO_GAS_KEY) === '1'; } catch { return false; } })(),
   setAutoGas(on: boolean): void {
     touchPrefs.autoGas = on;
     try { localStorage.setItem(AUTO_GAS_KEY, on ? '1' : '0'); } catch { /* private mode */ }
   },
+  /** How big the keys are, and how far a drag turns the view (2026-12-02, 「右边的按钮相对于屏幕来说太大」「视角转向太不流畅」). */
+  size: level(SIZE_KEY), look: level(LOOK_KEY),
+  onSize: null as (() => void) | null,
+  setSize(v: Level3): void { touchPrefs.size = v; try { localStorage.setItem(SIZE_KEY, String(v)); } catch { /* private mode */ } touchPrefs.onSize?.(); },
+  setLook(v: Level3): void { touchPrefs.look = v; try { localStorage.setItem(LOOK_KEY, String(v)); } catch { /* private mode */ } },
 };
 
 /** Seconds the brake is held at a stand before it reverses (until then it holds the car still). */
@@ -32,7 +40,9 @@ const REVERSE_AFTER = 0.6;
 type Mode = 'drive' | 'foot' | 'both';
 interface Btn { el: HTMLButtonElement; mode: Mode }
 
-const PAD = 'width:64px;height:64px;border-radius:50%;border:1px solid rgba(244,241,232,.35);background:rgba(12,15,17,.45)';
+/** `n` px at full size, times the keys' scale. */
+const S = (n: number): string => `calc(${n}px * var(--ts,1))`;
+const PAD = `width:${S(64)};height:${S(64)};border-radius:50%;border:1px solid rgba(244,241,232,.32);background:rgba(12,15,17,.3)`;
 
 const SHEET = `
 .touch{position:fixed;inset:0;z-index:20;pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none;font-family:${F.ui}}
@@ -44,13 +54,13 @@ const SHEET = `
 .touch .stick i{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;
   background:rgba(243,181,15,.5);border:1px solid rgba(244,241,232,.5)}
 .touch .pads{position:absolute;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));
-  display:grid;grid-template-columns:repeat(3,64px);gap:10px;justify-items:center;align-items:end;pointer-events:none}
+  display:grid;grid-template-columns:repeat(3,${S(64)});gap:${S(10)};justify-items:center;align-items:end;pointer-events:none}
 .touch .pads[hidden]{display:none}
-.touch button{${PAD};color:${C.paper};font:700 13px/1.1 ${F.ui};letter-spacing:.02em;pointer-events:auto;touch-action:none;
+.touch button{${PAD};color:${C.paper};font:700 max(11px,${S(13)})/1.1 ${F.ui};letter-spacing:.02em;pointer-events:auto;touch-action:none;
   -webkit-tap-highlight-color:transparent;display:grid;place-items:center;padding:0}
 .touch button[hidden]{display:none}
 .touch button.wide{grid-column:span 1}
-.touch button.gas{width:82px;height:82px;background:rgba(243,181,15,.24);border-color:rgba(243,181,15,.6)}
+.touch button.gas{width:${S(82)};height:${S(82)};background:rgba(243,181,15,.24);border-color:rgba(243,181,15,.6)}
 .touch button.brake{background:rgba(226,64,47,.2);border-color:rgba(226,64,47,.5)}
 .touch button.nitro{background:rgba(80,170,255,.2);border-color:rgba(120,190,255,.55)}
 .touch button.interact{white-space:pre-line;background:rgba(243,181,15,.24);border-color:${C.yellow};line-height:1.4}
@@ -61,25 +71,24 @@ const SHEET = `
    漂移 bottom right with the brake, the nitro and F around it; the car accelerates by itself. */
 .touch .qq{position:absolute;inset:0;pointer-events:none}
 .touch .qq[hidden]{display:none}
-.touch .qq .arrows{position:absolute;left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;gap:10px}
-.touch .qq .arrows button{width:var(--arrow-w,92px);height:84px;border-radius:20px;font:700 34px/1 ${F.ui};background:rgba(40,120,220,.26);border:1.5px solid rgba(150,205,255,.6)}
+.touch .qq .arrows{position:absolute;left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;gap:${S(10)}}
+.touch .qq .arrows button{width:var(--arrow-w,92px);height:${S(84)};border-radius:${S(20)};font:700 ${S(34)}/1 ${F.ui};background:rgba(40,120,220,.26);border:1.5px solid rgba(150,205,255,.6)}
 .touch .qq .arrows button.down{background:rgba(80,170,255,.55);border-color:#bfe2ff}
-.touch .qq .qbtn{position:absolute;bottom:calc(var(--qb) + env(safe-area-inset-bottom,0px));right:calc(var(--qr) + env(safe-area-inset-right,0px))}
-.touch .qq .drift{--qb:14px;--qr:16px;width:104px;height:104px;font:800 22px/1 ${F.ui};letter-spacing:.06em;background:rgba(243,120,15,.36);border:2px solid rgba(255,190,90,.85)}
+.touch .qq .qbtn{position:absolute;bottom:calc(var(--qb) * var(--ts,1) + env(safe-area-inset-bottom,0px));right:calc(var(--qr) * var(--ts,1) + env(safe-area-inset-right,0px))}
+.touch .qq .drift{--qb:14px;--qr:16px;width:${S(104)};height:${S(104)};font:800 max(14px,${S(22)})/1 ${F.ui};letter-spacing:.06em;background:rgba(243,120,15,.36);border:2px solid rgba(255,190,90,.85)}
 .touch .qq .drift.down{background:rgba(255,140,30,.7);border-color:#ffd9a0}
-.touch .qq .qbrake{--qb:14px;--qr:134px;width:62px;height:62px;background:rgba(226,64,47,.22);border-color:rgba(226,64,47,.55)}
-.touch .qq .qnitro{--qb:90px;--qr:140px;width:62px;height:62px;background:rgba(80,170,255,.24);border-color:rgba(120,190,255,.6)}
-.touch .qq .qf{--qb:132px;--qr:38px;width:60px;height:60px;white-space:pre-line;line-height:1.3;background:rgba(243,181,15,.24);border-color:${C.yellow}}
-.touch .qq .qgas{--qb:14px;--qr:16px;width:104px;height:104px;font:800 20px/1 ${F.ui};background:rgba(243,181,15,.28);border:2px solid rgba(243,181,15,.75)}
+.touch .qq .qbrake{--qb:14px;--qr:134px;width:${S(62)};height:${S(62)};background:rgba(226,64,47,.22);border-color:rgba(226,64,47,.55)}
+.touch .qq .qnitro{--qb:90px;--qr:140px;width:${S(62)};height:${S(62)};background:rgba(80,170,255,.24);border-color:rgba(120,190,255,.6)}
+.touch .qq .qf{--qb:132px;--qr:38px;width:${S(60)};height:${S(60)};white-space:pre-line;line-height:1.3;background:rgba(243,181,15,.24);border-color:${C.yellow}}
+.touch .qq .qgas{--qb:14px;--qr:16px;width:${S(104)};height:${S(104)};font:800 max(14px,${S(20)})/1 ${F.ui};background:rgba(243,181,15,.28);border:2px solid rgba(243,181,15,.75)}
 .touch .qq .qgas.down{background:rgba(243,181,15,.6)}
 /* the gas key (auto gas off) takes the drift key's corner; the drift key moves in beside it, the brake above that */
-.touch .qq.manual .drift{--qr:134px;width:86px;height:86px;font-size:18px}
+.touch .qq.manual .drift{--qr:134px;width:${S(86)};height:${S(86)};font-size:max(13px,${S(18)})}
 .touch .qq.manual .qbrake{--qb:112px;--qr:146px}
 .touch .qq.manual .qnitro{--qb:14px;--qr:232px}
-.touch .qq .go{position:absolute;left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(108px + env(safe-area-inset-bottom,0px));padding:6px 12px;border-radius:6px;
+.touch .qq .go{position:absolute;left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(24px + ${S(84)} + env(safe-area-inset-bottom,0px));padding:6px 12px;border-radius:6px;
   background:${C.inkGlass};border-left:3px solid ${C.yellow};font:700 13px/1.2 ${F.ui};color:${C.paper};white-space:nowrap}
 .touch .qq .go[hidden]{display:none}
-@media (max-width:700px){.touch .qq{--arrow-w:78px}}
 .touch .top{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));top:calc(12px + env(safe-area-inset-top,0px));display:flex;gap:10px}
 .touch .top button{width:48px;height:48px;font-size:12px}
 .touch .rot{position:absolute;left:50%;top:46%;transform:translateX(-50%);padding:7px 14px;border-radius:6px;
@@ -91,12 +100,14 @@ const SHEET = `
 body.dc-touch .hud .speedo{left:min(calc(var(--mm-left) + var(--mm-w) + 14px),calc(50% - 170px));right:auto;top:auto;
   bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:scale(.55);transform-origin:bottom left}
 /* the ◀ ▶ keys took the bottom left (2026-10-23): the dial goes right of them, smaller */
-body.dc-touch.dc-qq .hud .speedo{left:calc(var(--arrow-w,92px) * 2 + 34px + env(safe-area-inset-left,0px));transform:scale(.46)}
-@media (max-width:700px){body.dc-touch.dc-qq{--arrow-w:78px}}
+body.dc-touch.dc-qq .hud .speedo{left:calc(var(--arrow-w,92px) * 2 + 24px + ${S(10)} + env(safe-area-inset-left,0px));transform:scale(.46)}
+body.dc-touch{--arrow-w:${S(92)}}
+@media (max-width:700px){body.dc-touch{--arrow-w:${S(78)}}}
 body.dc-touch .hud .hint{display:none}
 body.dc-touch .hud .prompt{display:none}
-/* Dialogue choices must receive taps above the full-screen touch surface. */
-body.dc-touch .hud{z-index:25}
+/* Dialogue choices must receive taps above the full-screen touch surface. Not while the title or the pause menu is up
+   (the surface is hidden then): the radar and the cash stood over the menu's own lines. */
+body.dc-touch:not(:has(.menu:not([hidden]))) .hud{z-index:25}
 /* Top-left on a phone too, but below the pause and map buttons (12 + 48 + 10 px). Overriding the
    variables rather than the width keeps --mm-h, which the HUD stacks against, correct. */
 body.dc-touch{--mm-w:min(40vw,190px);--mm-left:calc(10px + env(safe-area-inset-left,0px));--mm-top:calc(70px + env(safe-area-inset-top,0px))}
@@ -259,11 +270,15 @@ export class TouchControls implements System {
   /** The car has a nitro bottle: the button shows only then (an empty cell otherwise). */
   private n2o = false;
   private pointers = new Map<number, { kind: 'stick' | 'look'; x: number; y: number }>();
+  /** Fingers on the on-foot keys: a key held and dragged turns the view too (run, or walk on, and look with the same thumb). */
+  private drags = new Map<number, { x: number; y: number; moved: boolean }>();
+  /** The look: pixels dragged since the last frame, what is still to hand over (smoothed), the drag's speed. */
+  private rawX = 0; private rawY = 0; private pendX = 0; private pendY = 0; private lookV = 0; private lookAt = 0;
   private shown = false;
   private driving = true;
   private state = {
     steer: 0, forward: 0, back: 0, handbrake: false, sprint: false, analog: false, nitro: false,
-    lookDX: 0, lookDY: 0,
+    lookDX: 0, lookDY: 0, sample: (): void => this.sample(),
     jumpPressed: false, enterPressed: false, punchPressed: false, counterPressed: false, mapPressed: false, cameraPressed: false, pausePressed: false, radioPressed: false, phonePressed: false, resetPressed: false,
   };
 
@@ -291,15 +306,15 @@ export class TouchControls implements System {
     // On foot: the stick on the left half, these bottom right.
     const pads = this.pads = el('div', 'pads', this.root);
     // Row 1: jump / get in / shove.
-    this.button(pads, 'foot', t('touch.jump'), (down) => { if (down) this.state.jumpPressed = true; });
+    this.button(pads, 'foot', t('touch.jump'), (down) => { if (down) this.state.jumpPressed = true; }, false, '', true);
     const interact = (down: boolean) => { if (down) this.state.enterPressed = true; };
-    this.button(pads, 'both', '', interact, false, 'interact');
+    this.button(pads, 'both', '', interact, false, 'interact', true);
     this.interactBtn = this.btns[this.btns.length - 1].el;
-    this.button(pads, 'foot', t('touch.push'), (down) => { if (down) this.state.punchPressed = true; });
+    this.button(pads, 'foot', t('touch.push'), (down) => { if (down) this.state.punchPressed = true; }, false, '', true);
     // Row 2: run / counter (combat/: catch one winding up, else block) / walk on.
-    this.button(pads, 'foot', t('touch.run'), (down) => { this.state.sprint = down; }, true);
-    this.button(pads, 'foot', t('touch.counter'), (down) => { if (down) this.state.counterPressed = true; });
-    this.button(pads, 'foot', t('touch.gas'), (down) => { this.state.forward = down ? 1 : 0; }, true, 'gas');
+    this.button(pads, 'foot', t('touch.run'), (down) => { this.state.sprint = down; }, true, '', true);
+    this.button(pads, 'foot', t('touch.counter'), (down) => { if (down) this.state.counterPressed = true; }, false, '', true);
+    this.button(pads, 'foot', t('touch.gas'), (down) => { this.state.forward = down ? 1 : 0; }, true, 'gas', true);
 
     // Driving: QQ飞车's keys.
     const qq = this.qq = el('div', 'qq', this.root);
@@ -327,12 +342,17 @@ export class TouchControls implements System {
     surface.addEventListener('pointerdown', (e) => this.down(e));
     surface.addEventListener('pointermove', (e) => this.move(e));
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave'] as const) surface.addEventListener(ev, (e) => this.up(e));
+    const fit = (): void => { document.body.style.setProperty('--ts', keyScale(window.innerWidth, window.innerHeight, touchPrefs.size).toFixed(3)); };
+    fit();
+    window.addEventListener('resize', fit);
+    touchPrefs.onSize = fit;
     container.style.touchAction = 'none';
     document.body.style.overscrollBehavior = 'none';
     noZoom();
   }
 
-  private button(parent: HTMLElement, mode: Mode, label: string, set: (down: boolean) => void, hold = false, cls = ''): void {
+  /** `look`: a finger that goes down on this key and then drags turns the view (the on-foot keys fill the right thumb's corner). */
+  private button(parent: HTMLElement, mode: Mode, label: string, set: (down: boolean) => void, hold = false, cls = '', look = false): void {
     const b = el('button', cls, parent);
     b.textContent = label;
     b.type = 'button';
@@ -340,8 +360,17 @@ export class TouchControls implements System {
       e.preventDefault(); e.stopPropagation();
       if (down) b.setPointerCapture(e.pointerId);
       b.classList.toggle('down', down && hold);
+      if (look) { if (down) this.drags.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: false }); else this.drags.delete(e.pointerId); }
       set(down);
     };
+    if (look) b.addEventListener('pointermove', (e) => {
+      const d = this.drags.get(e.pointerId);
+      if (!d) return;
+      e.preventDefault();
+      if (!d.moved) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < KEY_SLOP) return; d.moved = true; }
+      else { this.rawX += e.clientX - d.x; this.rawY += e.clientY - d.y; }
+      d.x = e.clientX; d.y = e.clientY;
+    });
     // iOS zooms on a quick second tap from the touch events, whatever the pointer events did: cancel them here
     b.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
     b.addEventListener('touchend', (e) => e.preventDefault(), { passive: false });
@@ -380,8 +409,8 @@ export class TouchControls implements System {
         this.state.back = Math.max(0, -fwd);
       }
     } else {
-      this.state.lookDX += e.clientX - p.x;
-      this.state.lookDY += e.clientY - p.y;
+      this.rawX += e.clientX - p.x;
+      this.rawY += e.clientY - p.y;
       p.x = e.clientX; p.y = e.clientY;
     }
   }
@@ -396,6 +425,28 @@ export class TouchControls implements System {
     if (!this.driving) { this.state.forward = 0; this.state.back = 0; }
   }
 
+  /**
+   * `Input.poll` calls this at the top of each frame, just before it takes the look: the pixels dragged since the last
+   * frame, scaled (a flick turns further) and handed over a little at a time.
+   */
+  private sample(): void {
+    const now = performance.now(), dt = Math.min(0.1, Math.max(1 / 240, (now - this.lookAt) / 1000));
+    this.lookAt = now;
+    if (this.rawX !== 0 || this.rawY !== 0) {
+      this.lookV += (Math.hypot(this.rawX, this.rawY) / dt - this.lookV) * 0.5;
+      const g = lookGain(this.lookV, touchPrefs.look);
+      this.pendX += this.rawX * g; this.pendY += this.rawY * g * LOOK_PITCH;
+      this.rawX = this.rawY = 0;
+    } else this.lookV *= 0.5;
+    if (this.pendX === 0 && this.pendY === 0) return;
+    const a = 1 - Math.exp(-dt / LOOK_TAU);
+    let ox = this.pendX * a, oy = this.pendY * a;
+    // the last of it in one go: a tail of hundredths of a pixel would keep the camera "being turned" for a second
+    if (Math.abs(this.pendX - ox) < 0.25 && Math.abs(this.pendY - oy) < 0.25) { ox = this.pendX; oy = this.pendY; }
+    this.pendX -= ox; this.pendY -= oy;
+    this.state.lookDX += ox; this.state.lookDY += oy;
+  }
+
   private syncMode(): void {
     for (const b of this.btns) if (b.mode !== 'both') b.el.hidden = (b.mode === 'drive') !== this.driving;
     this.qnitro.hidden = !(this.driving && this.n2o);
@@ -407,7 +458,8 @@ export class TouchControls implements System {
   }
 
   private release(): void {
-    this.pointers.clear();
+    this.pointers.clear(); this.drags.clear();
+    this.rawX = this.rawY = this.pendX = this.pendY = this.lookV = 0;
     this.stick.classList.remove('on');
     Object.assign(this.state, { steer: 0, forward: 0, back: 0, handbrake: false, sprint: false, analog: false, nitro: false });
     this.keys.left = this.keys.right = this.keys.brake = this.keys.gas = this.keys.drift = false;

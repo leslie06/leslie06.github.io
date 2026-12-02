@@ -1,5 +1,19 @@
 [
  {
+  "v": "1.116",
+  "date": "2026-12-02",
+  "zh": [
+   "手机：按键小了三成，不再占半个屏幕；设置里能调「按键大小」",
+   "手机：拖动转视角更跟手——转得更快，按着「跑」「油门」这些键拖也能转，能抬头低头看得更多；设置里能调「视角灵敏度」",
+   "手机全屏：安卓点一下屏幕自动全屏；iPhone 用「分享 → 添加到主屏幕」，从桌面图标打开就没有地址栏"
+  ],
+  "en": [
+   "Phones: the keys are a third smaller and no longer take half the screen; \"Key size\" in the settings",
+   "Phones: looking around follows your thumb - faster, also by dragging from a held key (run, gas), and further up and down; \"Look speed\" in the settings",
+   "Full screen on phones: Android goes full screen on the first tap; on iPhone use Share, then Add to Home Screen, and open the game from that icon"
+  ]
+ },
+ {
   "v": "1.115",
   "date": "2026-12-02",
   "zh": [

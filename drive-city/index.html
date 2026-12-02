@@ -63,6 +63,21 @@
 <title>b城追车</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="description" content="b城追车: a GTA-style open world city, built with three.js.">
+<!-- 手机全屏（src/ui/Fullscreen.ts）：iPhone 没有全屏接口，「添加到主屏幕」后从桌面图标打开才没有地址栏 -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="b城追车">
+<meta name="theme-color" content="#0e1113">
+<script>
+// 这两个地址要和页面同源（国内的页面带一个指向镜像的 base，清单跨域的话起始地址不作数）：按页面自己的地址拼，不跟 base 走
+(function () {
+  var here = location.origin + location.pathname.replace(/[^/]*$/, '');
+  [['manifest', 'manifest.webmanifest'], ['apple-touch-icon', 'apple-touch-icon.png']].forEach(function (x) {
+    var l = document.createElement('link'); l.rel = x[0]; l.href = here + x[1]; document.head.appendChild(l);
+  });
+})();
+</script>
 <style>
   html,body{margin:0;height:100%;background:#0e1113;overflow:hidden;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
   #app{position:fixed;inset:0}

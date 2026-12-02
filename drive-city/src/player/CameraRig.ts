@@ -251,24 +251,30 @@ export class CameraRig implements CameraApi {
    */
   private footYaw = 0;
   private footPitch = 0.18;
+  /** How far out along its arm the camera is (1: all the way; less: a wall behind him). */
+  private footFrac = 1;
   private onFoot(cam: THREE.PerspectiveCamera, dt: number, f: { pos: THREE.Vector3; vel: THREE.Vector3; yaw: number }, input: boolean): void {
     const inp = this.engine.input.state;
     this.t += dt;
-    if (this.snapNext) { this.footYaw = f.yaw; this.footPitch = 0.18; this.y = f.pos.y; }
+    if (this.snapNext) { this.footYaw = f.yaw; this.footPitch = 0.18; this.y = f.pos.y; this.footFrac = 1; }
+    // in a small room (a shop: `indoor`) closer and wider, lower over the shoulder, else the walls push it onto his head
+    this.inK += (THREE.MathUtils.clamp(Math.max(this.indoor, this.indoorHome), 0, 1) - this.inK) * (1 - Math.exp(-dt * 3));
+    const k = this.inK;
+    // How far down it may look: 54° in the open, 26° in a room (the ceiling). The stored pitch stops at the limit itself
+    // (2026-12-02, 「人物的视角转向太不流畅」: it ran on to 1.1 while the view stopped at 0.55, 0.3 in a room, so a drag
+    // back up did nothing for the first 150 to 300 pixels), and up to 43° (it was 29°, less once the camera met the ground).
+    const maxPitch = 0.95 - 0.5 * k;
     if (input && (inp.lookDX !== 0 || inp.lookDY !== 0)) {
       this.footYaw -= inp.lookDX * 0.0032;
-      this.footPitch = THREE.MathUtils.clamp(this.footPitch + inp.lookDY * 0.0025, -0.5, 1.1);
+      this.footPitch = THREE.MathUtils.clamp(Math.min(this.footPitch, maxPitch) + inp.lookDY * 0.0025, -0.75, maxPitch);
       this.sinceOrbit = 0;
     } else this.sinceOrbit += dt;
     const speed = Math.hypot(f.vel.x, f.vel.z);
     if (this.sinceOrbit > 2 && speed > 1.5) this.footYaw += wrapAngle(f.yaw - this.footYaw) * (1 - Math.exp(-dt * 1.2));
     this.y += (f.pos.y - this.y) * (1 - Math.exp(-dt * 8));
-    // in a small room (a shop: `indoor`) closer and wider, lower over the shoulder, else the walls push it onto his head
-    this.inK += (THREE.MathUtils.clamp(Math.max(this.indoor, this.indoorHome), 0, 1) - this.inK) * (1 - Math.exp(-dt * 3));
-    const k = this.inK;
     const dist = (3.3 + smoothstep(3, 6.5, speed) * 0.7) * (1 - 0.48 * k);
     this.look.set(f.pos.x, this.y + 1.55 - 0.12 * k, f.pos.z);
-    const pitch = Math.min(this.footPitch, 0.55 - 0.25 * k);
+    const pitch = Math.min(this.footPitch, maxPitch);
     const horiz = dist * Math.cos(pitch);
     // Over the right shoulder: the camera's right is -X of its heading frame.
     const rx = -Math.cos(this.footYaw), rz = Math.sin(this.footYaw), sh = 0.45 - 0.15 * k;
@@ -277,13 +283,20 @@ export class CameraRig implements CameraApi {
     const len = this.tmp.length();
     this.tmp.divideScalar(len);
     const hit = this.engine.physics.raycast(this.look, this.tmp, len, this.rayGroups, true);
-    if (hit && hit.userData.tag !== 'prop' && hit.userData.tag !== 'player') this.pos.copy(this.look).addScaledVector(this.tmp, Math.max(0.6, hit.distance - 0.25));
-    this.pos.y = Math.max(this.pos.y, f.pos.y < -1 ? f.pos.y + 0.35 : 0.35);
+    // A wall behind him brings the camera in at once, and it eases back out when the wall is gone: turning the view in a
+    // room, every shelf and door frame it swept past made it jump in and straight out again.
+    const want = hit && hit.userData.tag !== 'prop' && hit.userData.tag !== 'player' ? Math.max(0.6, hit.distance - 0.25) / len : 1;
+    this.footFrac = want < this.footFrac ? want : Math.min(want, this.footFrac + (want - this.footFrac) * (1 - Math.exp(-dt * 6)) + dt * 0.2);
+    if (this.footFrac < 1) this.pos.copy(this.look).addScaledVector(this.tmp, len * this.footFrac);
+    // Looking up, the camera comes down to the ground and stops there: the view goes on turning up from where it stopped
+    // (the aim rises by what the camera could not sink), or the last third of the way up did nothing.
+    const floor = f.pos.y < -1 ? f.pos.y + 0.35 : 0.35, lift = Math.max(0, floor - this.pos.y);
+    this.pos.y += lift;
     this.shakeAmt = Math.max(0, this.shakeAmt - dt * 1.8);
     const a = this.shakeAmt * this.shakeAmt * 0.3;
     this.pos.x += Math.sin(this.t * 31) * a; this.pos.y += Math.sin(this.t * 37 + 2) * a;
     cam.position.copy(this.pos);
-    cam.lookAt(this.look.x + rx * sh, this.look.y, this.look.z + rz * sh);
+    cam.lookAt(this.look.x + rx * sh, this.look.y + lift, this.look.z + rz * sh);
     this.fov += (60 + 12 * k - this.fov) * (1 - Math.exp(-dt * 4));
     cam.fov = this.fov;
     cam.updateProjectionMatrix();
