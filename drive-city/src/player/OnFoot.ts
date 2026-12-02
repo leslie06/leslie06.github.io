@@ -133,8 +133,13 @@ export class OnFoot {
       }
     }
     this.body.setNextKinematicTranslation({ x: nx, y: ny, z: nz });
-    // The controller slides along obstacles: velocity follows what actually happened.
-    if (!this.knock) { this.vel.x = m.x / dt; this.vel.z = m.z / dt; }
+    // The controller slides along obstacles: velocity follows what actually happened. Not while climbing a slope or a
+    // flight of stairs, though (2026-12-02, 「在我家上楼的时候很慢」): the controller lays the step along the slope, so only
+    // cos² of it is left across the ground (64% on the house's 37° flights), and fed back as next step's speed that
+    // compounded to 0.76 m/s against 3.9 on the flat. Going up and grounded, the wanted speed stands; blocked (no
+    // rise), it still drops to what happened.
+    const climbing = this.grounded && m.y > 1e-4 && !this.move;
+    if (!this.knock && !climbing) { this.vel.x = m.x / dt; this.vel.z = m.z / dt; }
     this.pos.set(nx, ny - FEET, nz);
     if (ny < -20) this.enable(nx, 0.5, nz, this.yaw);
   }

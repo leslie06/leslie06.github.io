@@ -1,5 +1,5 @@
 // 我家的 glb（scripts/blender/home/*.py 导出的）→ 游戏用的：贴图转 WebP（外壳的地板墙面 1024，家具 512）、meshopt、去重。
-//   node scripts/home/pack.mjs in.glb public/models/home/<name>.glb [--phone] [--part shell|furn]
+//   node scripts/home/pack.mjs in.glb public/models/home/<name>.glb [--phone] [--part shell|furn] [--tex N]
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
@@ -17,6 +17,8 @@ const SHELL = /__shell|^ext$|^glass/;
 // 电脑那份的贴图在显卡里约 350 MB，iPhone 的网页本来就贴着内存上限，一到家就被系统杀掉（2026-12-01）。
 const phone = process.argv.includes('--phone');
 const CAP = phone ? { shell: 512, furn: 256 } : { shell: 1024, furn: 512 };
+// --tex N：所有贴图最多 N（冰箱里的小东西，scripts/blender/home/fridge_food.py）
+if (flag('--tex')) CAP.shell = CAP.furn = Number(flag('--tex'));
 const io = await createIO();
 const doc = await io.read(src);
 if (part) {

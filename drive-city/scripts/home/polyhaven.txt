@@ -124,3 +124,16 @@ model:wooden_cutting_board
 model:wooden_display_shelves_01
 model:wooden_ladder
 model:wooden_stool_01
+# 冰箱里的现成食物（scripts/blender/home/fridge_food.py，2026-12-02）
+model:food_pears_asian_01
+model:food_kiwi_01
+model:food_lime_01
+model:lemon
+model:food_lychee_01
+model:food_pomegranate_01
+model:food_avocado_01
+model:yellow_onion
+model:sweet_potato
+model:carrot_cake
+model:strawberry_chocolate_cake
+model:russian_food_cans_01

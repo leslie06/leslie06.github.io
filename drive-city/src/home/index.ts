@@ -14,6 +14,7 @@ import { Guests } from './Guests';
 import { Seats } from './Seats';
 import { DeskPanel } from './Desk';
 import { Yard } from './Yard';
+import { Fridge } from './Fridge';
 import { House, HOUSE as NEW } from './House';
 import { Progress } from './Progress';
 import type { DistrictApi } from '../district';
@@ -61,7 +62,7 @@ export function readHomeSave(): HomeSave | null {
 
 /** The villa with the handles poses and probes drive it by. */
 export interface HomeSystem extends HomeApi {
-  debug: { save(): void; bed(): { x: number; z: number }; setDoor(u: number): void; state(): { door: number; atHome: boolean; savedAt: number }; house?: House | null; cat?: HomeCat | null; tv?: HomeTv | null; guests?: Guests | null; seats?: Seats | null; yard?: Yard | null; desk?: DeskPanel | null };
+  debug: { save(): void; bed(): { x: number; z: number }; setDoor(u: number): void; state(): { door: number; atHome: boolean; savedAt: number }; house?: House | null; fridge?: Fridge | null; cat?: HomeCat | null; tv?: HomeTv | null; guests?: Guests | null; seats?: Seats | null; yard?: Yard | null; desk?: DeskPanel | null };
 }
 
 export async function install(engine: Engine): Promise<void> {
@@ -109,6 +110,8 @@ export async function install(engine: Engine): Promise<void> {
   const seats = house ? new Seats(engine, ax, az) : null;
   const desk = house ? new DeskPanel(engine) : null;
   const yard = house ? new Yard(engine, root, ax, az) : null;
+  // the cat comes for the tin (and for any opening of the door: home/Cat.ts `beg`)
+  const fridge = new Fridge(engine, house, root, () => cat?.beg(engine.get<RenderApi>('render')?.timeOfDay ?? 12));
   let wasSeat: string | null = null;
   // (a touch screen has no N: the set and the radio change by themselves there)
   const KEYS = !(typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
@@ -128,7 +131,7 @@ export async function install(engine: Engine): Promise<void> {
   };
   const camPos = new THREE.Vector3();
   const here3: { x: number; y: number; z: number; level: 0 | 1 } = { x: 0, y: 0, z: 0, level: 0 };
-  let ate = 0, washed = 0, dined = -1e9;
+  let washed = 0, dined = -1e9;
   const hud = () => engine.get<HudApi>('hud');
   /** Villa-local position of the player (the villa's heading is 0, so this is a translation). */
   const local = (out: THREE.Vector2): THREE.Vector2 => {
@@ -178,7 +181,7 @@ export async function install(engine: Engine): Promise<void> {
       bed: () => bedAt,
       setDoor(u) { open = want = Math.max(0, Math.min(1, u)); doorCol.setEnabled(open < 0.35); },
       state() { return { door: open, atHome, savedAt }; },
-      house, cat, tv, guests, seats, yard, desk,
+      house, fridge, cat, tv, guests, seats, yard, desk,
     },
 
     fixedUpdate(dt) {
@@ -284,13 +287,12 @@ export async function install(engine: Engine): Promise<void> {
         amb.indoor = !!cr && cr !== 'garage';
         if (tv?.at && amb.tv) { amb.tv.x = ax + tv.at.x; amb.tv.y = tv.at.y; amb.tv.z = az + tv.at.z; amb.tv.on = tv.on; amb.tv.text = tv.speech.text; amb.tv.seq = tv.speech.seq; }
         if (cat && amb.cat) { amb.cat.x = ax + cat.pos.x; amb.cat.y = cat.pos.y; amb.cat.z = az + cat.pos.z; amb.cat.purr = cat.visible ? cat.purr : 0; amb.cat.meows = cat.meows; }
-        // the fridge: something to eat, on the house
+        // the fridge (home/Fridge.ts): the door swings open on a full fridge, and a list to eat or drink anything from
+        fridge.update(dt);
         const fr = NEW.spots.fridge;
-        if (f && room === 'kitchen' && Math.hypot(f.pos.x - ax - fr[0], f.pos.z - az - fr[1]) < 1.3) {
+        if (f && room === 'kitchen' && !fridge.isOpen && Math.hypot(f.pos.x - ax - fr[0], f.pos.z - az - fr[1]) < 1.3) {
           player.offer?.({ x: ax + fr[0], z: az + fr[1], r: 1.3, label: t('home.fridge'), use: () => {
-            const now = performance.now();
-            if (player.health >= 100 || now - ate < 20000) { hud()?.toast(t('home.full'), 2.5); return; }
-            ate = now; player.heal(100); hud()?.toast(t('home.ate'), 3);
+            fridge.use();
             cat?.beg(engine.get<RenderApi>('render')?.timeOfDay ?? 12);
           } });
         }

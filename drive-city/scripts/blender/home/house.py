@@ -428,11 +428,13 @@ K.shell.box(K.x1 - 0.5, K.x1, 10.28, 10.92, F0 + 1.65, F0 + 1.8, 'steel')       
 K.shell.box(K.x1 - 0.32, K.x1, 10.42, 10.78, F0 + 1.8, K.zc, 'steel', 'z+')
 K.shell.box(-2.55, -1.85, K.y1 - 0.52, K.y1 - 0.12, F0 + 0.9, F0 + 0.925, 'steel')              # the sink, and its tap
 K.shell.box(-2.22, -2.18, K.y1 - 0.1, K.y1 - 0.06, F0 + 0.92, F0 + 1.2, 'steel'); K.shell.box(-2.22, -2.18, K.y1 - 0.26, K.y1 - 0.06, F0 + 1.18, F0 + 1.21, 'steel')
-# the fridge: a steel box with a seam and two handles
+# the fridge: a steel box, the freezer drawer below with its handle; the fridge above is open at the front (2026-12-02,
+# 「冰箱打不开」): its door, lining, shelves and what is in it are the game's (src/home/Fridge.ts), so the door can swing open
 FX0, FX1, FY0, FY1 = K.x0, K.x0 + 0.72, 9.05, 9.77
-K.shell.box(FX0, FX1, FY0, FY1, F0, F0 + 1.86, 'steel', 'z-x-')
+K.shell.box(FX0, FX1, FY0, FY1, F0, F0 + 0.72, 'steel', 'z-x-')
+K.shell.box(FX0, FX1, FY0, FY1, F0 + 0.72, F0 + 1.86, 'steel', 'z-x-x+')
 K.shell.box(FX1, FX1 + 0.004, FY0 + 0.01, FY1 - 0.01, F0 + 0.72, F0 + 0.728, 'black')
-for zz in (F0 + 0.45, F0 + 1.2): K.shell.box(FX1, FX1 + 0.035, FY0 + 0.06, FY0 + 0.085, zz - 0.16, zz + 0.16, 'black')
+K.shell.box(FX1, FX1 + 0.035, FY0 + 0.06, FY0 + 0.085, F0 + 0.45 - 0.16, F0 + 0.45 + 0.16, 'black')
 gbox(FX0, FX1, FY0, FY1, F0, F0 + 1.86)
 spot('fridge', FX1 + 0.55, (FY0 + FY1) / 2, F0)
 

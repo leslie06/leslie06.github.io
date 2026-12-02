@@ -1,5 +1,17 @@
 [
  {
+  "v": "1.114",
+  "date": "2026-12-02",
+  "zh": [
+   "冰箱能打开了：里面满满当当，饺子、烤鸭、卤煮、西瓜、北冰洋、豆汁儿……想吃什么点什么，还有给元宝的猫罐头",
+   "修复：在家上楼梯很慢，现在走楼梯和台阶快了三倍多"
+  ],
+  "en": [
+   "The fridge opens: it is packed with dumplings, roast duck, luzhu, watermelon, Beibingyang soda, douzhi and more; pick anything, and there is a tin for Yuanbao",
+   "Fixed: climbing the stairs at home was very slow; stairs and steps are now over three times faster"
+  ]
+ },
+ {
   "v": "1.113",
   "date": "2026-12-02",
   "zh": [

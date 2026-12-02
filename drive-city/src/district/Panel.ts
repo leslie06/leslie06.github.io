@@ -114,7 +114,9 @@ export class ShopPanel extends Modal {
     this.rows = rows;
     this.sign.textContent = sign;
     this.greet.textContent = greet;
-    this.cash.textContent = t('nl.panel.cash', { n: cash });
+    // (a negative cash: nothing to pay here, the line goes: home/'s fridge)
+    this.cash.hidden = cash < 0;
+    if (cash >= 0) this.cash.textContent = t('nl.panel.cash', { n: cash });
     this.leave.textContent = t('nl.panel.close');
     this.items.replaceChildren();
     rows.forEach((r, i) => {
