@@ -35,7 +35,7 @@ const TARGET = 0.13, EVEN = 2.6;
 
 /** [strength, blur (mip levels), F0] by material name; the first match. */
 const GLOSS: [RegExp, number, number, number][] = [
-  [/^wood/, 0.38, 3.0, 0.05], [/^flat/, 0.3, 3.0, 0.04], [/^furnatlas/, 0.4, 3.0, 0.045], [/^(duvet|blanket)/, 0, 0, 0], [/^(tile|stone|white|mirror)/, 0.6, 2.0, 0.06], [/^concrete/, 0.2, 3.5, 0.04], [/^(tv|black|safe)/, 1, 1.2, 0.06],
+  [/^wood/, 0.38, 3.0, 0.05], [/^flat/, 0.3, 3.0, 0.04], [/^furnatlas/, 0.4, 3.0, 0.045], [/^(duvet|blanket)/, 0, 0, 0], [/^(tile|stone|white|mirror)/, 0.6, 2.0, 0.06], [/^concrete/, 0.2, 3.5, 0.04], [/^tv/, 0.35, 1.8, 0.05], [/^(black|safe)/, 1, 1.2, 0.06],
   [/^(rug|curtain|ceil|cork|paper|block)/, 0, 0, 0], [/^(wall|trim|doorleaf)/, 0.1, 4, 0.04], [/^(frame|steel|cabinet|oak)/, 0.5, 2.6, 0.05],
   [/sofa|lounge_chair|arm_chair|covered_car/, 0.75, 3.0, 0.05], [/coffee_table|cabinet|side_table|shelves|Ukulele|baseball|desk|bookshelf|bench|table/, 0.4, 3.2, 0.04],
   [/boombox|console|gamepad|toolbox|tool_chest|lamp|clock|thermos|spray|tyre|glass|bottle|tea_set|stove|microwave|kettle|laptop|jerrycan|cart|rim|pan|pot/, 0.6, 2.6, 0.05],
@@ -49,6 +49,19 @@ const GLOW: [RegExp, number[]][] = [
 /** The floors downstairs are a few centimetres over the city's ground, whose lawns and paving are drawn with a depth
  *  offset (city/Materials.ts `layer`, up to 7): without one of their own the grass shows through at a grazing angle. */
 const FLOORS = /^(wood|tile|concrete|white|rug)/;
+/**
+ * 回家亮灯（2026-12-01，第 3 步）：夜里没人在家，屋里的灯是关的；进了院子，车库、玄关、客厅……一间一间亮起来。
+ * 每间屋从 `arrive()` 起过多少秒开灯。
+ */
+const LIGHTS_ON: Record<string, number> = { garage: 0, hall: 0.35, living: 0.75, kitchen: 1.05, study: 1.3, bath: 1.5, uhall: 1.75, closet: 1.95, corridor: 2.1, master: 2.3, mbath: 2.5, game: 2.65, guest: 2.8 };
+/** 深夜（23 点半到 5 点）只留几盏：客厅、主卧一盏灯，过道留一点，别的屋关了。 */
+const LATE: Record<string, number> = { living: 0.42, master: 0.5, hall: 0.28, uhall: 0.28, corridor: 0.22 };
+const LATE_REST = 0.08, DARK = 0.035;
+const ramp = (x: number, a: number, b: number): number => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+/** How far into the small hours' look the clock is (0 evening .. 1 the dead of night). */
+export const lateNight = (hour: number): number => hour >= 12 ? ramp(hour, 23.25, 23.75) : 1 - ramp(hour, 4.5, 5);
+/** The low sun's warmth on the day's light: early morning and the hour before dusk. */
+export const lowSun = (hour: number): number => Math.max(1 - ramp(hour, 7.5, 9), ramp(hour, 16, 17.5));
 const lift = (m: THREE.Material): void => { m.polygonOffset = true; m.polygonOffsetFactor = -8; m.polygonOffsetUnits = -8; };
 
 interface RoomMeta { zone: string; min: number[]; max: number[]; lamps: number[][]; lum?: number | null; lumNight?: number | null }
@@ -70,10 +83,18 @@ interface Room {
 export class House {
   /** Loaded and in the scene. */
   ready = false;
+  /** Loaded and the camera close enough that the furniture is drawn. */
+  near = false;
+  /** The television's board in the villa's frame (home/Tv.ts lays its screen on it); and whether the set is on. */
+  tv: THREE.Box3 | null = null;
+  tvOn = false;
+  /** What a lamp or a screen multiplies its colour by to glow at this exposure (1 by day). */
+  glow = 1;
+  get isNight(): boolean { return this.night; }
   private loading = false;
   private readonly group = new THREE.Group();
   private readonly furn: THREE.Object3D[] = [];
-  private readonly mats: { m: THREE.MeshBasicMaterial; zone: string; kind: 'shell' | 'furn'; glow: number[] | null; day: THREE.Color; room: RoomMeta }[] = [];
+  private readonly mats: { m: THREE.MeshBasicMaterial; zone: string; kind: 'shell' | 'furn'; glow: number[] | null; day: THREE.Color; room: RoomMeta; id: string }[] = [];
   private readonly rooms = new Map<string, Room>();
   private readonly panes: THREE.MeshBasicMaterial[] = [];
   /** What each chapter left on the study's shelf (`study__sv1`…): shown as the chapters are cleared. */
@@ -88,6 +109,12 @@ export class House {
   private swapping = false;
   private t = 0;
   private stamp = 1;
+  /** Night, nobody home: the lamps are off. `litT`: seconds since they began coming on (-1: steady). */
+  private dark = false;
+  private litT = -1;
+  private lateQ = 0;
+  /** The game's clock, for the morning's warmth and the small hours (home/index.ts sets it). */
+  hour = 12;
   private readonly base = `${import.meta.env.BASE_URL}models/home/`;
   private readonly centre = new THREE.Vector3();
   private scene: THREE.Object3D | null = null;
@@ -113,7 +140,7 @@ export class House {
       if (!this.loading && d < LOAD) { this.loading = true; void this.load().catch((e) => { console.warn('[home] house', e); this.loading = false; }); }
       return;
     }
-    const near = d < FURN;
+    const near = this.near = d < FURN;
     for (const o of this.furn) o.visible = near;
     for (const [n, o] of this.keeps) o.visible = near && n <= this.shown;
     this.t += dt;
@@ -121,7 +148,11 @@ export class House {
     const n = this.env.uNight.value;
     this.wantNight = this.wantNight ? n > 0.35 : n > 0.6;
     if (this.wantNight !== this.night && !this.swapping) void this.swap(this.wantNight);
-    if (this.t > 0.5) { this.t = 0; this.level(); }
+    if (this.litT >= 0) {
+      // the lamps coming on room by room: every frame until the last is lit, then the rooms' reflections are taken again
+      this.litT += dt; this.level();
+      if (this.litT > 3.4) { this.litT = -1; this.stamp++; }
+    } else if (this.t > 0.5) { this.t = 0; this.level(); }
     // one room's reflections a frame, the nearest first, until all are of this lighting
     if (near) this.captureOne(camWorld);
   }
@@ -219,7 +250,7 @@ export class House {
       m.lightMap = glow && night ? null : this.tex.get(this.mapName(r.meta.zone, kind, night)) ?? null;
       const g = GLOSS.find(([re]) => re.test(m.name));
       this.gloss(m, r, g ? [g[1], g[2], g[3]] : [0.25, 4, 0.04]);
-      this.mats.push({ m, zone: r.meta.zone, kind: kind as 'shell' | 'furn', glow, day: m.color.clone(), room: r.meta });
+      this.mats.push({ m, zone: r.meta.zone, kind: kind as 'shell' | 'furn', glow, day: m.color.clone(), room: r.meta, id: room });
       mesh.material = m;
       src.dispose();
       if (sv) { let top: THREE.Object3D = mesh; while (top.parent && !/__sv\d/.test(top.name)) top = top.parent; top.visible = Number(sv[1]) <= this.shown; this.keeps.set(Number(sv[1]), top); }
@@ -229,6 +260,12 @@ export class House {
     // the outside takes the city's night, wet and shadow patch like any building; the meshes stay where the file put them
     const render = this.engine.get<RenderSystem>('render');
     for (const o of ext) render?.prepare?.(o);
+    // where the television hangs: the board the file calls `tv`, measured before a phone lets the vertices go
+    scene.updateMatrixWorld(true);
+    scene.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh && (mesh.material as THREE.Material).name === 'tv') this.tv = new THREE.Box3().setFromObject(mesh).translate(origin.clone().negate());
+    });
     if (PHONE) freeAfterUpload(scene);
     this.scene = scene;
     this.level();
@@ -258,7 +295,18 @@ export class House {
     this.keeps.clear();
     this.glossOn.value = 0;
     this.scene = null;
-    this.ready = false; this.loading = false;
+    this.ready = false; this.loading = false; this.near = false;
+  }
+
+  /** Night: he has gone out, the lamps go off (the next `arrive` brings them on room by room). */
+  leave(): void { if (!this.dark) { this.dark = true; this.litT = -1; this.stamp++; if (this.ready) this.level(); } }
+  /** He is back through the gate. */
+  arrive(): void { if (this.dark && this.ready) { this.dark = false; this.litT = this.night ? 0 : -1; this.level(); } }   // (not before the house is in: after a fast travel it arrives a second later, dark, and then lights up)
+  /** How lit a room is by its lamps now, 0..1 (1 by day): for what stands in it and is not in the bake. */
+  lamps(room: string): number {
+    if (!this.night) return 1;
+    const on = this.dark ? DARK : this.litT < 0 ? 1 : DARK + (1 - DARK) * ramp(this.litT, LIGHTS_ON[room] ?? 1, (LIGHTS_ON[room] ?? 1) + 0.3);
+    return on * (1 + lateNight(this.hour) * ((LATE[room] ?? LATE_REST) - 1));
   }
 
   /** How many chapters' keepsakes stand on the study's shelf. */
@@ -271,7 +319,7 @@ export class House {
   shade(room: string): number {
     const r = HOUSE.rooms[room];
     const lum = (this.night ? r?.lumNight : r?.lum) ?? 0.1;
-    return THREE.MathUtils.clamp(lum * this.k * THREE.MathUtils.clamp(TARGET / Math.max(lum, 1e-4), 1, EVEN) / Math.PI, 0.05, 1.6);
+    return THREE.MathUtils.clamp(lum * this.k * this.lamps(room) * THREE.MathUtils.clamp(TARGET / Math.max(lum, 1e-4), 1, EVEN) / Math.PI, 0.02, 1.6);
   }
 
   /** The room's reflections on a material: Fresnel, the probe asked for where the reflected ray leaves the room's box. */
@@ -306,15 +354,27 @@ uniform samplerCube uProbe; uniform vec3 uProbePos, uBoxMin, uBoxMax, uGloss; un
     const k = Math.PI * this.lm.scale * (this.night ? ex * INDOOR_NIGHT : Math.max(0.25, (sun || 3) / HOUSE.sun) * INDOOR);
     // window glass: a pale film by day, dark at night (a pale one over a black sky reads as frosted)
     for (const g of this.panes) { g.color.setHex(this.night ? 0x070a0e : 0xa9c0c8); g.opacity = this.night ? 0.28 : 0.12; }
-    this.k = k;
+    this.k = k; this.glow = this.night ? ex : 1;
+    // the day's light is warmer early and late; in the small hours most of the lamps are off
+    const warm = this.night ? 0 : lowSun(this.hour), late = this.night ? lateNight(this.hour) : 0;
+    // the rooms' reflections are of the lamps as they were: taken again as the small hours come on and go
+    const lq = Math.round(late * 3);
+    if (lq !== this.lateQ) { this.lateQ = lq; this.stamp++; }
+    const tr = 1 + 0.10 * warm, tg = 1 - 0.03 * warm, tb = 1 - 0.20 * warm;
     for (const e of this.mats) {
       // a room with one north window is a tenth as bright as the one with the glass doors: the eye evens them out, so do we (up to EVEN)
       const lum = this.night ? e.room.lumNight : e.room.lum;
-      e.m.lightMapIntensity = k * (lum ? THREE.MathUtils.clamp(TARGET / lum, 1, EVEN) : 1);
-      if (e.glow) {
-        if (this.night) e.m.color.setRGB(e.glow[0] * ex, e.glow[1] * ex, e.glow[2] * ex);
-        else e.m.color.copy(e.day);
+      // this room's lamps: off while nobody is home, coming on in turn when he arrives, a few left on late
+      let on = 1;
+      if (this.night) {
+        on = this.dark ? DARK : this.litT < 0 ? 1 : DARK + (1 - DARK) * ramp(this.litT, LIGHTS_ON[e.id] ?? 1, (LIGHTS_ON[e.id] ?? 1) + 0.3);
+        on *= 1 + late * ((LATE[e.id] ?? LATE_REST) - 1);
       }
+      e.m.lightMapIntensity = k * on * (lum ? THREE.MathUtils.clamp(TARGET / lum, 1, EVEN) : 1);
+      if (!e.glow) e.m.color.setRGB(e.day.r * tr, e.day.g * tg, e.day.b * tb);
+      if (e.glow && this.night && e.m.name !== 'tv') { e.m.color.setRGB(e.glow[0] * ex * on, e.glow[1] * ex * on, e.glow[2] * ex * on); continue; }
+      // (the television's board does not glow: the picture is home/Tv.ts's, laid over it)
+      if (e.glow) e.m.color.copy(e.day);
     }
   }
 

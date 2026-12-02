@@ -1,10 +1,11 @@
 import type { Engine, System } from '../core/Engine';
-import type { VehicleApi, WantedApi, RenderApi, PlayerApi } from '../game/Contracts';
+import type { VehicleApi, WantedApi, RenderApi, PlayerApi, HomeApi } from '../game/Contracts';
 import type { TrafficApi } from '../traffic';
 import type { HudApi } from '../game/Contracts';
 import { Radio } from './Radio';
 import type { TalkWorld } from './Talk';
 import { Soundscape, type Where } from './Soundscape';
+import { HomeSounds } from './HomeSounds';
 import { CityClips } from './CityClips';
 import { NavVoice } from './NavVoice';
 import type { DialogueApi } from '../game/Contracts';
@@ -226,6 +227,8 @@ export async function install(engine: Engine): Promise<void> {
     radio = new Radio(c, master, noiseBuf, talkWorld());
     // 北京的街头声景（audio/Soundscape.ts）
     scape = new Soundscape(c, master, new CityClips(c), noiseBuf);
+    // 家里的声音（audio/HomeSounds.ts）
+    homeSounds = new HomeSounds(c, master, noiseBuf);
     // 语音导航（audio/NavVoice.ts），只在有导航的城里
     if (engine.get('nav')) navVoice = new NavVoice(c, master, new CityClips(c, 'nav'), (on) => radio?.duck(on));
     radio.onTrack = (label) => { if (engine.get<PlayerApi>('player')?.mode === 'driving') engine.get<HudApi>('hud')?.toast(label); };
@@ -278,6 +281,7 @@ export async function install(engine: Engine): Promise<void> {
 
   // 街头声景：听的人在哪儿（每 1.5 秒看一次：路名像胡同、老城里、小区、公园、大马路）
   let scape: Soundscape | null = null, zoneT = 0;
+  let homeSounds: HomeSounds | null = null;
   const where: Where = { x: 0, z: 0, fx: 0, fz: -1, hour: 12, day: seasonAt().day, hutong: false, old: false, resid: false, park: false, bigRoad: false, inCar: false, paused: false };
   const zoneAt = (x: number, z: number) => {
     const name = engine.get<WorldApi>('world')?.placeName?.(x, z) ?? '';
@@ -607,7 +611,11 @@ export async function install(engine: Engine): Promise<void> {
         where.hour = engine.get<RenderApi>('render')?.timeOfDay ?? 12;
         where.inCar = !!driving && !['bike', 'ebike', 'moto'].includes(car.spec.name);
         where.paused = paused || muted;
+        const amb = engine.get<HomeApi>('home')?.ambience;
+        where.indoor = !!amb?.indoor;
         scape.update(dt, where);
+        // the camera's right on the ground is its forward turned a quarter clockwise
+        homeSounds?.update(dt, amb, cam, -where.fz, where.fx, paused || muted);
       }
       // Engine off while the player is out of the car, and a bicycle or an electric scooter has none.
       const off = !v.occupied || car.spec.name === 'bike' || car.spec.name === 'ebike';

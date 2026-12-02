@@ -13,3 +13,4 @@ Moved verbatim from CLAUDE.md on 2026-10-13. Dated entries say when and why (the
   - 新房子是车库旁的两层小楼，2026-12-02 第 2 步做完后是默认的家（`Layout.ts` `NEW_HOME`；`?home=old` 回老别墅，老别墅的代码和测试还留着）。大门、车道、围墙、车库位置和卷帘门都不动，上面那些大门和车道的坑照旧适用。
   - 做法和老别墅完全不同：墙地楼梯用 Blender 脚本建（`scripts/blender/home/house.py`，`.scratch/bpyenv` 的 bpy），家具是 Poly Haven 的现成模型（CC0，`art/home/polyhaven/`），屋里的光照用 Cycles 烘成光照图，游戏里是不受灯影响的材质加每个房间一张反射贴图（`home/House.ts`）。
   - 碰撞体不是手写的：`house.py` 按同一张户型表生成，写进 `src/home/house.json`。改户型或挪家具后跑 `PORT=5198 node .scratch/home2/housewalk.mjs`（真的人物控制器走遍每个房间和楼梯）和 `npx vitest run src/home/House.test.ts`。**家具之间的过道至少 0.8 米**（人物胶囊宽 0.56 米）。
+- **我家第 3 步：猫、电视、声音、回家亮灯、朋友串门**（2026-12-02，「做第三步」）：`home/Cat.ts`、`Tv.ts`、`Guests.ts`、`audio/HomeSounds.ts`，`House.ts` 的 `arrive` / `leave` / `lateNight`。做法、坑和 probe 在 `docs/home-design.md`「第 3 步」。

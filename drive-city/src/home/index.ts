@@ -3,11 +3,14 @@ import { project } from '../city/Geo';
 import type { Engine } from '../core/Engine';
 import { t } from '../core/I18n';
 import { CG, groups } from '../core/Physics';
-import type { HomeApi, HudApi, MissionApi, PlayerApi, RenderApi, VehicleApi, WantedApi } from '../game/Contracts';
+import type { HomeAmbience, HomeApi, HudApi, MissionApi, PlayerApi, RenderApi, VehicleApi, WantedApi } from '../game/Contracts';
 import type { RenderSystem } from '../render/RenderSystem';
 import type { TravelApi } from '../travel';
 import type { EstateApi } from '../estate';
 import { ANCHOR, BED, DOOR, GARAGE, HOUSE, LEVEL, NEW_HOME, PLOT } from './Layout';
+import { HomeCat } from './Cat';
+import { HomeTv } from './Tv';
+import { Guests } from './Guests';
 import { House, HOUSE as NEW } from './House';
 import { Progress } from './Progress';
 import type { DistrictApi } from '../district';
@@ -50,7 +53,7 @@ export function readHomeSave(): HomeSave | null {
 
 /** The villa with the handles poses and probes drive it by. */
 export interface HomeSystem extends HomeApi {
-  debug: { save(): void; bed(): { x: number; z: number }; setDoor(u: number): void; state(): { door: number; atHome: boolean; savedAt: number }; house?: House | null };
+  debug: { save(): void; bed(): { x: number; z: number }; setDoor(u: number): void; state(): { door: number; atHome: boolean; savedAt: number }; house?: House | null; cat?: HomeCat | null; tv?: HomeTv | null; guests?: Guests | null };
 }
 
 export async function install(engine: Engine): Promise<void> {
@@ -90,7 +93,24 @@ export async function install(engine: Engine): Promise<void> {
   // the new house (?home=new): its rooms come in as the player nears, and it knows which room a point is in
   const house = NEW_HOME ? new House(engine, root, env) : null;
   const progress = house ? new Progress(engine, house, root) : null;
+  const cat = house ? new HomeCat(house, root, `${import.meta.env.BASE_URL}models/home/`) : null;
+  const catAt = new THREE.Vector3();
+  const tv = house ? new HomeTv(engine, house, root, env) : null;
+  const guests = house ? new Guests(engine, ax, az) : null;
+  let wasHome = false, away = 0;
+  const SHOT = new URLSearchParams(location.search).has('shot');
+  // what there is to hear (audio/HomeSounds.ts), in world coordinates: the fridge, the two wall clocks, the set, the cat
+  const fr0 = NEW.spots.fridge;
+  const amb: HomeAmbience = {
+    indoor: false,
+    fridge: { x: ax + fr0[0] - 0.85, y: NEW.levels.ground + 1, z: az + fr0[1] },
+    clocks: [{ x: ax - 3.92, y: NEW.levels.ground + 1.9, z: az - 11.2 }, { x: ax - 11.86, y: NEW.levels.ground + 1.9, z: az - 5.05 }],
+    tv: { x: 0, y: 0, z: 0, on: false, text: '', seq: 0 },
+    cat: { x: 0, y: 0, z: 0, purr: 0, meows: 0 },
+    shower: 0,
+  };
   const camPos = new THREE.Vector3();
+  const here3: { x: number; y: number; z: number; level: 0 | 1 } = { x: 0, y: 0, z: 0, level: 0 };
   let ate = 0, washed = 0;
   const hud = () => engine.get<HudApi>('hud');
   /** Villa-local position of the player (the villa's heading is 0, so this is a translation). */
@@ -135,12 +155,13 @@ export async function install(engine: Engine): Promise<void> {
     get atHome() { return atHome; },
     get doorOpen() { return open; },
     get savedAt() { return savedAt; },
+    get ambience() { return house?.near ? amb : null; },
     debug: {
       save,
       bed: () => bedAt,
       setDoor(u) { open = want = Math.max(0, Math.min(1, u)); doorCol.setEnabled(open < 0.35); },
       state() { return { door: open, atHome, savedAt }; },
-      house,
+      house, cat, tv, guests,
     },
 
     fixedUpdate(dt) {
@@ -172,11 +193,45 @@ export async function install(engine: Engine): Promise<void> {
       doorPivot.scale.y = Math.max(0.02, 1 - open);
       const f = player.foot;
       if (house) {
+        // the lamps: off when he has been out a while at night, on room by room when he comes back (not in shot mode:
+        // nobody is ever "home" there, and the probes look at lit rooms)
+        house.hour = engine.get<RenderApi>('render')?.timeOfDay ?? 12;
+        if (!SHOT) { if (atHome) { away = 0; house.arrive(); } else { away += dt; if (away > 25) house.leave(); } }
         house.update(dt, engine.camera.getWorldPosition(camPos));
         progress?.update(dt);
         const cam = engine.get<CameraApi>('camera');
         const room = f && !player.riding ? house.roomAt(f.pos.x - ax, f.pos.y, f.pos.z - az) : null;
         if (cam) cam.indoorHome = room && room !== 'garage' ? 1 : 0;
+        // the cat (home/Cat.ts): it comes to the door when he drives in, and can be stroked
+        const hour = engine.get<RenderApi>('render')?.timeOfDay ?? 12;
+        if (cat) {
+          if (atHome && !wasHome) cat.arrive(hour);
+          wasHome = atHome;
+          const inHouse = f && room && room !== 'garage';
+          if (inHouse) { here3.x = f.pos.x - ax; here3.y = f.pos.y; here3.z = f.pos.z - az; here3.level = f.pos.y > (NEW.levels.ground + NEW.levels.upper) / 2 ? 1 : 0; }
+          cat.update(dt, hour, inHouse ? here3 : null, house.near);
+          if (inHouse && cat.visible && cat.level === here3.level && Math.hypot(here3.x - cat.pos.x, here3.z - cat.pos.z) < 1.25) {
+            cat.world(root, catAt);
+            player.offer?.({ x: catAt.x, z: catAt.z, r: 1.25, label: t('home.cat.pet'), kind: 'cat', use: () => {
+              const how = cat.pet();
+              hud()?.toast(t(how === 'asleep' ? 'home.cat.asleep' : (['home.cat.purr1', 'home.cat.purr2', 'home.cat.purr3'] as const)[cat.pets % 3]), 3);
+            } });
+          }
+        }
+        // the television (home/Tv.ts): on of an evening; F in front of it turns it on and off
+        if (tv) {
+          tv.update(dt, hour, !!(f && room && room !== 'garage'));
+          if (tv.at && f && room === 'living' && Math.hypot(f.pos.x - ax - tv.at.x, f.pos.z - az - tv.at.z - 0.9) < 1.0) {
+            player.offer?.({ x: ax + tv.at.x, z: az + tv.at.z + 0.9, r: 1.0, label: t(tv.on ? 'home.tv.off' : 'home.tv.on'), use: () => tv.toggle() });
+          }
+        }
+        // friends at the tea table in the yard of an evening (home/Guests.ts)
+        guests?.update(hour, house.near);
+        // for the ears: is the camera in a room, where the set and the cat are
+        const cr = house.roomAt(camPos.x - ax, camPos.y - 0.3, camPos.z - az);
+        amb.indoor = !!cr && cr !== 'garage';
+        if (tv?.at && amb.tv) { amb.tv.x = ax + tv.at.x; amb.tv.y = tv.at.y; amb.tv.z = az + tv.at.z; amb.tv.on = tv.on; amb.tv.text = tv.speech.text; amb.tv.seq = tv.speech.seq; }
+        if (cat && amb.cat) { amb.cat.x = ax + cat.pos.x; amb.cat.y = cat.pos.y; amb.cat.z = az + cat.pos.z; amb.cat.purr = cat.visible ? cat.purr : 0; amb.cat.meows = cat.meows; }
         // the fridge: something to eat, on the house
         const fr = NEW.spots.fridge;
         if (f && room === 'kitchen' && Math.hypot(f.pos.x - ax - fr[0], f.pos.z - az - fr[1]) < 1.3) {
@@ -184,6 +239,7 @@ export async function install(engine: Engine): Promise<void> {
             const now = performance.now();
             if (player.health >= 100 || now - ate < 20000) { hud()?.toast(t('home.full'), 2.5); return; }
             ate = now; player.heal(100); hud()?.toast(t('home.ate'), 3);
+            cat?.beg(engine.get<RenderApi>('render')?.timeOfDay ?? 12);
           } });
         }
         const at = (k: string, r: number): boolean => { const p = NEW.spots[k]; return !!f && !!p && Math.hypot(f.pos.x - ax - p[0], f.pos.z - az - p[1]) < r; };
@@ -195,7 +251,7 @@ export async function install(engine: Engine): Promise<void> {
         if (room === 'mbath' && at('shower', 1.2)) offer('shower', 1.2, t('home.shower'), () => {
           const now = performance.now();
           if (now - washed < 60000) { hud()?.toast(t('home.clean'), 2.5); return; }
-          washed = now; player.heal(40); hud()?.toast(t('home.showered'), 3);
+          washed = now; player.heal(40); hud()?.toast(t('home.showered'), 3); amb.shower++;
         });
         // the sofa is still good for a nap
         const so = NEW.spots.sofa;

@@ -22,6 +22,8 @@ export interface Where {
   hutong: boolean; old: boolean; resid: boolean; park: boolean; bigRoad: boolean;
   /** Inside a closed car (not on foot, not on a two-wheeler). */
   inCar: boolean;
+  /** Indoors at home (home/House.ts): the street comes through the walls. */
+  indoor?: boolean;
   paused: boolean;
 }
 
@@ -43,8 +45,8 @@ export class Soundscape {
 
   update(dt: number, w: Where): void {
     const c = this.ctx, now = c.currentTime;
-    this.out.gain.setTargetAtTime(w.paused ? 0 : w.inCar ? 0.45 : 1, now, 0.3);
-    this.muffle.frequency.setTargetAtTime(w.inCar ? 1800 : 18000, now, 0.3);
+    this.out.gain.setTargetAtTime(w.paused ? 0 : w.indoor ? 0.32 : w.inCar ? 0.45 : 1, now, 0.3);
+    this.muffle.frequency.setTargetAtTime(w.indoor ? 1100 : w.inCar ? 1800 : 18000, now, 0.3);
     if (w.paused) return;
     const day = w.hour >= 6 && w.hour < 18.5, h = w.hour, d = w.day;
     const green = w.park || w.resid || w.hutong;

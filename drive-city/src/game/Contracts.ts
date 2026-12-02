@@ -247,6 +247,22 @@ export interface HomeApi extends System {
   readonly doorOpen: number;
   /** When the last save happened (ms since epoch), 0 if none this session. */
   readonly savedAt: number;
+  /** What there is to hear in the house (audio/HomeSounds.ts); null while it is not drawn. */
+  readonly ambience?: HomeAmbience | null;
+}
+
+/** The house's sounds, in world coordinates: where each is, and what state it is in. */
+export interface HomeAmbience {
+  /** The listener (the camera) is in a room of the house (not the garage). */
+  indoor: boolean;
+  fridge: { x: number; y: number; z: number } | null;
+  clocks: { x: number; y: number; z: number }[];
+  /** `seq` goes up with each new line the set speaks. */
+  tv: { x: number; y: number; z: number; on: boolean; text: string; seq: number } | null;
+  /** `purr` 0..1; `meows` counts up. */
+  cat: { x: number; y: number; z: number; purr: number; meows: number } | null;
+  /** Counts up with each shower taken. */
+  shower: number;
 }
 
 // --- Navigation (nav/): routes, GPS target, minimap and map blips -------------------------------
