@@ -63,8 +63,23 @@
 <title>b城追车</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="description" content="b城追车: a GTA-style open world city, built with three.js.">
+<!-- 手机全屏（src/ui/Fullscreen.ts）：iPhone 没有全屏接口，「添加到主屏幕」后从桌面图标打开才没有地址栏 -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="b城追车">
+<meta name="theme-color" content="#0e1113">
+<script>
+// 这两个地址要和页面同源（国内的页面带一个指向镜像的 base，清单跨域的话起始地址不作数）：按页面自己的地址拼，不跟 base 走
+(function () {
+  var here = location.origin + location.pathname.replace(/[^/]*$/, '');
+  [['manifest', 'manifest.webmanifest'], ['apple-touch-icon', 'apple-touch-icon.png']].forEach(function (x) {
+    var l = document.createElement('link'); l.rel = x[0]; l.href = here + x[1]; document.head.appendChild(l);
+  });
+})();
+</script>
 <style>html,body{background:#0e1113;height:100%;margin:0;font-family:PingFang SC,Microsoft YaHei,system-ui,sans-serif;overflow:hidden}#app{position:fixed;inset:0}canvas{width:100%;height:100%;display:block}#loading{color:#f4f1e8;z-index:100;background:#0e1113;place-items:center;display:grid;position:fixed;inset:0}#loading>div{text-align:center;width:min(280px,72vw)}#loading span{letter-spacing:-.03em;font:900 44px/1 system-ui,sans-serif;display:block}#loading b{letter-spacing:.3em;color:#f4f1e88c;margin-top:18px;font:700 11px/1 system-ui,sans-serif;display:block}#loading i{background:#f4f1e81f;border-radius:2px;height:4px;margin-top:22px;display:block;overflow:hidden}#loading i em{background:#f3b50f;border-radius:2px;width:0;height:100%;display:block}#loading small{color:#f4f1e899;justify-content:space-between;margin-top:10px;font:600 12px/1.2 system-ui,sans-serif;display:flex}#loading small u{text-decoration:none}#loading small q{quotes:none;font-variant-numeric:tabular-nums;color:#f4f1e8}</style>
-<template data-boot><script type="module" crossorigin src="./assets/index-DTFBXu__.js"></script><link rel="modulepreload" crossorigin href="./assets/three-CboJ7_9I.js"></template>
+<template data-boot><script type="module" crossorigin src="./assets/index-Ctiv2C7o.js"></script><link rel="modulepreload" crossorigin href="./assets/three-CboJ7_9I.js"></template>
 <script>window.__bootTags && window.__bootTags();</script>
 <!-- STATS_START 匿名统计，由 stats/apply.mjs 生成，不要手改 -->
 <script>
