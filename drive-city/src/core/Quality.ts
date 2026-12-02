@@ -24,7 +24,7 @@ export interface QualitySettings {
   /** Largest edge of a loaded file texture (Assets.fit). */
   textureRes: 512 | 1024 | 2048;
   /** Largest edge of a procedurally drawn canvas texture (Assets.compact). */
-  canvasTextureRes: 1024 | 2048 | 4096;
+  canvasTextureRes: 512 | 1024 | 2048 | 4096;
   /** Tyre smoke particles alive at once (one instanced draw call). */
   smokeParticles: number;
   /** Skid mark quads kept before the oldest is overwritten (one draw call). */
@@ -160,18 +160,55 @@ export let steppedDownFrom: QualityTier | null = null;
  * reload on a tier picked since then is left alone.
  */
 function stepDownAfterKill(tier: QualityTier, phone: boolean): QualityTier {
-  if (!phone || tier === 'low') return tier;
+  if (!phone) return tier;
   let killedOn: unknown = null;
   try { const a = localStorage.getItem(ALIVE_KEY); killedOn = a ? JSON.parse(a).q : null; } catch { return tier; }
+  lowMem = tier === 'low' && wantsLowMem();
   if (killedOn !== tier) return tier;
+  // killed on low: there is no tier under it, so 省内存 goes on (below), unless it already was
+  if (tier === 'low') {
+    if (!lowMem) { lowMem = lowMemJustOn = true; try { localStorage.setItem(LOWMEM_KEY, '1'); } catch { /* private mode */ } }
+    return tier;
+  }
   const down: QualityTier = tier === 'high' ? 'medium' : 'low';
   try { localStorage.setItem(QUALITY_CHOICE_KEY, down); } catch { /* private mode */ }
   // the reload comes back on the same address, `?quality=` and all (the menu sets it)
   const u = new URL(location.href);
   if (u.searchParams.has('quality')) { u.searchParams.set('quality', down); history.replaceState(history.state, '', u); }
   steppedDownFrom = tier;
+  lowMem = down === 'low' && wantsLowMem();
   return down;
 }
+
+/**
+ * 省内存（2026-12-02，用户把游戏「添加到主屏幕」后：「玩了一会游戏，游戏又重新加载了。重新进入游戏，玩了一会，又重新加载了」）。
+ * 低画质在 iPhone 上本来就贴着内存上限（docs/notes/hosting-phones.md：手机每天进城的会话有两成到一半报「上次被系统杀了」），
+ * 低画质下面没有再低的一档可降。这是低画质下面的一档：只在手机的低画质上起作用，`LOWMEM` 里的几项盖在低画质上，
+ * 省电档跟着打开（core/Engine.ts），地标加载得近一些（city/index.ts）。
+ *   - 手机在低画质上被杀：下次打开自动开（`lowMemJustOn`，进城后提示一句）；
+ *   - iPhone 从桌面图标打开的（没选过的）：一开始就开——那里是一份新的存储，之前在浏览器里降过的档、开过的省电档都不跟过来；
+ *   - 暂停菜单「省内存：开 / 关」（`drivecity.lowmem.v1`，这台设备的）；`?lowmem=1|0` 给 probe。
+ */
+export const LOWMEM_KEY = 'drivecity.lowmem.v1';
+export let lowMem = false;
+/** This launch turned it on because the last one was killed on low (the HUD says so). */
+export let lowMemJustOn = false;
+/**
+ * Measured (.scratch/phone3/run.sh: the built game, an iPhone's screen, 100 s of driving from the spawn; page + GPU
+ * process, peak): low 2823 MB; the lite mode with the tiles and trees one ring in 2569; with 512 px maps and 1.1 MP
+ * as well 2434 (-390 MB, a seventh); the maps and pixels alone 2614.
+ */
+const LOWMEM: Partial<QualitySettings> = { tileRadius: 1, vegRadius: 1, textureRes: 512, canvasTextureRes: 512, maxPixels: 1.2 };
+function wantsLowMem(): boolean {
+  const q = new URLSearchParams(location.search).get('lowmem');
+  if (q !== null) return q !== '0';
+  let saved: string | null = null;
+  try { saved = localStorage.getItem(LOWMEM_KEY); } catch { /* private mode */ }
+  if (saved !== null) return saved === '1';
+  return /iPhone|iPod|iPad/.test(navigator.userAgent) && (navigator as Navigator & { standalone?: boolean }).standalone === true;
+}
+/** The player's choice in the menu (the page loads again to take it). */
+export function setLowMem(on: boolean): void { try { localStorage.setItem(LOWMEM_KEY, on ? '1' : '0'); } catch { /* private mode */ } }
 
 export function pickTier(gpu?: GpuInfo): QualityTier {
   const phone = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
@@ -179,7 +216,7 @@ export function pickTier(gpu?: GpuInfo): QualityTier {
   if (q && q in QUALITY) return stepDownAfterKill(q, phone);
   const saved = savedTier();
   if (saved) return stepDownAfterKill(saved, phone);
-  if (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) return 'low';
+  if (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) return stepDownAfterKill('low', true);
   if (gpu && (gpu.kind === 'software' || gpu.kind === 'integrated')) return 'low';
   const cores = navigator.hardwareConcurrency || 4;
   return cores >= 8 ? 'high' : 'medium';
@@ -191,6 +228,7 @@ export function pickTier(gpu?: GpuInfo): QualityTier {
  */
 export function settingsFor(tier: QualityTier): QualitySettings {
   const q: QualitySettings = { ...QUALITY[tier] };
+  if (tier === 'low' && lowMem) Object.assign(q, LOWMEM);
   const over = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('qset') : null;
   for (const kv of over ? over.split(',') : []) {
     const [k, v] = kv.split(':');

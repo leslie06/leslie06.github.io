@@ -13,6 +13,7 @@ import { Routes } from './Routes';
 import { findDeadEnds } from './DeadEnds';
 import { carStops } from './landmarks/CarStops';
 import { disposeGlbLandmark, glbTextureCap } from './landmarks/glb/Glb';
+import { lowMem } from '../core/Quality';
 import { placeDeadEndSigns } from './visual/DeadEndSigns';
 import { placeGuideSigns } from './visual/GuideSigns';
 import { decodeRail, placeRailways, railZones, type RailFileV2 } from './visual/Railways';
@@ -188,7 +189,8 @@ function placeLandmarks(engine: Engine, env: EnvUniforms, defs: LandmarkDef[], g
   // up - touring them all, 12 to 56 in the scene took the GPU process 1.03 -> 1.41 GB and the two processes' peak 3.3 -> 4.2 GB
   // (`.scratch/phone/tour.mjs`). A phone now drops one `unload` m off (past `reach`, so one at the edge does not come and go)
   // and loads it again on the way back; its colliders stay.
-  const reach = touch ? 2200 : Infinity, unload = touch ? 3200 : Infinity;
+  // (省内存, core/Quality.ts: nearer still - 1.4 km in, 2.2 km out)
+  const reach = touch ? (lowMem ? 1400 : 2200) : Infinity, unload = touch ? (lowMem ? 2200 : 3200) : Infinity;
   const dist = (j: Job) => Math.hypot(j.x - engine.camera.position.x, j.z - engine.camera.position.z);
   const next = (): Job | null => {
     let best: Job | null = null, bd = Infinity;

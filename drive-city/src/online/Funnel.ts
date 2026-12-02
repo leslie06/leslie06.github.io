@@ -1,7 +1,7 @@
 import type { Engine, System } from '../core/Engine';
 import type { CameraApi, PlayerApi, WantedApi } from '../game/Contracts';
 import type { UiApi } from '../ui';
-import { ALIVE_KEY, steppedDownFrom } from '../core/Quality';
+import { ALIVE_KEY, lowMem, steppedDownFrom } from '../core/Quality';
 
 /**
  * The funnel (2026-10-17, to find out why the median session is 29 s of play): the steps a session gets through,
@@ -121,6 +121,9 @@ export function install(engine: Engine): void {
       localStorage.removeItem(ALIVE);
     }
     if (steppedDownFrom) stat.set('qdown', steppedDownFrom);
+    // 省内存 on, and opened from the home screen's icon (an iPhone's other storage, perhaps another memory limit)
+    if (lowMem) stat.set('lowmem', 1);
+    if ((navigator as Navigator & { standalone?: boolean }).standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) stat.set('pwa', 1);
   } catch { /* private mode */ }
   const wipe = () => { try { localStorage.removeItem(ALIVE); } catch { /* private mode */ } };
   addEventListener('pagehide', wipe);

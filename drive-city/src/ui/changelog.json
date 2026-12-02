@@ -1,5 +1,19 @@
 [
  {
+  "v": "1.117",
+  "date": "2026-12-02",
+  "zh": [
+   "手机新增「省内存」：玩着玩着被系统关掉重开的，下次打开会自动开启（远处的楼和树少一些，画面基本不变）；从桌面图标打开的 iPhone 默认开启",
+   "暂停菜单里可以开关「省内存」",
+   "桌面图标换成了新设计的「B城追车」（之前添加到主屏幕只显示一个黑底的「B」；已经添加过的要删掉重新添加）"
+  ],
+  "en": [
+   "Phones: a new \"Save memory\" mode. If the system closed the game mid-play, it turns on by itself next time (fewer far buildings and trees, the picture much the same); on by default on an iPhone opened from the home screen icon",
+   "\"Save memory\" can be switched in the pause menu",
+   "A new home screen icon (it was a black \"B\"); if you already added the game, remove it and add it again"
+  ]
+ },
+ {
   "v": "1.116",
   "date": "2026-12-02",
   "zh": [

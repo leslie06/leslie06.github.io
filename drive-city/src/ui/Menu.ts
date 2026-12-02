@@ -5,6 +5,7 @@ import { C, F, css, el } from './theme';
 import { L } from './lang';
 import { TOUCH, touchPrefs, type Level3 } from './Touch';
 import { fullscreen } from './Fullscreen';
+import { lowMem, setLowMem } from '../core/Quality';
 import { HUD_MODES, hudMode } from './HudMode';
 import { NAV_VOICE_PREFS, navVoicePref } from '../audio/NavVoice';
 import { STEER_LEVELS, steerPref, type SteerLevel } from '../vehicle/SteerPref';
@@ -295,6 +296,18 @@ export class Menu {
           b.addEventListener('click', () => { set(i as Level3); [...seg.children].forEach((x, j) => x.classList.toggle('on', j === i)); });
         });
       };
+      // 省内存 (core/Quality.ts): under the low tier, for a phone the system keeps closing the game on
+      if (engine.quality.tier === 'low') {
+        const grp = el('span', 'grp', opts);
+        el('span', 'seglabel', grp).appendChild(L('settings.lowMem'));
+        const seg = el('div', 'seg', grp);
+        for (const on of [true, false]) {
+          const b = el('button', on === lowMem ? 'on' : '', seg);
+          b.id = on ? 'lowmem-on' : 'lowmem-off';
+          b.appendChild(L(on ? 'settings.on' : 'settings.off'));
+          b.addEventListener('click', () => { if (on === lowMem) return; setLowMem(on); location.reload(); });
+        }
+      }
       three('settings.keySize', 'keysize', ['settings.small', 'settings.mid', 'settings.big'], () => touchPrefs.size, (v) => touchPrefs.setSize(v));
       three('settings.look', 'looksens', ['settings.lo', 'settings.mid', 'settings.hi'], () => touchPrefs.look, (v) => touchPrefs.setLook(v));
       if (fullscreen.can) {

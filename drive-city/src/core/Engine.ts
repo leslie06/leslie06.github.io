@@ -3,7 +3,7 @@ import { EventBus } from './Events';
 import { Input } from './Input';
 import { Physics } from './Physics';
 import { Assets } from './Assets';
-import { detectGpu, pickTier, settingsFor, type GpuInfo, type QualitySettings } from './Quality';
+import { detectGpu, pickTier, settingsFor, type GpuInfo, type QualitySettings, lowMem } from './Quality';
 import { newGovernor, step as governorStep, type GovernorConfig, type GovernorState } from './Resolution';
 
 /** Frames the resolution governor ignores at boot (shader compiles, first uploads). */
@@ -116,7 +116,8 @@ export class Engine {
       let saved = false;
       try { if (q === '0') localStorage.removeItem(LITE_KEY); saved = localStorage.getItem(LITE_KEY) === '1'; } catch { /* private mode */ }
       const low = this.quality.tier === 'low';
-      this.lite = q === '1' || (q !== '0' && low && saved);
+      // (省内存 brings it with it: half the cars and riders, fewer people - core/Quality.ts `lowMem`)
+      this.lite = q === '1' || (q !== '0' && low && (saved || lowMem));
       this.liteAuto = q === null && low && !this.lite;
       this.events.on('game:start', () => { this.liteArmed = true; });
     }

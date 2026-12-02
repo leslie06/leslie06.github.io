@@ -320,6 +320,8 @@ const EN = {
 
   'settings.quality': 'Graphics',
   'settings.autoGas': 'Auto gas',
+  'settings.lowMem': 'Save memory',
+  'quality.lowMemOn': 'Last time the phone ran out of memory and closed the game: "Save memory" is on now (fewer far buildings and trees). You can turn it off in the pause menu.',
   'settings.keySize': 'Key size',
   'settings.look': 'Look speed',
   'settings.fullscreen': 'Full screen',
@@ -1161,6 +1163,8 @@ const ZH: Record<TKey, string> = {
 
   'settings.quality': '画质',
   'settings.autoGas': '自动油门',
+  'settings.lowMem': '省内存',
+  'quality.lowMemOn': '上次手机内存不够，游戏被系统关掉了：已打开「省内存」（远处的楼和树少一些），暂停菜单里可以关掉',
   'settings.keySize': '按键大小',
   'settings.look': '视角灵敏度',
   'settings.fullscreen': '全屏',

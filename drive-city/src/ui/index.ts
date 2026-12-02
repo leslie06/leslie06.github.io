@@ -29,7 +29,7 @@ import type { FeedbackApi } from '../online/Feedback';
 import type { PresenceApi } from '../online/Presence';
 import type { DistrictApi } from '../district';
 import { journalOf } from '../npc/Journal';
-import { steppedDownFrom } from '../core/Quality';
+import { lowMemJustOn, steppedDownFrom } from '../core/Quality';
 import { hudTip } from './HudMode';
 import { SEEN_KEY, VERSION, WhatsNewPanel, versionLine } from './WhatsNew';
 
@@ -201,6 +201,8 @@ export async function install(engine: Engine, container: HTMLElement): Promise<v
         saidStepDown = true;
         hud.coach(t('quality.steppedDown', { from: t(`settings.q.${steppedDownFrom}` as 'settings.q.low'), to: t(`settings.q.${engine.quality.tier}` as 'settings.q.low') }), 9);
       }
+      // killed on low last time: 省内存 is on now (core/Quality.ts), say so, once
+      if (lowMemJustOn && !saidStepDown) { saidStepDown = true; hud.coach(t('quality.lowMemOn'), 10); }
       veh.inputEnabled = true;
       engine.paused = false;
       if (!TOUCH) engine.input.requestLock();
@@ -208,7 +210,7 @@ export async function install(engine: Engine, container: HTMLElement): Promise<v
     skipTitle() {
       if (api.state !== 'title') return;
       api.start();
-      if (!steppedDownFrom) hud.coach(t(TOUCH ? (touchPrefs.autoGas ? 'title.touchAuto' : 'title.touch') : 'hud.coachKeys'), 14);
+      if (!steppedDownFrom && !lowMemJustOn) hud.coach(t(TOUCH ? (touchPrefs.autoGas ? 'title.touchAuto' : 'title.touch') : 'hud.coachKeys'), 14);
       // the browser lets sound start, and the mouse be captured, only from a click or a key
       const first = (e: Event) => {
         removeEventListener('pointerdown', first, true); removeEventListener('keydown', first, true);
