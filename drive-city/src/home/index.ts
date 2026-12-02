@@ -216,6 +216,9 @@ export async function install(engine: Engine): Promise<void> {
           waitT += dt;
           if (!asked && (Math.hypot(camPos.x - ax, camPos.z - az) < 1500 || (waitT > 40 && readHomeSave()))) { asked = true; house.prefetch(); }
           if (atHome && (sayT -= dt) <= 0) { sayT = 1; hud()?.toast(house.progress < 1 ? t('home.loading', { p: Math.round(house.progress * 100) }) : t('home.loadingSoon'), 1.6); }
+        } else if (!house.furnished && f && !player.riding && house.roomAt(f.pos.x - ax, f.pos.y, f.pos.z - az) && (sayT -= dt) <= 0) {
+          // the shell is up, the furniture is still coming: said once he is in a room
+          sayT = 1; hud()?.toast(t('home.furnishing', { p: Math.round(house.furnProgress * 100) }), 1.6);
         }
         progress?.update(dt);
         const cam = engine.get<CameraApi>('camera');
@@ -246,12 +249,12 @@ export async function install(engine: Engine): Promise<void> {
           }
         }
         // friends at the tea table in the yard of an evening (home/Guests.ts)
-        guests?.update(hour, house.near);
+        guests?.update(hour, house.near && house.furnished);   // (they sit at the yard's table: the furniture's file)
         // the lamps outside: on with the house's at night, the fire with them (home/Yard.ts)
         yard?.update(dt, house.ready, house.isNight, house.outside, house.glow);
         // somewhere to sit (home/Seats.ts), and what each seat is for
         if (seats) {
-          if (atHome || seats.seated) seats.update(dt, room);
+          if ((atHome && house.furnished) || seats.seated) seats.update(dt, room);
           const seat = seats.seated;
           if (seat !== wasSeat) {
             if (seat === 'sofa') { tv?.watch(); cat?.join(hour); }

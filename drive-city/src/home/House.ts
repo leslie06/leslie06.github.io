@@ -23,7 +23,7 @@ import HOUSE_DATA from './house.json';
  */
 const LOAD = 260, FURN = 70;
 /**
- * 手机（触屏）：取小一半的那份（`house.m.glb`、`lm_*.m.webp`，scripts/home/pack.mjs --phone、lightmap.py），走出 UNLOAD 米就整个卸掉，
+ * 手机（触屏）：取小一半的那份（`house.shell.m.glb`、`house.furn.m.glb`、`lm_*.m.webp`，scripts/home/pack.mjs --phone、lightmap.py），走出 UNLOAD 米就整个卸掉，
  * 几何体上传显卡后不留内存副本。电脑那份的贴图在显卡里约 450 MB，而 iPhone 的网页本来就贴着系统的内存上限：
  * 上线当天「苹果手机一直报这个错」（一到家网页就被系统杀掉，2026-12-01，docs/home-design.md「手机」）。
  */
@@ -31,6 +31,13 @@ const PHONE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)'
 const UNLOAD = 420;
 /** The stand-in is drawn this far out; a download with nothing arriving for this many seconds is started again. */
 const STAND_IN = 900, STALL = 25;
+/**
+ * 两个文件（2026-12-02，「做外壳」）：外壳（外墙、屋顶、露台、门廊、玻璃、每间屋的墙地顶）先到，家具（每间屋的家具、书房的
+ * 纪念品、院子的桌椅）后到。原来一个文件，手机 6.2 MB、电脑 9.4 MB，到家要对着替身等；外壳只有零点几 MB。
+ * 大小是 content-length 缺席时算进度用的。
+ */
+type Part = 'shell' | 'furn';
+const SIZE: Record<Part, number> = PHONE ? { shell: 0.63e6, furn: 5.57e6 } : { shell: 1.84e6, furn: 7.57e6 };
 /** How much brighter the rooms are drawn than the bake says: the eye's adaptation indoors. */
 const INDOOR = 2.2, INDOOR_NIGHT = 2.4;
 /** A room's mean baked light is brought up towards TARGET (the living room's by day), by EVEN at most. */
@@ -120,16 +127,24 @@ export class House {
   hour = 12;
   private readonly base = `${import.meta.env.BASE_URL}models/home/`;
   private readonly centre = new THREE.Vector3();
-  private scene: THREE.Object3D | null = null;
-  /** How much of the file is down, 0..1 (home/index.ts says so while he stands in an empty yard). */
+  /** What `load` and `furnish` put in the scene: the shell's file, then the furniture's. */
+  private readonly scenes: THREE.Object3D[] = [];
+  /** How much of each file is down, 0..1 (home/index.ts says so while he waits). */
   progress = 0;
-  /** The file's bytes, on their way or here: asked for ahead (`prefetch`) or when he comes near. Let go once parsed. */
-  private bytes: Promise<ArrayBuffer> | null = null;
+  furnProgress = 0;
+  /** The furniture is in (the second file): what sits on it (the cat on the sofa, the trophies, the seats) waits for it. */
+  furnished = false;
+  private furnishing = false;
+  /** Each file's bytes, on their way or here: asked for ahead (`prefetch`) or when he comes near. Let go once parsed. */
+  private readonly bytes: Partial<Record<Part, Promise<ArrayBuffer>>> = {};
   /** After a failed load: not again before this (performance.now()). */
   private retryAt = 0;
+  private furnRetryAt = 0;
+  /** Bumped by `unload`: a furnishing that was on its way when the house went is thrown away. */
+  private gen = 0;
   /**
    * 房子的文件还没到的时候站在那儿的替身（2026-12-02，「现在看不到我家了，只有一条黑线」）：三个盒子——车库、砖的一层、
-   * 白的二层。文件手机上 6.2 MB、电脑 9.4 MB，从国内镜像要下二十多秒，这期间院子里原来只有那扇卷帘门。
+   * 白的二层。外壳那个文件（`house.shell*.glb`）小，一般几秒就到；没到之前就是它。
    */
   private readonly standIn: THREE.Mesh;
 
@@ -159,40 +174,45 @@ export class House {
    * Start fetching the file now, quietly: he is likely to come home (home/index.ts: he has saved here before, or is
    * driving this way). The bytes wait in memory until `load` wants them.
    */
-  prefetch(): void { if (!this.ready && !this.loading && !this.bytes) void this.download(true).catch(() => { /* `load` asks again */ }); }
+  prefetch(): void {
+    if (this.ready || this.loading) return;
+    void this.download('shell', true).then(() => { if (!this.furnished && !this.furnishing) return this.download('furn', true); }).catch(() => { /* `load` asks again */ });
+  }
 
-  private download(quiet = false): Promise<ArrayBuffer> {
-    if (this.bytes) return this.bytes;
-    const url = `${this.base}house${PHONE ? '.m' : ''}.glb`;
-    const p = retry('home house', () => this.fetchBytes(url, quiet), 4, 2000);
-    this.bytes = p;
-    p.catch(() => { if (this.bytes === p) this.bytes = null; });
+  private download(part: Part, quiet = false): Promise<ArrayBuffer> {
+    const have = this.bytes[part];
+    if (have) return have;
+    const url = `${this.base}house.${part}${PHONE ? '.m' : ''}.glb`;
+    const p = retry(`home ${part}`, () => this.fetchBytes(url, quiet, part), 4, 2000);
+    this.bytes[part] = p;
+    p.catch(() => { if (this.bytes[part] === p) delete this.bytes[part]; });
     return p;
   }
 
-  /** The file, counted as it comes; a download that stops coming for STALL seconds is dropped and asked for again. */
-  private async fetchBytes(url: string, quiet: boolean): Promise<ArrayBuffer> {
+  /** A file, counted as it comes; a download that stops coming for STALL seconds is dropped and asked for again. */
+  private async fetchBytes(url: string, quiet: boolean, part: Part): Promise<ArrayBuffer> {
+    const say = (u: number) => { if (part === 'shell') this.progress = u; else this.furnProgress = u; };
     const ac = new AbortController();
     let last = performance.now();
     const watch = setInterval(() => { if (performance.now() - last > STALL * 1000) ac.abort(); }, 2000);
     try {
       // (`priority`: a hint Chromium takes - the city's tiles come first; elsewhere it is ignored)
       const res = await fetch(url, { signal: ac.signal, ...(quiet ? { priority: 'low' } : {}) } as RequestInit);
-      if (!res.ok) throw new Error(`house ${res.status}`);
-      const total = Number(res.headers.get('content-length')) || (PHONE ? 6.2e6 : 9.4e6);
-      if (!res.body) { const all = await res.arrayBuffer(); this.progress = 1; return all; }
+      if (!res.ok) throw new Error(`house.${part} ${res.status}`);
+      const total = Number(res.headers.get('content-length')) || SIZE[part];
+      if (!res.body) { const all = await res.arrayBuffer(); say(1); return all; }
       const reader = res.body.getReader(), chunks: Uint8Array[] = [];
       let n = 0;
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
         chunks.push(value); n += value.length; last = performance.now();
-        this.progress = Math.min(0.99, n / total);
+        say(Math.min(0.99, n / total));
       }
       const out = new Uint8Array(n);
       let o = 0;
       for (const c of chunks) { out.set(c, o); o += c.length; }
-      this.progress = 1;
+      say(1);
       return out.buffer;
     } finally { clearInterval(watch); }
   }
@@ -224,6 +244,17 @@ export class House {
       }
       return;
     }
+    // the furniture's file, once the shell is up (not while the lightmaps are being swapped: it takes the set in use)
+    if (!this.furnished && !this.furnishing && !this.swapping && performance.now() >= this.furnRetryAt) {
+      this.furnishing = true;
+      const gen = this.gen;
+      void this.furnish(gen).catch((e) => {
+        console.warn('[home] furniture', e);
+        if (gen === this.gen) { this.furnishing = false; this.furnRetryAt = performance.now() + 8000; }
+        const st = (globalThis as { __stat?: { e?: string; err?: number } }).__stat;
+        if (st) { st.err = (st.err ?? 0) + 1; st.e ??= `home furn: ${String((e as Error)?.message ?? e)}`.slice(0, 150); }
+      });
+    }
     const near = this.near = d < FURN;
     for (const o of this.furn) o.visible = near;
     for (const [n, o] of this.keeps) o.visible = near && n <= this.shown;
@@ -231,7 +262,7 @@ export class House {
     // day or night: by the sky, with some slack so dusk does not flap
     const n = this.env.uNight.value;
     this.wantNight = this.wantNight ? n > 0.35 : n > 0.6;
-    if (this.wantNight !== this.night && !this.swapping) void this.swap(this.wantNight);
+    if (this.wantNight !== this.night && !this.swapping && !this.furnishing) void this.swap(this.wantNight);
     if (this.litT >= 0) {
       // the lamps coming on room by room: every frame until the last is lit, then the rooms' reflections are taken again
       this.litT += dt; this.level();
@@ -261,13 +292,11 @@ export class House {
   private async load(): Promise<void> {
     this.lm = await retry('home lightmaps', async () => (await fetch(`${this.base}house.lm.json`)).json() as Promise<LmMeta>);
     const night = this.env.uNight.value > 0.6;
-    const names = new Set<string>();
-    for (const [z, v] of Object.entries(HOUSE.zones)) { names.add(this.mapName(z, 'shell', night)); if (v.furn) names.add(this.mapName(z, 'furn', night)); }
     const [gltf] = await Promise.all([
-      this.download().then((buf) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buf, this.base)),
-      ...[...names].map((n) => this.texture(n)),
+      this.download('shell').then((buf) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buf, this.base)),
+      ...Object.keys(HOUSE.zones).map((z) => this.texture(this.mapName(z, 'shell', night))),
     ]);
-    this.bytes = null;
+    delete this.bytes.shell;
     this.night = this.wantNight = night;
     const origin = this.root.getWorldPosition(new THREE.Vector3());
     for (const [id, meta] of Object.entries(HOUSE.rooms)) {
@@ -281,7 +310,35 @@ export class House {
           uBoxMin: { value: new THREE.Vector3(meta.min[0], meta.min[1], meta.min[2]).add(origin) }, uBoxMax: { value: new THREE.Vector3(meta.max[0], meta.max[1], meta.max[2]).add(origin) } },
       });
     }
-    const scene = gltf.scene;
+    this.take(gltf.scene, origin);
+    this.level();
+    this.ready = true;
+  }
+
+  /**
+   * The furniture (the second file: every room's furniture, the keepsakes on the study's shelf, the yard's table and
+   * chairs), into the rooms the shell made. Lit by the lightmap set in use: `update` does not swap sets meanwhile.
+   */
+  private async furnish(gen: number): Promise<void> {
+    const night = this.night;
+    const [gltf] = await Promise.all([
+      this.download('furn').then((buf) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buf, this.base)),
+      ...Object.entries(HOUSE.zones).filter(([, v]) => v.furn).map(([z]) => this.texture(this.mapName(z, 'furn', night))),
+    ]);
+    delete this.bytes.furn;
+    // the house went (a phone that drove off) while it was on its way: nowhere to put it
+    if (gen !== this.gen || !this.ready) { gltf.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); return; }
+    this.take(gltf.scene, this.root.getWorldPosition(new THREE.Vector3()));
+    // the rooms' reflections were taken empty: again, with the furniture in them
+    this.stamp++;
+    this.level();
+    this.furnishing = false;
+    this.furnished = true;
+  }
+
+  /** One of the two files into the house: each mesh gets the material its place calls for (`where`), then the scene goes in. */
+  private take(scene: THREE.Object3D, origin: THREE.Vector3): void {
+    const night = this.night;
     const ext: THREE.Object3D[] = [];
     const where = (o: THREE.Object3D): [string, string] => {
       for (let p: THREE.Object3D | null = o; p; p = p.parent) {
@@ -352,17 +409,14 @@ export class House {
       if (mesh.isMesh && (mesh.material as THREE.Material).name === 'tv') this.tv = new THREE.Box3().setFromObject(mesh).translate(origin.clone().negate());
     });
     if (PHONE) freeAfterUpload(scene);
-    this.scene = scene;
-    this.level();
-    this.ready = true;
+    this.scenes.push(scene);
   }
 
   /** Everything `load` made goes (a phone that has left): the file comes back from the browser's cache on the way home. */
   private unload(): void {
-    const scene = this.scene;
-    if (!scene) return;
-    this.group.remove(scene);
-    scene.traverse((o) => {
+    if (!this.scenes.length) return;
+    this.gen++;
+    for (const scene of this.scenes) { this.group.remove(scene); scene.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       mesh.geometry.dispose();
@@ -371,7 +425,8 @@ export class House {
         if (map) { map.dispose(); (map.image as ImageBitmap | null)?.close?.(); }
         m.dispose();
       }
-    });
+    }); }
+    this.scenes.length = 0;
     for (const t of this.tex.values()) t.dispose();
     this.tex.clear();
     for (const r of this.rooms.values()) r.probe.dispose();
@@ -379,9 +434,9 @@ export class House {
     this.furn.length = 0; this.mats.length = 0; this.panes.length = 0;
     this.keeps.clear();
     this.glossOn.value = 0;
-    this.scene = null;
     this.ready = false; this.loading = false; this.near = false;
-    this.progress = 0;
+    this.furnished = false; this.furnishing = false;
+    this.progress = 0; this.furnProgress = 0;
   }
 
   /** Night: he has gone out, the lamps go off (the next `arrive` brings them on room by room). */

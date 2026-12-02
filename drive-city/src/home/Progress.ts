@@ -39,8 +39,9 @@ export class Progress {
   }
 
   update(dt: number): void {
-    this.group.visible = this.house.ready;
-    if (!this.house.ready) return;
+    // (the shelves, the safe's top and the cabinet are in the furniture's file: nothing stands in the air before it)
+    this.group.visible = this.house.furnished;
+    if (!this.house.furnished) return;
     this.t += dt;
     if (this.t < 2) return;
     this.t = 0;

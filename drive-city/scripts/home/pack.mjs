@@ -1,5 +1,5 @@
 // 我家的 glb（scripts/blender/home/*.py 导出的）→ 游戏用的：贴图转 WebP（外壳的地板墙面 1024，家具 512）、meshopt、去重。
-//   node scripts/home/pack.mjs in.glb public/models/home/<name>.glb
+//   node scripts/home/pack.mjs in.glb public/models/home/<name>.glb [--phone] [--part shell|furn]
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
@@ -7,13 +7,22 @@ import { dedup, meshopt, prune, textureCompress } from '@gltf-transform/function
 import { MeshoptEncoder } from 'meshoptimizer';
 import { createIO } from '../landmarks/lib.mjs';
 
-const [, , src, dst, mode] = process.argv;
-// --phone：手机用的那份（House.ts 在触屏设备上取 house.m.glb）：图集边长减半，外壳 512，零散的 256。
+const [, , src, dst] = process.argv;
+const flag = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
+// --part：只留一半（2026-12-02，「做外壳」：House.ts 先取外壳、再取家具）。shell = 外墙屋顶露台门廊（`ext`）、玻璃、每间屋的墙地顶
+// （`<room>__shell`）；furn = 每间屋的家具（`<room>__furn`）、书房的纪念品（`study__sv<n>`）、院子的桌椅（`ext__furn`）。
+const part = flag('--part');
+const SHELL = /__shell|^ext$|^glass/;
+// --phone：手机用的那份（House.ts 在触屏设备上取 house.shell.m.glb、house.furn.m.glb）：图集边长减半，外壳 512，零散的 256。
 // 电脑那份的贴图在显卡里约 350 MB，iPhone 的网页本来就贴着内存上限，一到家就被系统杀掉（2026-12-01）。
-const phone = mode === '--phone';
+const phone = process.argv.includes('--phone');
 const CAP = phone ? { shell: 512, furn: 256 } : { shell: 1024, furn: 512 };
 const io = await createIO();
 const doc = await io.read(src);
+if (part) {
+  const kill = (n) => { for (const c of n.listChildren()) kill(c); n.dispose(); };
+  for (const scene of doc.getRoot().listScenes()) for (const n of scene.listChildren()) if (SHELL.test(n.getName()) !== (part === 'shell')) kill(n);
+}
 // which textures the shell uses (floors, walls: seen close and tiled), and the furniture's atlases (one image a zone,
 // in the lightmap's layout: kept whole); the rest are single pieces (the yard's furniture, cut-out leaves)
 const big = new Set(), atlas = new Set();

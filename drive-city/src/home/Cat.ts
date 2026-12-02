@@ -325,7 +325,7 @@ export class HomeCat {
    * `near`: the house is drawn with its furniture.
    */
   update(dt: number, hour: number, player: { x: number; y: number; z: number; level: 0 | 1 } | null, near: boolean): void {
-    if (!near || !this.house.ready) { this.group.visible = false; return; }
+    if (!near || !this.house.furnished) { this.group.visible = false; return; }
     if (!this.ready) {
       if (!this.loading) { this.loading = true; void this.load().catch((e) => { console.warn('[home] cat', e); this.loading = false; }); }
       return;

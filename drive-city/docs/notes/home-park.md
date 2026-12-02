@@ -16,3 +16,4 @@ Moved verbatim from CLAUDE.md on 2026-10-13. Dated entries say when and why (the
 - **我家第 3 步：猫、电视、声音、回家亮灯、朋友串门**（2026-12-02，「做第三步」）：`home/Cat.ts`、`Tv.ts`、`Guests.ts`、`audio/HomeSounds.ts`，`House.ts` 的 `arrive` / `leave` / `lateNight`。做法、坑和 probe 在 `docs/home-design.md`「第 3 步」。
 - **我家收尾第一批：院灯和火塘、坐下、书房电脑**（2026-12-02，「我的家全部做完了吗」「做吧」）：`home/Yard.ts`（灯画进路灯光照图：`render.setLampPools`）、`home/Seats.ts`（沙发看电视、书房椅子、茶桌、露台听电台）、`home/Desk.ts`（只读总账）。做法、坑和 probe 在 `docs/home-design.md`「收尾第一批」。
 - **到家看不到房子**（2026-12-02，「现在看不到我家了，只有一条黑线」）：房子的文件没下完时院子里只有卷帘门；每次发布还会让缓存作废。现在有替身、下载进度、提前下载（`House.prefetch`），见 `docs/home-design.md` 同名一节和 `hosting-phones.md`。
+- **外壳先到**（2026-12-02，「做外壳」）：房子拆成 `house.shell*.glb`（手机 0.63 MB）和 `house.furn*.glb`，`House.load` 先接外壳、`furnish` 再接家具（`furnished`）；坐在家具上的东西等 `furnished`。见 `docs/home-design.md`「外壳先到」。旧的 `house.glb`、`house.m.glb` 下次发布删。
