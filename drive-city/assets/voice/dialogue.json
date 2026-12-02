@@ -2128,6 +2128,96 @@
    "instructEn": "Leaning out of a car window, touting for fares."
   },
   {
+   "id": "home.guest.daliu.a",
+   "archetype": "daliu",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "你车库里那辆我看了一眼，有空开到店里来，那点异响我给你收拾了。",
+   "instruct": "爽快，拍胸脯的口气。",
+   "textEn": "I had a look at the car in your garage. Bring it round to the shop, I will sort that rattle.",
+   "instructEn": "Hearty, confident."
+  },
+  {
+   "id": "home.guest.daliu.b",
+   "archetype": "daliu",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "你这烤炉不错，就是炭不行。下回我从店里拿点儿好炭来。",
+   "instruct": "边干活边挑剔，又透着热心。",
+   "textEn": "Good grill you have up here. The charcoal is rubbish, though. I will bring some proper stuff from the shop.",
+   "instructEn": "Fussy about the charcoal while he works, but kind."
+  },
+  {
+   "id": "home.guest.daliu.hi",
+   "archetype": "daliu",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "可回来了！串儿马上就好。",
+   "instruct": "热情地大声招呼，手上忙着烤串。",
+   "textEn": "There he is! The skewers are nearly done.",
+   "instructEn": "Loud, warm greeting, busy at the grill."
+  },
+  {
+   "id": "home.guest.laok.a",
+   "archetype": "laok",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "你这院子不错，比我那茶摊清静。坐下喝一杯，东郊的事明天再说。",
+   "instruct": "放松，悠闲，像在自家院子里聊天。",
+   "textEn": "Nice yard. Quieter than my stall. Sit, have a cup: the east side can wait till tomorrow.",
+   "instructEn": "Relaxed, easy chat in a friend's yard."
+  },
+  {
+   "id": "home.guest.laok.b",
+   "archetype": "laok",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "喝茶。老是着急的人，车也开不稳。",
+   "instruct": "慢条斯理地劝，带点儿笑意。",
+   "textEn": "Drink your tea. A man who is always in a hurry drives badly.",
+   "instructEn": "Gentle advice, with a smile in it."
+  },
+  {
+   "id": "home.guest.laok.hi",
+   "archetype": "laok",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "野子，回来啦？茶给你沏上了。",
+   "instruct": "慢悠悠地招呼，透着亲切。",
+   "textEn": "Back, Yezi? The tea is poured.",
+   "instructEn": "Unhurried, warm greeting."
+  },
+  {
+   "id": "home.guest.xiaoyu.a",
+   "archetype": "xiaoyu",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "老K有钥匙，我就自己上来了。你这游戏机比我岁数都大，还挺好玩。元宝在我腿上趴了一个钟头。",
+   "instruct": "轻快，带点儿调皮，说到猫时笑出来。",
+   "textEn": "Lao K has a key, so I let myself in. This console is older than me, and it is still fun. Your Yuanbao sat on my lap for an hour.",
+   "instructEn": "Light and cheeky, laughing at the bit about the cat."
+  },
+  {
+   "id": "home.guest.xiaoyu.b",
+   "archetype": "xiaoyu",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "再被警察盯上就给我打电话。别在这儿打，邻居听得见。",
+   "instruct": "压低声音，半开玩笑地提醒。",
+   "textEn": "If the police are on you again, call me. Not from here: the neighbours.",
+   "instructEn": "Low voice, half joking."
+  },
+  {
+   "id": "home.guest.xiaoyu.hi",
+   "archetype": "xiaoyu",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "来得正好，这关我老过不去。",
+   "instruct": "眼睛盯着屏幕，有点儿着急，随口招呼。",
+   "textEn": "Perfect timing. I cannot get past this lap.",
+   "instructEn": "Eyes on the screen, a bit flustered, a quick hello."
+  },
+  {
    "id": "life.bbq.buy",
    "archetype": "my",
    "trigger": "dialogue",

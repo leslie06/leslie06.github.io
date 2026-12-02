@@ -23,11 +23,11 @@ class Pose:
     def __init__(self):
         self.balls = []
 
-    def ball(self, c, r, part='o', axis=None):
+    def ball(self, c, r, part='o', axis=None, s=None):
         r = (r, r, r) if isinstance(r, (int, float)) else r
-        self.balls.append((Vector(c), Vector(r), part, None if axis is None else Vector(axis)))
+        self.balls.append((Vector(c), Vector(r), part, None if axis is None else Vector(axis), s))
 
-    def chain(self, pts, r0, r1, part='o', step=0.012, parts=None):
+    def chain(self, pts, r0, r1, part='o', step=0.012, parts=None, ringed=False):
         """Balls along a polyline, the radius going r0 -> r1; `parts(u)` picks the part along it."""
         pts = [Vector(p) for p in pts]
         seg = [(pts[i + 1] - pts[i]).length for i in range(len(pts) - 1)]
@@ -40,7 +40,7 @@ class Pose:
             while i < len(seg) - 1 and d > seg[i]: d -= seg[i]; i += 1
             p = pts[i].lerp(pts[i + 1], d / seg[i] if seg[i] else 0)
             ax = (pts[i + 1] - pts[i]).normalized()
-            self.ball(p, r0 + (r1 - r0) * u, parts(u) if parts else part, ax)
+            self.ball(p, r0 + (r1 - r0) * u, parts(u) if parts else part, ax, u * total if ringed else None)
 
     def head(self, c, yaw=0.0, pitch=0.0, sleepy=False):
         """The head at `c`, looking along +X turned by yaw (about Z) and pitched down by `pitch`."""
@@ -69,7 +69,7 @@ def tail_on_ground(P, start, sweep, radius, z=0.016, r0=0.019, r1=0.012, turn=1)
         a = a0 + turn * sweep * k / 8
         rr = radius * (1 + 0.04 * k / 8)
         pts.append(Vector((cx + rr * math.cos(a), cy + rr * math.sin(a), z)))
-    P.chain(pts, r0, r1, 'o', parts=lambda u: 'w' if u > 0.9 else 'o')
+    P.chain(pts, r0, r1, 'o', parts=lambda u: 'w' if u > 0.9 else 'o', ringed=True)
 
 
 def stand(phase=None):
@@ -94,20 +94,21 @@ def stand(phase=None):
         if front:
             sh = Vector((0.115, y, Z - 0.035)); paw = Vector((0.118 + dx, y, 0.018 + lift))
             el = sh.lerp(paw, 0.5) + Vector((-0.012 - 0.3 * lift, 0, 0))
-            P.chain([sh, el, paw], 0.030, 0.021, parts=lambda u: 'w' if u > 0.62 else 'o')
+            P.chain([sh, el, paw], 0.034, 0.024, parts=lambda u: 'w' if u > 0.62 else 'o')
             P.ball(paw + Vector((0.012, 0, -0.002)), (0.022, 0.018, 0.015), 'w')
         else:
             y = side * 0.05
             hip = Vector((-0.15, y, Z - 0.03)); paw = Vector((-0.165 + dx, y, 0.018 + lift))
             knee = Vector((-0.118 + dx * 0.4, y, 0.100 + lift * 0.5)); hock = Vector((-0.190 + dx * 0.8, y, 0.056 + lift))
             P.ball(hip.lerp(knee, 0.4), (0.056, 0.036, 0.056), 'o', (0, 0, 1))   # thigh
-            P.chain([knee, hock, paw], 0.027, 0.020, parts=lambda u: 'w' if u > 0.7 else 'o')
+            P.chain([knee, hock, paw], 0.030, 0.022, parts=lambda u: 'w' if u > 0.7 else 'o')
             P.ball(paw + Vector((0.014, 0, -0.002)), (0.024, 0.018, 0.015), 'w')
     ph = phase or 0
     leg(True, 1, ph % 1); leg(False, -1, (ph + 0.08) % 1); leg(True, -1, (ph + 0.5) % 1); leg(False, 1, (ph + 0.58) % 1)
     sway = 0.02 * math.sin(ph * 2 * math.pi) if phase is not None else 0.012
     P.chain([(-0.205, 0, Z + 0.035), (-0.265, sway * 0.5, Z + 0.075), (-0.305, sway, Z + 0.145), (-0.31, sway * 1.4, Z + 0.215), (-0.29, sway * 1.2, Z + 0.26)],
-            0.021, 0.012, parts=lambda u: 'w' if u > 0.9 else 'o')
+            0.022, 0.013, parts=lambda u: 'w' if u > 0.9 else 'o', ringed=True)
+    P.spine = lambda v: (v.x, math.atan2(v.y, v.z - Z))
     return P
 
 
@@ -124,33 +125,39 @@ def sit():
         P.ball((-0.035, s * 0.078, 0.066), (0.074, 0.040, 0.066), 'o', (0, 0, 1))   # folded thigh
         P.ball((0.030, s * 0.076, 0.020), (0.040, 0.022, 0.019), 'w')              # hind paw peeping out
     tail_on_ground(P, (-0.125, -0.03, 0.03), 2.6, 0.128, turn=-1, r0=0.022)
+    P.spine = lambda v: (v.z * 0.9 - v.x * 0.4, math.atan2(v.y, -(v.x + 0.02)))
     return P
 
 
 def loaf():
     P = Pose()
-    P.ball((-0.02, 0, 0.088), (0.165, 0.094, 0.088), 'o', (1, 0, 0))
-    P.ball((-0.09, 0, 0.098), (0.095, 0.098, 0.094), 'o', (1, 0, 0))
-    P.ball((0.085, 0, 0.098), (0.075, 0.080, 0.082), 'o', (1, 0, 0))
+    P.ball((-0.02, 0, 0.092), (0.17, 0.102, 0.094), 'o', (1, 0, 0))          # one long well-fed body
+    P.ball((-0.10, 0, 0.096), (0.09, 0.100, 0.092), 'o', (1, 0, 0))
+    P.ball((0.075, 0, 0.098), (0.085, 0.096, 0.090), 'o', (1, 0, 0))
     P.ball((0.125, 0, 0.060), (0.045, 0.062, 0.050), 'w')                    # the tucked paws under the chest
     P.head((0.168, 0, 0.150), pitch=0.10, sleepy=True)
     tail_on_ground(P, (-0.165, 0.03, 0.03), 2.0, 0.165, turn=1, r0=0.022)
+    P.spine = lambda v: (v.x, math.atan2(v.y, v.z - 0.05))
     return P
 
 
 def curl():
     P = Pose()
-    R = 0.092
-    # the body bent round in a ring, the rump at one end, the shoulders at the other; the head laid on the hind paws
-    arc = [(R * math.cos(a), R * math.sin(a), 0.075) for a in np.linspace(math.radians(-150), math.radians(120), 10)]
-    P.chain(arc, 0.078, 0.066, 'o', step=0.02)
-    P.ball((0, 0, 0.060), (0.075, 0.075, 0.050), 'w')                        # belly in the middle
-    hx, hy = R * 0.95 * math.cos(math.radians(160)), R * 0.95 * math.sin(math.radians(160))
-    P.head((hx - 0.01, hy + 0.012, 0.078), yaw=math.radians(-105), pitch=0.5, sleepy=True)
-    for s, a in ((-1, 185), (1, 205)): P.ball((0.07 * math.cos(math.radians(a)), 0.07 * math.sin(math.radians(a)), 0.03), (0.026, 0.02, 0.016), 'w')
+    R = 0.088
+    # the body bent round in a ring, rump to shoulders; the middle filled by the belly and the tucked legs (no hole)
+    arc = [(R * math.cos(a), R * math.sin(a), 0.072) for a in np.linspace(math.radians(-160), math.radians(140), 12)]
+    P.chain(arc, 0.076, 0.066, 'o', step=0.016)
+    P.ball((0, 0, 0.070), (0.082, 0.082, 0.062), 'o')                        # the middle, as high as the ring
+    P.ball((R * math.cos(math.radians(150)) * 0.6, R * math.sin(math.radians(150)) * 0.6, 0.040), (0.05, 0.05, 0.03), 'w')   # chest fur
+    # the head laid on the rump where the ring closes, chin down, ears up: you see the face and the ears
+    ha = math.radians(158)
+    P.head(((R + 0.03) * math.cos(ha), (R + 0.03) * math.sin(ha), 0.142), yaw=ha + math.radians(55), pitch=0.42, sleepy=True)
+    for a in (195, 215): P.ball((0.075 * math.cos(math.radians(a)), 0.075 * math.sin(math.radians(a)), 0.030), (0.027, 0.021, 0.017), 'w')
     # the tail round the outside, its tip over the nose
-    t = [((R + 0.07) * math.cos(a), (R + 0.07) * math.sin(a), 0.022) for a in np.linspace(math.radians(-150), math.radians(-340), 9)]
-    P.chain(t, 0.020, 0.012, parts=lambda u: 'w' if u > 0.9 else 'o')
+    t = [((R + 0.07) * math.cos(a), (R + 0.07) * math.sin(a), 0.024) for a in np.linspace(math.radians(-160), math.radians(-335), 9)]
+    P.chain(t, 0.021, 0.013, parts=lambda u: 'w' if u > 0.9 else 'o', ringed=True)
+    # stripes run round the ring
+    P.spine = lambda v: (math.atan2(v.y, v.x) * R, math.atan2(math.hypot(v.x, v.y) - R, v.z - 0.05))
     return P
 
 
@@ -160,10 +167,10 @@ EARS = []
 def build(name, P):
     EARS.clear()
     mb = bpy.data.metaballs.new(name)
-    mb.resolution = 0.006; mb.render_resolution = 0.006; mb.threshold = 0.6
+    mb.resolution = 0.0045; mb.render_resolution = 0.0045; mb.threshold = 0.6
     ob = bpy.data.objects.new(name, mb)
     scene.collection.objects.link(ob)
-    for c, r, part, ax in P.balls:
+    for c, r, part, ax, _ in P.balls:
         e = mb.elements.new(type='ELLIPSOID')
         e.co = c
         e.radius = 2.0     # the ellipsoid's size is size_* × radius; with threshold 0.6 the surface sits near size
@@ -177,32 +184,44 @@ def build(name, P):
     ob.name = name
     me = ob.data
     # smooth the lumps where balls meet, then thin the mesh
-    sm = ob.modifiers.new('smooth', 'SMOOTH'); sm.factor = 1.0; sm.iterations = 30
+    # (a Laplacian smooth keeps the volume: the plain one shrank the legs and the tail as it took the seams out)
+    sm = ob.modifiers.new('smooth', 'LAPLACIANSMOOTH'); sm.lambda_factor = 0.8; sm.iterations = 12; sm.use_volume_preserve = True
     bpy.ops.object.modifier_apply(modifier='smooth')
-    dec = ob.modifiers.new('dec', 'DECIMATE'); dec.ratio = min(1.0, 3400 / max(1, len(me.polygons) * 2))
+    sm = ob.modifiers.new('smooth', 'SMOOTH'); sm.factor = 0.6; sm.iterations = 8
+    bpy.ops.object.modifier_apply(modifier='smooth')
+    dec = ob.modifiers.new('dec', 'DECIMATE'); dec.ratio = min(1.0, 5000 / max(1, len(me.polygons) * 2))
     bpy.ops.object.modifier_apply(modifier='dec')
     me = ob.data
-    # colour by the nearest ball (distance over its radius), the orange ones striped across their axis
+    # colour by the nearest ball (distance over its radius); the orange parts get the tabby by the cat's own spine
+    # (`P.spine(v)`: how far along the back, and the angle round it from the top), so the bands run on from one ball to
+    # the next and curve down the flanks; the tail by its length
     col = me.color_attributes.new('Color', 'FLOAT_COLOR', 'POINT')
-    rng = np.random.default_rng(7)
+    spine = getattr(P, 'spine', lambda v: (v.x, math.atan2(v.y, v.z)))
+    sm = lambda x, a, b: min(1.0, max(0.0, (x - a) / (b - a)))
     for v in me.vertices:
         best, bd = None, 1e9
-        for c, r, part, ax in P.balls:
+        for ball in P.balls:
+            c, r, part, ax, sl = ball
             d = v.co - c
             q = math.sqrt((d.x / r.x) ** 2 + (d.y / r.y) ** 2 + (d.z / r.z) ** 2)
             if part != 'o': q *= 0.86     # the white and pink patches win where they touch
-            if q < bd: best, bd = (c, r, part, ax), q
-        c, r, part, ax = best
+            if q < bd: best, bd = ball, q
+        c, r, part, ax, sl = best
         if part == 'w': rgb = WHITE
         elif part == 'p': rgb = PINK
         else:
-            rgb = ORANGE
-            if ax is not None:
-                # tabby: darker bands across the part's axis, wobbling a little, fading out towards the underside
-                s = (v.co - c).dot(ax.normalized())
-                band = 0.5 + 0.5 * math.sin(s * 190 + 0.9 * math.sin(v.co.y * 46 + v.co.z * 31))
-                k = min(1.0, max(0.0, band - 0.56) / 0.25) * 0.7 * min(1.0, max(0.0, (v.normal.z + 0.35) / 0.5))
-                rgb = tuple(ORANGE[i] * (1 - k) + DARK[i] * k for i in range(3))
+            up = sm(v.normal.z, -0.3, 0.25)          # fading out towards the underside
+            if sl is not None:
+                band = 0.5 + 0.5 * math.sin(sl * 2 * math.pi / 0.034)
+                k = sm(band, 0.55, 0.8) * 0.75
+            else:
+                along, round_ = spine(v.co)
+                # the bands bow back as they run down the side, and wobble a little
+                band = 0.5 + 0.5 * math.sin((along + 0.022 * abs(round_)) * 2 * math.pi / 0.036 + 0.25 * math.sin(v.co.y * 60 + v.co.z * 40))
+                k = sm(band, 0.58, 0.82) * 0.72 * up
+                # the darker line down the middle of the back
+                k = max(k, sm(0.35 - abs(round_), 0.0, 0.2) * 0.55 * up)
+            rgb = tuple(ORANGE[i] * (1 - k) + DARK[i] * k for i in range(3))
         col.data[v.index].color = (*rgb, 1)
     ob.select_set(False)
     # the ears and the eyes are their own little meshes (a ball cannot be thin)
@@ -235,7 +254,7 @@ def build(name, P):
         else:
             kind, c, fwd, side = ex
             c = onto(c, fwd)
-            bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=6, radius=0.0095, location=c - fwd.normalized() * 0.0015)
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.0108, location=c - fwd.normalized() * 0.0015)
             o = bpy.context.object
             # flat against the face: local X along the look direction
             o.rotation_euler = fwd.to_track_quat('X', 'Z').to_euler()
@@ -272,7 +291,7 @@ def shade(ob):
     from mathutils.bvhtree import BVHTree
     bvh = BVHTree.FromObject(ob, depsgraph)
     rng = np.random.default_rng(3)
-    dirs = rng.normal(size=(48, 3)); dirs /= np.linalg.norm(dirs, axis=1)[:, None]
+    dirs = rng.normal(size=(128, 3)); dirs /= np.linalg.norm(dirs, axis=1)[:, None]
     col = me.color_attributes['Color']
     ao = {}
     for v in me.vertices:
@@ -289,6 +308,12 @@ def shade(ob):
             if hit is None and not floor: open_ += w
         a = open_ / tot if tot else 1
         ao[v.index] = 0.9 if tuple(round(x, 4) for x in v.co) in EARS else (0.30 + 0.70 * a) * (0.80 + 0.20 * max(0.0, n.z) + 0.06 * min(0.0, n.z))
+    # (each vertex's occlusion from a handful of random rays is noisy: averaged with its neighbours it reads as shading,
+    # not as the mottling the first cat had)
+    nb = {v.index: [] for v in me.vertices}
+    for e in me.edges: a, b = e.vertices; nb[a].append(b); nb[b].append(a)
+    for _ in range(3):
+        ao = {i: 0.5 * k + 0.5 * (sum(ao[j] for j in nb[i]) / len(nb[i]) if nb[i] else k) for i, k in ao.items()}
     for poly in me.polygons:
         for li, vi in zip(poly.loop_indices, poly.vertices):
             c = col.data[li].color

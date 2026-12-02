@@ -422,7 +422,8 @@ export interface PeopleApi extends System {
    * before the crowd of passers-by (whose numbers make room), knocked over by cars and shoves like
    * anyone. Null when there is no slot.
    */
-  spawnActor?(x: number, z: number, opts?: { look?: Look; yaw?: number; seed?: number }): Actor | null;
+  /** `y`: where its feet stand (default the street; home/ puts friends on a floor upstairs). */
+  spawnActor?(x: number, z: number, opts?: { look?: Look; yaw?: number; seed?: number; y?: number }): Actor | null;
   /**
    * 徒步对着路人按 F（2026-11-11，favours/：问路、路人的小委托）：`label` 给提示上的字（null 用原来的「交谈」），`use`
    * 返回 true 是这次搭话它接了，people/ 自己不再说那一句。

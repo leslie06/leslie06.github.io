@@ -52,6 +52,8 @@ type Mode = 'walk' | 'wait' | 'flee' | 'knocked' | 'down' | 'getup' | 'lost' | '
 
 interface Ped {
   on: boolean;
+  /** Where the feet stand: the street (GROUND), or a scripted person's floor (home/: a room upstairs, the terrace). */
+  floor: number;
   mode: Mode;
   /** Seconds in the current mode, and how long it may last (wait, down, lost). */
   t: number; hold: number;
@@ -169,7 +171,7 @@ export async function install(engine: Engine): Promise<void> {
   const offOf = (l: Link, p: Ped) => p.side * latOf(l, p.frac, walkW(l));
 
   const peds: Ped[] = Array.from({ length: cap }, () => ({
-    on: false, mode: 'walk' as Mode, t: 0, hold: 0, fear: 0,
+    on: false, floor: GROUND, mode: 'walk' as Mode, t: 0, hold: 0, fear: 0,
     link: 0, s: 0, side: 1, frac: 0.5, fracT: 0.5, dir: 1,
     cross: false, road: false, c0x: 0, c0z: 0, c1x: 0, c1z: 0, cl: 1, ct: 0,
     waitJ: -1, waitPhase: 0, backLink: 0, backS: 0, backDir: 1, backSide: 1,
@@ -179,7 +181,7 @@ export async function install(engine: Engine): Promise<void> {
     actor: null, gest: null, gestT: 0, gestFor: 0, faceYaw: NaN, voiceArch: null, ask: false, note: 0, view: null as unknown as Passer,
   }));
   // Actor slots after the passers-by: a scripted person always gets one (and passers-by thin out).
-  const actorSlots: Ped[] = Array.from({ length: q.has('nopeople') ? 0 : ACTORS }, () => ({ on: false, mode: 'script' as Mode, t: 0, hold: 0, fear: 0,
+  const actorSlots: Ped[] = Array.from({ length: q.has('nopeople') ? 0 : ACTORS }, () => ({ on: false, floor: GROUND, mode: 'script' as Mode, t: 0, hold: 0, fear: 0,
     link: 0, s: 0, side: 1, frac: 0.5, fracT: 0.5, dir: 1, cross: false, road: false, c0x: 0, c0z: 0, c1x: 0, c1z: 0, cl: 1, ct: 0,
     waitJ: -1, waitPhase: 0, backLink: 0, backS: 0, backDir: 1, backSide: 1,
     pos: new THREE.Vector3(), prev: new THREE.Vector3(), vel: new THREE.Vector3(), vy: 0, yaw: 0, want: 0, pace: 1.3, cur: 0, moved: 0,
@@ -524,7 +526,7 @@ export async function install(engine: Engine): Promise<void> {
     const a = p.actor!;
     a.gestureT += dt;
     // moved by its owner (combat/): where it is told, facing as told at once
-    if (a.pup) { p.pos.x = a.pup.x; p.pos.z = a.pup.z; p.pos.y = GROUND; p.yaw = p.want = a.pup.yaw; p.cur = p.moved = a.pup.speed; return; }
+    if (a.pup) { p.pos.x = a.pup.x; p.pos.z = a.pup.z; p.pos.y = p.floor; p.yaw = p.want = a.pup.yaw; p.cur = p.moved = a.pup.speed; return; }
     let moving = false;
     if (a.ptI * 2 < a.pts.length) {
       let step = a.speed * dt;
@@ -538,7 +540,7 @@ export async function install(engine: Engine): Promise<void> {
     }
     if (!moving && Number.isFinite(a.faceTo)) p.want = a.faceTo;
     p.cur = moving ? a.speed : 0;
-    p.pos.y = GROUND;
+    p.pos.y = p.floor;
     p.moved = p.cur;
   };
 
@@ -582,7 +584,7 @@ export async function install(engine: Engine): Promise<void> {
       else { let bd = -1; const cam = engine.camera.position; for (const r of peds) { const d = Math.hypot(r.pos.x - cam.x, r.pos.z - cam.z); if (d > bd) { bd = d; q = r; } } }
       if (!q) return;
       const g0 = q.gait; q.gait = p.gait; p.gait = g0;
-      q.on = true; q.look = p.look; q.seed = p.seed; q.pos.copy(p.pos); q.prev.copy(p.prev); q.yaw = p.yaw; q.want = p.yaw;
+      q.on = true; q.look = p.look; q.seed = p.seed; q.pos.copy(p.pos); q.floor = GROUND; q.prev.copy(p.prev); q.yaw = p.yaw; q.want = p.yaw;
       q.vel.set(0, 0, 0); q.vy = 0; q.cross = false; q.willCall = false; q.gest = null; q.faceYaw = NaN; q.pace = 1.2 + rnd() * 0.4; q.frac = q.fracT = 0.5;
       q.ask = false; q.note = 0;
       if (p.mode !== 'script') { q.mode = p.mode; q.t = p.t; q.hold = p.hold; q.vel.copy(p.vel); q.vy = p.vy; return; }   // still down: gets up as a passer-by
@@ -591,11 +593,12 @@ export async function install(engine: Engine): Promise<void> {
     }
   }
 
-  const spawnActor = (x: number, z: number, opts?: { look?: Look; yaw?: number; seed?: number }): Actor | null => {
+  const spawnActor = (x: number, z: number, opts?: { look?: Look; yaw?: number; seed?: number; y?: number }): Actor | null => {
     const p = actorSlots.find((r) => !r.on);
     if (!p) return null;
     p.on = true; p.mode = 'script'; p.t = 0; p.hold = 0; p.cross = false; p.road = false; p.willCall = false; p.gest = null; p.faceYaw = NaN;
-    p.pos.set(x, GROUND, z); p.prev.copy(p.pos); p.vel.set(0, 0, 0); p.vy = 0; p.cur = 0; p.moved = 0;
+    p.floor = opts?.y ?? GROUND;
+    p.pos.set(x, p.floor, z); p.prev.copy(p.pos); p.vel.set(0, 0, 0); p.vy = 0; p.cur = 0; p.moved = 0;
     p.yaw = p.want = opts?.yaw ?? 0;
     p.look = opts?.look ?? randomLook(rnd); p.seed = opts?.seed ?? rnd();
     const a = new Act(p);
@@ -694,7 +697,7 @@ export async function install(engine: Engine): Promise<void> {
       }
       p.pos.x += p.vel.x * dt; p.pos.z += p.vel.z * dt; p.pos.y += p.vy * dt; p.vy -= 9.81 * dt;
       let grounded = false;
-      if (p.pos.y <= GROUND) { p.pos.y = GROUND; grounded = true; p.vy = p.vy < -3 ? -p.vy * 0.25 : 0; p.vel.multiplyScalar(Math.exp(-dt * 5)); }
+      if (p.pos.y <= p.floor) { p.pos.y = p.floor; grounded = true; p.vy = p.vy < -3 ? -p.vy * 0.25 : 0; p.vel.multiplyScalar(Math.exp(-dt * 5)); }
       if (p.mode === 'knocked' && p.t > 0.45 && grounded && p.vy === 0 && hs < 2.5) { p.mode = 'down'; p.t = 0; p.hold = p.actor && Number.isFinite(p.actor.downFor) ? p.actor.downFor : 1.8 + rnd() * 2.5; }
       else if (p.mode === 'down') { p.vel.multiplyScalar(Math.exp(-dt * 8)); if (p.t > p.hold) { p.mode = 'getup'; p.t = 0; } }
       else if (p.mode === 'getup' && p.t > (p.actor?.model?.getupSecs ?? 0.9)) { if (p.actor) { p.mode = 'script'; p.t = 0; p.cur = 0; p.vel.set(0, 0, 0); } else reattach(p); }

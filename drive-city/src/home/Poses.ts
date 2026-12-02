@@ -4,7 +4,8 @@ import type { CameraApi, HudApi, PlayerApi, VehicleApi, WantedApi, WorldApi } fr
 import { registerPose } from '../debug/PoseRegistry';
 import type { UiApi } from '../ui';
 import type { HomeSystem } from '.';
-import { ANCHOR, BED, DOOR, DRIVE, ENTRY, GARAGE, GATE, HOUSE, LANDING, PARK_AT, ROOM, STAIR, TERRACE, UPPER_ROOM, VOID, stairPoint } from './Layout';
+import { ANCHOR, DOOR, DRIVE, GARAGE, GATE, PARK_AT } from './Layout';
+import { HOUSE } from './House';
 
 /**
  * 我家 screenshot poses (`node scripts/shot.mjs --world city --poses home_...`).
@@ -67,12 +68,12 @@ function standAt(e: Engine, x: number, z: number, y: number, yaw: number): void 
   pl.setRiding(null, { x: at.x, y, z: at.z, yaw });
 }
 
-const F0 = HOUSE.floor0, F1 = HOUSE.floor1;
+const F0 = HOUSE.levels.ground;
 
 export function registerHomePoses(): void {
   registerPose({
     name: 'home_aerial',
-    description: '我家 from 170 m: the long louvred bar on its plinth, the infinity pool, the curved lawn terraces.',
+    description: '我家 from 170 m: the garage with the terrace on its roof, the two-storey house, the yard, the pool.',
     async apply(e) {
       await base(e);
       await shot(e, [-40, 170, 90], [14, 4, 2], 50);
@@ -81,203 +82,24 @@ export function registerHomePoses(): void {
   });
 
   registerPose({
-    name: 'home_terrace',
-    description: 'The south front: the upper bar cantilevered over the terrace, the dark infinity pool below it.',
+    name: 'home_front',
+    description: 'The south front from the yard: the porch, the glass doors to the living room, the trellis and its tea table.',
     async apply(e) {
       await base(e);
-      await shot(e, [30, 4.4, 30], [4, 5.5, 8], 58);
+      await shot(e, [-1.5, 2.2, 9.5], [-7.5, 1.6, -4], 58);
       run(e, 0.6, 0.6);
     },
   });
 
   registerPose({
-    name: 'home_entry',
-    description: 'The board-formed concrete entry wall, the tall pivot door over three broad steps, the black reflecting pool.',
+    name: 'home_living',
+    description: 'The living room: the sofa facing the television, the dining table at the east end (the house loads first).',
     async apply(e) {
-      await base(e);
-      await shot(e, [-22, 3.0, 8], [ENTRY.x, F0 + 1.5, ENTRY.z], 56);
-      run(e, 0.6, 0.6);
-    },
-  });
-
-  registerPose({
-    name: 'home_great',
-    description: 'The great room under its timber plank ceiling: stone fireplace wall, the long table, the glass open to the terrace.',
-    async apply(e) {
-      await base(e);
-      standAt(e, ROOM.great.x0 + 3, ROOM.great.z1 - 3, F0 + 0.1, 0);
+      const { home } = await base(e);
+      standAt(e, -4.6, -5.0, F0 + 0.1, Math.PI);
       run(e, 0.4, 0);
-      await shot(e, [ROOM.great.x0 + 1.5, F0 + 1.75, ROOM.great.z1 - 2.5],
-        [ROOM.great.x1 - 4, F0 + 1.2, ROOM.great.z0 + 2], 72);
-      run(e, 0.6, 0.6);
-    },
-  });
-
-  registerPose({
-    name: 'home_stair',
-    description: 'The curved timber stair turning against the rough stone wall, up through the void to the bar.',
-    async apply(e) {
-      await base(e);
-      standAt(e, STAIR.cx + 5.5, STAIR.cz + 4, F0 + 0.1, Math.PI);
-      run(e, 0.4, 0);
-      await shot(e, [STAIR.cx + 6.0, F0 + 1.7, STAIR.cz + 4.5], [STAIR.cx, F0 + 2.6, STAIR.cz], 70);
-      run(e, 0.6, 0.6);
-    },
-  });
-
-  /**
-   * The stair, from the four angles the bug reports came from: at the foot looking up it, in
-   * elevation with a person beside it for scale, from the landing looking back down, and standing
-   * on the first floor at the edge of the void. A flight that reads wrong reads wrong here.
-   */
-  registerPose({
-    name: 'home_stair_foot',
-    description: 'At the foot of the curved stair looking up the flight: tread spacing and the climb ahead.',
-    async apply(e) {
-      await base(e);
-      const h = STAIR.hand;
-      standAt(e, STAIR.cx - h * 0.4, STAIR.cz - 4.2, F0 + 0.1, 0);
-      run(e, 0.4, 0);
-      await shot(e, [STAIR.cx - h * 1.4, F0 + 1.65, STAIR.cz - 4.6], [STAIR.cx + h * 2.2, F0 + 1.9, STAIR.cz - 0.6], 74);
-      run(e, 0.6, 0.6);
-    },
-  });
-
-  registerPose({
-    name: 'home_stair_scale',
-    description: 'The whole flight in elevation with a person standing at its foot: riser height against a human.',
-    async apply(e) {
-      await base(e);
-      standAt(e, STAIR.cx - STAIR.hand * 0.4, STAIR.cz - 3.9, F0 + 0.1, Math.PI / 2);
-      run(e, 0.4, 0);
-      await shot(e, [STAIR.cx + 15, F0 + 2.2, STAIR.cz - 1.0], [STAIR.cx, F0 + 2.2, STAIR.cz - 1.0], 42);
-      run(e, 0.6, 0.6);
-    },
-  });
-
-  registerPose({
-    name: 'home_stair_top',
-    description: 'From the landing looking back down the flight: does the stair arrive, and is the top tread flush?',
-    async apply(e) {
-      await base(e);
-      standAt(e, (LANDING.x0 + LANDING.x1) / 2, LANDING.z1 - 0.5, F1 + 0.1, Math.PI);
-      run(e, 0.4, 0);
-      await shot(e, [STAIR.cx - STAIR.hand * 0.6, F1 + 1.6, LANDING.z1 + 0.4], [STAIR.cx + STAIR.hand * 2.4, F0 + 1.2, STAIR.cz - 1.5], 76);
-      run(e, 0.6, 0.6);
-    },
-  });
-
-  registerPose({
-    name: 'home_void',
-    description: 'Standing on the first floor at the edge of the stairwell: the slab edge, the rail and the landing.',
-    async apply(e) {
-      await base(e);
-      standAt(e, VOID.x1 + 1.4, VOID.z0 + 2.0, F1 + 0.1, -Math.PI / 2);
-      run(e, 0.4, 0);
-      await shot(e, [VOID.x1 + 2.4, F1 + 1.65, VOID.z0 + 1.6], [VOID.x0 + 1.0, F1 - 0.8, VOID.z1 - 1.5], 80);
-      run(e, 0.6, 0.6);
-    },
-  });
-
-  registerPose({
-    name: 'home_arrival',
-    description: 'Stepping off the top tread: the landing underfoot and the gallery portal straight ahead, no void between.',
-    async apply(e) {
-      const top = stairPoint(STAIR.a1, STAIR.r);
-      await base(e);
-      standAt(e, top.x + 0.6, top.z, F1 + 0.1, Math.PI / 2);
-      run(e, 0.4, 0);
-      await shot(e, [top.x - 1.6, F1 + 1.9, top.z + 0.5], [UPPER_ROOM.hall.x0 + 4, F1 + 0.9, -1], 76);
-      run(e, 0.6, 0.6);
-    },
-  });
-
-  registerPose({
-    name: 'home_master',
-    description: 'The master bedroom: the dressed bed on its rug, the corner glass and the balcony beyond.',
-    async apply(e) {
-      const M = UPPER_ROOM.master;
-      await base(e);
-      // From the doorway, as you walk in: the foot of the bed, not the back of its headboard.
-      standAt(e, 29.5, M.z0 + 1.2, F1 + 0.1, 0);
-      run(e, 0.4, 0);
-      await shot(e, [29.9, F1 + 1.72, M.z0 + 0.2], [BED.master.wallX + 1.2, F1 + 0.7, BED.master.z + 0.4], 78);
-      run(e, 0.6, 0.6);
-    },
-  });
-
-  registerPose({
-    name: 'home_bed2',
-    description: 'A guest bedroom: bed, nightstands and sconces, the wardrobe, the curtains on the south glass.',
-    async apply(e) {
-      const B = UPPER_ROOM.bed2;
-      await base(e);
-      standAt(e, 5.6, B.z0 + 1.3, F1 + 0.1, 0);
-      run(e, 0.4, 0);
-      await shot(e, [5.3, F1 + 1.72, B.z0 + 0.2], [BED.bed2.wallX - 1.2, F1 + 0.7, BED.bed2.z + 0.6], 78);
-      run(e, 0.6, 0.6);
-    },
-  });
-
-  registerPose({
-    name: 'home_gallery',
-    description: 'The upper gallery: the doors into the two bedrooms and the bathroom, the pictures along it.',
-    async apply(e) {
-      const G = UPPER_ROOM.hall;
-      await base(e);
-      standAt(e, G.x0 + 1.6, G.z1 - 2.0, F1 + 0.1, Math.PI / 2);
-      run(e, 0.4, 0);
-      await shot(e, [G.x0 + 0.6, F1 + 1.68, (G.z0 + G.z1) / 2], [G.x1 + 4, F1 + 1.3, (G.z0 + G.z1) / 2], 76);
-      run(e, 0.6, 0.6);
-    },
-  });
-
-  registerPose({
-    name: 'home_dress',
-    description: 'The master dressing room: the hanging runs, the island of drawers and the long mirror.',
-    async apply(e) {
-      const D = UPPER_ROOM.dress;
-      await base(e);
-      standAt(e, D.x1 - 1.4, D.z1 - 1.6, F1 + 0.1, Math.PI);
-      run(e, 0.4, 0);
-      await shot(e, [D.x1 - 1.0, F1 + 1.68, D.z1 - 0.9], [D.x0 + 1.0, F1 + 1.1, D.z0 + 1.6], 78);
-      run(e, 0.6, 0.6);
-    },
-  });
-
-  registerPose({
-    name: 'home_lounge',
-    description: 'The upstairs media room: the joinery wall, the sofa and the reading light.',
-    async apply(e) {
-      const G = UPPER_ROOM.lounge;
-      await base(e);
-      standAt(e, G.x1 - 1.6, G.z1 - 1.2, F1 + 0.1, Math.PI);
-      run(e, 0.4, 0);
-      await shot(e, [G.x1 - 1.2, F1 + 1.68, G.z1 - 0.8], [G.x0 + 2.4, F1 + 1.2, G.z0 + 1.0], 76);
-      run(e, 0.6, 0.6);
-    },
-  });
-
-  registerPose({
-    name: 'home_poolside',
-    description: 'The terrace dressed: the outdoor lounge under the cantilever, the loungers and parasols along the pool.',
-    async apply(e) {
-      await base(e);
-      await shot(e, [-8, 3.2, 24], [20, 2.0, TERRACE.z0 + 2], 62);
-      run(e, 0.6, 0.6);
-    },
-  });
-
-  registerPose({
-    name: 'home_bath',
-    description: 'The master bathroom: the boat tub at the louvred window, the lit vanity, the droplet chandelier.',
-    async apply(e) {
-      const B = UPPER_ROOM.bath1;
-      await base(e);
-      standAt(e, B.x0 + 1.5, B.z1 - 1.6, F1 + 0.1, 0);
-      run(e, 0.4, 0);
-      // From the door end, across the vanity to the tub at the louvred east glass.
-      await shot(e, [B.x0 + 1.2, F1 + 1.68, B.z1 - 1.2], [B.x1 - 1.5, F1 + 0.8, (B.z0 + B.z1) / 2 + 0.6], 76);
+      await shot(e, [-3.2, F0 + 1.7, -4.5], [-7.4, F0 + 1.0, -7.6], 64);
+      for (let i = 0; i < 600 && !home?.debug.house?.furnished; i++) { e.tick(1 / 60); await new Promise((r) => setTimeout(r, 5)); }
       run(e, 0.6, 0.6);
     },
   });

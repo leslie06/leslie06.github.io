@@ -4,7 +4,7 @@ import { HOUSE } from './House';
 import { SEATS } from './Seats';
 
 /**
- * 在家坐下的四个座位（home/Seats.ts）：提示够得着（范围里有能站人的地面）、座位在说的那个房间里、镜头在屋里不在墙里。
+ * 在家坐下的五个座位（home/Seats.ts）：提示够得着（范围里有能站人的地面）、座位在说的那个房间里、镜头在屋里不在墙里。
  * 用猫寻路的格子（home/Cat.ts `catGrid`，house.json 的碰撞体）判断哪里能站。
  */
 const CELL = 0.12, X0 = -12, Z0 = -13, NX = 100;
@@ -17,8 +17,8 @@ describe('home seats', () => {
   const grid = catGrid(HOUSE.levels.ground);
   const indoor = SEATS.filter((s) => s.room && s.room !== 'terrace');
 
-  it('has the four of them', () => {
-    expect(SEATS.map((s) => s.id).sort()).toEqual(['desk', 'sofa', 'tea', 'terrace']);
+  it('has the five of them', () => {
+    expect(SEATS.map((s) => s.id).sort()).toEqual(['desk', 'dining', 'sofa', 'tea', 'terrace']);
   });
 
   it('indoor seats are in their rooms, and so are their cameras', () => {

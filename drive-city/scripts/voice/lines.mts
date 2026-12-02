@@ -78,7 +78,8 @@ const SPOKEN_EN: Record<string, string> = {
 
 // the main story's spoken lines (campaign/: 老K k, Xiaoyu y, Chen Ye c, 大刘 d, 豹哥 b, Panther's thugs g), not its HUD text
 const STORY = /^cmp\.m\d+\.[kycdbgzw]\d+$/;
-const keys = new Set<string>([...Object.keys(NPC_ZH), ...Object.keys(CAMPAIGN_ZH).filter((k) => STORY.test(k)), ...Object.keys(STRINGS.zh).filter((k) => k.startsWith('shout.'))]);
+// the friends who come round of an evening (home/Guests.ts, 2026-12-02), each in their own voice
+const keys = new Set<string>([...Object.keys(NPC_ZH), ...Object.keys(CAMPAIGN_ZH).filter((k) => STORY.test(k)), ...Object.keys(STRINGS.zh).filter((k) => k.startsWith('shout.') || k.startsWith('home.guest.'))]);
 const out: { key: string; text: string; textEn: string }[] = [];
 for (const key of [...keys].sort()) {
   const s = STRINGS.zh[key as TKey];

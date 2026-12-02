@@ -6,6 +6,8 @@ import type { CampaignApi } from '../campaign';
 import type { CheckinApi } from '../checkin';
 import type { CollectApi } from '../collect';
 import type { GarageApi } from '../garage';
+import type { EstateApi } from '../estate';
+import { ESTATE_IDS } from '../estate/Ledger';
 import { HOUSE, type House } from './House';
 
 /**
@@ -17,6 +19,7 @@ import { HOUSE, type House } from './House';
  *   - 车库里有过的车（garage/）→ 车库南墙的车牌
  *   - 钱（missions/）→ 保险柜上的钞票，1 千、5 千、2 万、5 万、15 万、50 万各多一摞
  *   - 主线通关的章数（campaign/）→ 书房线索板下面搁板上的纪念品（它们在 glb 里，House.setKeeps 开关）
+ *   - 产业（estate/）→ 玄关：西墙通车库那扇门旁的钥匙板上一处一把钥匙，东墙行李箱上方一处一张照片（2026-12-02，「把家里剩下的做完」）
  * 这些不在烘焙里：材质不受场景灯影响，颜色乘 House.shade(房间)——那个房间的平均光照。每 2 秒看一次数有没有变。
  */
 const CASH = [1000, 5000, 20000, 50000, 150000, 500000];
@@ -31,6 +34,8 @@ export class Progress {
   private notes: THREE.InstancedMesh | null = null;
   private photos: THREE.Mesh | null = null;
   private plates: THREE.Mesh | null = null;
+  private keys: THREE.Mesh | null = null;
+  private shots: THREE.Mesh | null = null;
   private readonly lit: [THREE.MeshBasicMaterial, string, THREE.Color][] = [];
 
   constructor(private readonly engine: Engine, private readonly house: House, root: THREE.Group) {
@@ -40,7 +45,7 @@ export class Progress {
 
   update(dt: number): void {
     // (the shelves, the safe's top and the cabinet are in the furniture's file: nothing stands in the air before it)
-    this.group.visible = this.house.furnished;
+    this.group.visible = this.house.furnished && this.house.near;
     if (!this.house.furnished) return;
     this.t += dt;
     if (this.t < 2) return;
@@ -51,7 +56,8 @@ export class Progress {
     const sites = checkin ? checkin.sites.filter((s) => checkin.debug.has(s.id)) : [];
     const fleet = garage?.debug.fleet().map((c) => c.body) ?? [];
     const stacks = CASH.filter((n) => cash >= n).length;
-    const key = [collect?.found ?? 0, collect?.figure ? 1 : 0, sites.length, trials?.medals ?? 0, fleet.join(), stacks, campaign?.done.length ?? 0, lang()].join('|');
+    const estate = e.get<EstateApi>('estate'), places = [...ESTATE_IDS.filter((id) => estate?.owns(id)), ...(estate?.safehouse ? ['yard'] : [])];
+    const key = [collect?.found ?? 0, collect?.figure ? 1 : 0, sites.length, trials?.medals ?? 0, fleet.join(), stacks, campaign?.done.length ?? 0, places.join(), lang()].join('|');
     if (key !== this.key) {
       this.key = key;
       this.house.setKeeps(campaign?.done.length ?? 0);
@@ -60,6 +66,7 @@ export class Progress {
       this.setCups(trials?.medals ?? 0);
       this.setPlates(fleet);
       this.setCash(stacks);
+      this.setEstate(places);
     }
     for (const [m, room, base] of this.lit) m.color.copy(base).multiplyScalar(this.house.shade(room));
   }
@@ -215,4 +222,90 @@ export class Progress {
       g.fillText(`京${'ANPQ'[h & 3]}·${tail}`, 110, 37, 196);
     });
   }
+
+  /** The key board by the door to the garage, and a photograph of every place he owns on the hall's east wall. */
+  private setEstate(places: string[]): void {
+    this.forget(this.keys); this.keys = null;
+    this.forget(this.shots); this.shots = null;
+    const F0 = HOUSE.levels.ground;
+    // the board: a plank with four hooks, a key on each hook of a place he owns, its tag in the place's colour
+    this.keys = this.sheet('hall', 1, 256, 96, 0.46, 0.17, () => [KEYS.x, F0 + KEYS.y, KEYS.z, Math.PI / 2], (g) => {
+      const wood = g.createLinearGradient(0, 0, 0, 96);
+      wood.addColorStop(0, '#7a5232'); wood.addColorStop(1, '#5e3d24');
+      g.fillStyle = wood; g.fillRect(0, 0, 256, 34);
+      g.fillStyle = 'rgba(255,255,255,.08)'; for (let x = 0; x < 256; x += 23) g.fillRect(x, 0, 1, 34);
+      PLACES.forEach((pl, k) => {
+        const hx = 32 + k * 64;
+        g.fillStyle = '#c9c4b8'; g.beginPath(); g.arc(hx, 24, 3.5, 0, Math.PI * 2); g.fill();
+        if (!places.includes(pl.id)) return;
+        // the ring, the key's bow and blade, the tag on its string
+        g.strokeStyle = '#d8c27a'; g.lineWidth = 2.5; g.beginPath(); g.arc(hx, 34, 8, 0, Math.PI * 2); g.stroke();
+        g.fillStyle = '#c8a85a'; g.beginPath(); g.arc(hx - 2, 48, 6, 0, Math.PI * 2); g.fill();
+        g.fillRect(hx - 4, 52, 4, 26); g.fillRect(hx, 66, 5, 3); g.fillRect(hx, 72, 4, 3);
+        g.strokeStyle = '#e8e2d0'; g.lineWidth = 1; g.beginPath(); g.moveTo(hx + 6, 38); g.lineTo(hx + 14, 52); g.stroke();
+        g.fillStyle = pl.tag; g.fillRect(hx + 8, 52, 16, 24);
+      });
+    });
+    const own = PLACES.filter((p) => places.includes(p.id));
+    if (!own.length) return;
+    // left to right as seen from the hall (the wall faces west: +z is to the right)
+    this.shots = this.sheet('hall', own.length, 150, 124, 0.3, 0.248, (i) => [SHOTS.x, F0 + SHOTS.y, SHOTS.z0 + i * 0.36, -Math.PI / 2], (g, i) => paintPlace(g, own[i].id));
+  }
+}
+
+/** The board's middle (villa frame; y over the floor), on the hall's west wall beside the door to the garage. */
+const KEYS = { x: -11.87, y: 1.45, z: -5.7 };
+/** The photographs' row on the hall's east wall over the suitcase, the first (leftmost) at z0, 0.36 m apart. */
+const SHOTS = { x: -9.57, y: 1.6, z0: -9.14 };
+const PLACES: { id: string; tag: string }[] = [{ id: 'grill', tag: '#d8402e' }, { id: 'bar', tag: '#d99a2b' }, { id: 'hhbar', tag: '#2f6fd8' }, { id: 'yard', tag: '#4a8f4e' }];
+
+/** One place at night in a white-bordered print: its front, its sign (in Chinese, as in the street), its light. */
+function paintPlace(g: CanvasRenderingContext2D, id: string): void {
+  g.fillStyle = '#f2ede2'; g.fillRect(0, 0, 150, 124);
+  const X = 8, Y = 8, W = 134, H = 108;
+  g.save(); g.beginPath(); g.rect(X, Y, W, H); g.clip();
+  const sky = g.createLinearGradient(0, Y, 0, Y + H);
+  sky.addColorStop(0, '#0d1424'); sky.addColorStop(1, '#2a2440');
+  g.fillStyle = sky; g.fillRect(X, Y, W, H);
+  const sign = (text: string, x: number, y: number, w: number, bg: string, fg: string) => {
+    g.fillStyle = bg; g.fillRect(x, y, w, 16);
+    g.fillStyle = fg; g.font = '700 12px "PingFang SC", "Microsoft YaHei", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text, x + w / 2, y + 8.5, w - 4);
+  };
+  const lantern = (x: number, y: number) => { g.fillStyle = '#e8402a'; g.beginPath(); g.ellipse(x, y, 5, 7, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = 'rgba(255,140,80,.25)'; g.beginPath(); g.arc(x, y, 13, 0, Math.PI * 2); g.fill(); };
+  if (id === 'grill') {
+    // a stall on the pavement: the awning, the grill's glow, smoke, two stools
+    g.fillStyle = '#3a3a40'; g.fillRect(X, Y + 70, W, 38);
+    g.fillStyle = '#b22a20'; g.fillRect(X + 20, Y + 30, 94, 12);
+    g.fillStyle = '#5a4030'; g.fillRect(X + 30, Y + 58, 74, 14);
+    g.fillStyle = '#ff7a2a'; g.fillRect(X + 34, Y + 56, 66, 3);
+    g.fillStyle = 'rgba(220,220,230,.18)'; for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(X + 50 + k * 10, Y + 46 - k * 6, 8 + k * 2, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = '#d23a2a'; g.fillRect(X + 26, Y + 82, 10, 10); g.fillRect(X + 98, Y + 84, 10, 10);
+    sign('京味烤串', X + 30, Y + 12, 74, '#ffd23a', '#9a1a12');
+  } else if (id === 'bar') {
+    // grey brick in a hutong, a wooden door, a warm window, two lanterns
+    g.fillStyle = '#4a4c52'; g.fillRect(X, Y + 26, W, 82);
+    g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 1; for (let y = Y + 30; y < Y + H; y += 6) { g.beginPath(); g.moveTo(X, y); g.lineTo(X + W, y); g.stroke(); }
+    g.fillStyle = '#6a3a1e'; g.fillRect(X + 56, Y + 54, 24, 54);
+    g.fillStyle = '#ffcf7a'; g.fillRect(X + 18, Y + 58, 26, 22); g.fillRect(X + 92, Y + 58, 26, 22);
+    lantern(X + 50, Y + 48); lantern(X + 86, Y + 48);
+    sign('锣鼓小酒馆', X + 34, Y + 30, 68, '#2a1a10', '#e8c06a');
+  } else if (id === 'hhbar') {
+    // the lake at night: the bar's front, a blue sign, its light on the water
+    g.fillStyle = '#1a2a3e'; g.fillRect(X, Y + 74, W, 34);
+    g.fillStyle = '#3a3036'; g.fillRect(X + 14, Y + 30, 106, 44);
+    g.fillStyle = '#ffb860'; for (let k = 0; k < 4; k++) g.fillRect(X + 22 + k * 25, Y + 50, 16, 16);
+    g.fillStyle = 'rgba(80,150,255,.35)'; for (let k = 0; k < 6; k++) g.fillRect(X + 30 + k * 3, Y + 80 + k * 4, 70 - k * 8, 2);
+    g.fillStyle = 'rgba(255,184,96,.3)'; for (let k = 0; k < 4; k++) g.fillRect(X + 22 + k * 25, Y + 82, 16, 14);
+    sign('蓝莲花', X + 40, Y + 32, 54, '#0b1830', '#5aa8ff');
+  } else {
+    // the courtyard's gate: grey tiles, a red door, two lanterns
+    g.fillStyle = '#55575c'; g.fillRect(X, Y + 40, W, 68);
+    g.fillStyle = '#2e3034'; g.beginPath(); g.moveTo(X + 20, Y + 40); g.lineTo(X + 67, Y + 22); g.lineTo(X + 114, Y + 40); g.closePath(); g.fill();
+    g.fillStyle = '#9a1c16'; g.fillRect(X + 52, Y + 56, 30, 52);
+    g.fillStyle = '#d8b04a'; g.beginPath(); g.arc(X + 63, Y + 82, 2, 0, Math.PI * 2); g.arc(X + 71, Y + 82, 2, 0, Math.PI * 2); g.fill();
+    lantern(X + 42, Y + 54); lantern(X + 92, Y + 54);
+    sign('四合院', X + 44, Y + 88 - 50, 46, '#1a1a1a', '#e8d8a8');
+  }
+  g.restore();
 }

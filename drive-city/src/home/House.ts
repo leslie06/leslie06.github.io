@@ -23,6 +23,11 @@ import HOUSE_DATA from './house.json';
  */
 const LOAD = 260, FURN = 70;
 /**
+ * 远处（2026-12-02，「把家里剩下的做完」：远处的 LOD）：电脑上房子加载后不卸载，150–800 米外还要画八九十到一百多次
+ * draw call，多数是屋里十三间房的墙地。INTERIOR 米以外它们不画，窗玻璃换成不透明的：白天深灰，夜里有人在家时是暖黄的灯光。
+ */
+const INTERIOR = 110;
+/**
  * 手机（触屏）：取小一半的那份（`house.shell.m.glb`、`house.furn.m.glb`、`lm_*.m.webp`，scripts/home/pack.mjs --phone、lightmap.py），走出 UNLOAD 米就整个卸掉，
  * 几何体上传显卡后不留内存副本。电脑那份的贴图在显卡里约 450 MB，而 iPhone 的网页本来就贴着系统的内存上限：
  * 上线当天「苹果手机一直报这个错」（一到家网页就被系统杀掉，2026-12-01，docs/home-design.md「手机」）。
@@ -45,6 +50,8 @@ const TARGET = 0.13, EVEN = 2.6;
 
 /** [strength, blur (mip levels), F0] by material name; the first match. */
 const GLOSS: [RegExp, number, number, number][] = [
+  // the bathrooms' china and taps (scripts/blender/home/house.py `toilet`, `basin`, `bathtub`, `shower_head`: their own materials)
+  [/^ceramic/, 0.75, 1.3, 0.06], [/^chrome/, 1.0, 0.7, 0.5],
   [/^wood/, 0.38, 3.0, 0.05], [/^flat/, 0.3, 3.0, 0.04], [/^furnatlas/, 0.4, 3.0, 0.045], [/^(duvet|blanket)/, 0, 0, 0], [/^(tile|stone|white|mirror)/, 0.6, 2.0, 0.06], [/^concrete/, 0.2, 3.5, 0.04], [/^tv/, 0.35, 1.8, 0.05], [/^(black|safe)/, 1, 1.2, 0.06],
   [/^(rug|curtain|ceil|cork|paper|block)/, 0, 0, 0], [/^(wall|trim|doorleaf)/, 0.1, 4, 0.04], [/^(frame|steel|cabinet|oak)/, 0.5, 2.6, 0.05],
   [/sofa|lounge_chair|arm_chair|covered_car/, 0.75, 3.0, 0.05], [/coffee_table|cabinet|side_table|shelves|Ukulele|baseball|desk|bookshelf|bench|table/, 0.4, 3.2, 0.04],
@@ -107,6 +114,9 @@ export class House {
   private readonly mats: { m: THREE.MeshBasicMaterial; zone: string; kind: 'shell' | 'furn'; glow: number[] | null; day: THREE.Color; room: RoomMeta; id: string }[] = [];
   private readonly rooms = new Map<string, Room>();
   private readonly panes: THREE.MeshBasicMaterial[] = [];
+  /** The rooms' walls, floors and ceilings (not drawn from far off). */
+  private readonly shells: THREE.Object3D[] = [];
+  private inside = true;
   /** What each chapter left on the study's shelf (`study__sv1`…): shown as the chapters are cleared. */
   private readonly keeps = new Map<number, THREE.Object3D>();
   private shown = 0;
@@ -256,6 +266,10 @@ export class House {
       });
     }
     const near = this.near = d < FURN;
+    // from far off: no rooms behind the windows, and the windows solid (dark by day, lamplit at night)
+    const inside = d < INTERIOR;
+    if (inside !== this.inside) { this.inside = inside; for (const o of this.shells) o.visible = inside; this.panesFor(); }
+    if (!inside && this.night) this.panesFor();
     for (const o of this.furn) o.visible = near;
     for (const [n, o] of this.keeps) o.visible = near && n <= this.shown;
     this.t += dt;
@@ -361,9 +375,11 @@ export class House {
         if (/^deck/.test(src.name)) lift(src);
         src.userData.wet = 'surface';
         // the yard's chairs and planters (`ext__furn`, twenty-odd meshes) cast nothing: three cascades of them were sixty draw calls
-        let furn = false;
-        for (let p: THREE.Object3D | null = mesh; p; p = p.parent) if (/^ext__furn/.test(p.name)) furn = true;
+        let furn: THREE.Object3D | null = null;
+        for (let p: THREE.Object3D | null = mesh; p; p = p.parent) if (/^ext__furn/.test(p.name)) furn = p;
         mesh.castShadow = !furn; mesh.receiveShadow = true;
+        // (and like the rooms' furniture they are not drawn from far off)
+        if (furn && !this.furn.includes(furn)) this.furn.push(furn);
         ext.push(mesh);
         return;
       }
@@ -373,6 +389,7 @@ export class House {
         this.panes.push(g);
         mesh.material = g;
         mesh.renderOrder = 2;
+        this.panesFor();
         return;
       }
       const r = this.rooms.get(room)!;
@@ -394,6 +411,7 @@ export class House {
       this.gloss(m, r, g ? [g[1], g[2], g[3]] : [0.25, 4, 0.04]);
       this.mats.push({ m, zone: r.meta.zone, kind: kind as 'shell' | 'furn', glow, day: m.color.clone(), room: r.meta, id: room });
       mesh.material = m;
+      if (kind === 'shell') { this.shells.push(mesh); mesh.visible = this.inside; }
       src.dispose();
       if (sv) { let top: THREE.Object3D = mesh; while (top.parent && !/__sv\d/.test(top.name)) top = top.parent; top.visible = Number(sv[1]) <= this.shown; this.keeps.set(Number(sv[1]), top); }
       else if (kind === 'furn') { let top: THREE.Object3D = mesh; while (top.parent && !/__furn/.test(top.name)) top = top.parent; if (!this.furn.includes(top)) this.furn.push(top); }
@@ -431,12 +449,22 @@ export class House {
     this.tex.clear();
     for (const r of this.rooms.values()) r.probe.dispose();
     this.rooms.clear();
-    this.furn.length = 0; this.mats.length = 0; this.panes.length = 0;
+    this.furn.length = 0; this.mats.length = 0; this.panes.length = 0; this.shells.length = 0;
     this.keeps.clear();
     this.glossOn.value = 0;
     this.ready = false; this.loading = false; this.near = false;
     this.furnished = false; this.furnishing = false;
     this.progress = 0; this.furnProgress = 0;
+  }
+
+  /** The window glass for where the camera is: a faint film close to, solid from far off (lamplit at night if anyone is in). */
+  private panesFor(): void {
+    for (const g of this.panes) {
+      if (this.inside) { g.color.setHex(this.night ? 0x070a0e : 0xa9c0c8); g.opacity = this.night ? 0.28 : 0.12; continue; }
+      g.opacity = 0.92;
+      if (this.night && !this.dark) g.color.setRGB(1.0, 0.72, 0.4).multiplyScalar(0.55 * this.glow * (1 - 0.6 * lateNight(this.hour)));
+      else g.color.setHex(this.night ? 0x0e1216 : 0x3a454c);
+    }
   }
 
   /** Night: he has gone out, the lamps go off (the next `arrive` brings them on room by room). */
@@ -496,7 +524,7 @@ uniform samplerCube uProbe; uniform vec3 uProbePos, uBoxMin, uBoxMax, uGloss; un
     const ex = 0.5 / Math.max(0.2, (this.engine.get('render') as unknown as { exposure?: number } | null)?.exposure ?? 1);
     const k = Math.PI * this.lm.scale * (this.night ? ex * INDOOR_NIGHT : Math.max(0.25, (sun || 3) / HOUSE.sun) * INDOOR);
     // window glass: a pale film by day, dark at night (a pale one over a black sky reads as frosted)
-    for (const g of this.panes) { g.color.setHex(this.night ? 0x070a0e : 0xa9c0c8); g.opacity = this.night ? 0.28 : 0.12; }
+    this.panesFor();
     this.k = k; this.glow = this.night ? ex : 1;
     // the day's light is warmer early and late; in the small hours most of the lamps are off
     const warm = this.night ? 0 : lowSun(this.hour), late = this.night ? lateNight(this.hour) : 0;

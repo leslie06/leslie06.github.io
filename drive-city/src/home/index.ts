@@ -7,7 +7,7 @@ import type { HomeAmbience, HomeApi, HudApi, MissionApi, PlayerApi, RenderApi, V
 import type { RenderSystem } from '../render/RenderSystem';
 import type { TravelApi } from '../travel';
 import type { EstateApi } from '../estate';
-import { ANCHOR, BED, DOOR, GARAGE, HOUSE, LEVEL, NEW_HOME, PLOT } from './Layout';
+import { ANCHOR, DOOR, GARAGE, PLOT } from './Layout';
 import { HomeCat } from './Cat';
 import { HomeTv } from './Tv';
 import { Guests } from './Guests';
@@ -34,6 +34,11 @@ import { garageDoor, villaMaterials } from './Villa';
  */
 
 const SAVE_KEY = 'drivecity.home.v1';
+/**
+ * Where to stand for the hall's key board (home/Progress.ts hangs it on the west wall at x -11.87, z -5.7): out in the
+ * hall, not against the wall, where the bench by the front door would push you away.
+ */
+const KEYBOARD = { x: -10.85, z: -5.8 };
 /** Don't re-save while the car simply sits there. */
 const SAVE_COOLDOWN = 45;
 /** Slower than this counts as parked. */
@@ -76,8 +81,8 @@ export async function install(engine: Engine): Promise<void> {
   // Pinned at the head of the opening, hanging down: scaling y closes it.
   const door = garageDoor(villaMaterials(env));
   const doorPivot = new THREE.Group();
-  // the new house's garage wall is thinner, centred on the garage's line
-  const doorX = NEW_HOME ? GARAGE.x0 : GARAGE.x0 - HOUSE.wall / 2;
+  // on the garage's west wall, centred on its line
+  const doorX = GARAGE.x0;
   doorPivot.position.set(doorX, DOOR.h, DOOR.z);
   door.position.y = -DOOR.h / 2;
   doorPivot.add(door);
@@ -94,12 +99,12 @@ export async function install(engine: Engine): Promise<void> {
 
   const doorAt = new THREE.Vector3(ax + doorX, 1.2, az + DOOR.z);
   // the new house (?home=new): its rooms come in as the player nears, and it knows which room a point is in
-  const house = NEW_HOME ? new House(engine, root, env) : null;
+  const house = new House(engine, root, env);
   const progress = house ? new Progress(engine, house, root) : null;
   const cat = house ? new HomeCat(house, root, `${import.meta.env.BASE_URL}models/home/`) : null;
   const catAt = new THREE.Vector3();
   const tv = house ? new HomeTv(engine, house, root, env) : null;
-  const guests = house ? new Guests(engine, ax, az) : null;
+  const guests = house ? new Guests(engine, ax, az, house, root) : null;
   // somewhere to sit (the sofa, the study's chair, the tea table, the terrace), the study's computer, the lamps outside
   const seats = house ? new Seats(engine, ax, az) : null;
   const desk = house ? new DeskPanel(engine) : null;
@@ -123,7 +128,7 @@ export async function install(engine: Engine): Promise<void> {
   };
   const camPos = new THREE.Vector3();
   const here3: { x: number; y: number; z: number; level: 0 | 1 } = { x: 0, y: 0, z: 0, level: 0 };
-  let ate = 0, washed = 0;
+  let ate = 0, washed = 0, dined = -1e9;
   const hud = () => engine.get<HudApi>('hud');
   /** Villa-local position of the player (the villa's heading is 0, so this is a translation). */
   const local = (out: THREE.Vector2): THREE.Vector2 => {
@@ -133,8 +138,8 @@ export async function install(engine: Engine): Promise<void> {
 
   let open = 0, want = 0, savedAt = 0, cooldown = 0, atHome = false, greeted = 0;
   const here = new THREE.Vector2();
-  // the master bed (estate/'s sleep, as in the courtyard's 东厢房): standing at its side, upstairs
-  const mb = BED.master, bedAt = { x: ax + mb.wallX + mb.len * 0.55, z: az + mb.z + mb.w / 2 + 0.45 };
+  // the master bed (estate/'s sleep, as in the courtyard's 东厢房): where its prompt is, upstairs
+  const bedAt = { x: ax + NEW.spots.bed[0], z: az + NEW.spots.bed[1] };
 
   const save = () => {
     const v = engine.get<VehicleApi>('vehicle');
@@ -249,7 +254,7 @@ export async function install(engine: Engine): Promise<void> {
           }
         }
         // friends at the tea table in the yard of an evening (home/Guests.ts)
-        guests?.update(hour, house.near && house.furnished);   // (they sit at the yard's table: the furniture's file)
+        guests?.update(hour, house.near && house.furnished, dt);   // (they sit on the furniture: its file first)
         // the lamps outside: on with the house's at night, the fire with them (home/Yard.ts)
         yard?.update(dt, house.ready, house.isNight, house.outside, house.glow);
         // somewhere to sit (home/Seats.ts), and what each seat is for
@@ -258,7 +263,13 @@ export async function install(engine: Engine): Promise<void> {
           const seat = seats.seated;
           if (seat !== wasSeat) {
             if (seat === 'sofa') { tv?.watch(); cat?.join(hour); }
-            if (seat === 'tea') hud()?.toast(t(guests?.present.length ? 'home.seat.teaWith' : 'home.seat.teaAlone'), 3.5);
+            if (seat === 'tea') hud()?.toast(t(guests?.present.includes('laok') ? 'home.seat.teaWith' : 'home.seat.teaAlone'), 3.5);
+            // a meal at the table: health back and a while of taking less hurt, the cat comes for its share
+            if (seat === 'dining') {
+              const now = performance.now();
+              if (now - dined < 180000) hud()?.toast(t('home.seat.dinedAlready'), 3);
+              else { dined = now; player.heal(100); player.guard?.(0.7, 300); hud()?.toast(t('home.seat.dined', { m: 5 }), 4); cat?.beg(hour); }
+            }
             // (the radio is the car's: if he has it switched off, it is off here too)
             if (seat === 'terrace') hud()?.toast(t(engine.get<{ name: string; radio: { station: string | null } | null }>('audio')?.radio?.station ? 'home.seat.terraceSay' : KEYS ? 'home.seat.terraceOff' : 'home.seat.terraceQuiet'), 3.5);
             wasSeat = seat;
@@ -286,6 +297,13 @@ export async function install(engine: Engine): Promise<void> {
         const at = (k: string, r: number): boolean => { const p = NEW.spots[k]; return !!f && !!p && Math.hypot(f.pos.x - ax - p[0], f.pos.z - az - p[1]) < r; };
         const offer = (k: string, r: number, label: string, use: () => void) => { const p = NEW.spots[k]; player.offer?.({ x: ax + p[0], z: az + p[1], r, label, use }); };
         const sleep = () => { const why = engine.get<EstateApi>('estate')?.sleep(); if (why) hud()?.toast(why, 3); };
+        // the key board in the hall: a key a place he owns; F reads the books' line (estate/)
+        if (room === 'hall' && f && Math.hypot(f.pos.x - ax - KEYBOARD.x, f.pos.z - az - KEYBOARD.z) < 1.2) {
+          player.offer?.({ x: ax + KEYBOARD.x, z: az + KEYBOARD.z, r: 1.2, label: t('home.keys'), use: () => {
+            const line = engine.get<EstateApi>('estate')?.line ?? '';
+            hud()?.toast(line || t('home.keysNone'), 4.5);
+          } });
+        }
         // upstairs: the bed, the dressing room's rail (what he owns, nothing for sale), the shower
         if (room === 'master' && at('bed', 1.5)) offer('bed', 1.5, t('est.offer.bed'), sleep);
         if (room === 'closet' && at('wardrobe', 1.4)) offer('wardrobe', 1.4, t('home.wardrobe'), () => { engine.get<DistrictApi>('district')?.wearPanel('owned', t('home.wardrobeSign'), t('home.wardrobeGreet')); });
@@ -295,9 +313,6 @@ export async function install(engine: Engine): Promise<void> {
           washed = now; player.heal(40); hud()?.toast(t('home.showered'), 3); amb.shower++;
         });
         return;
-      }
-      if (atHome && f && !player.riding && f.pos.y > LEVEL.floor1 - 0.6 && Math.hypot(f.pos.x - bedAt.x, f.pos.z - bedAt.z) < 1.4) {
-        player.offer?.({ x: bedAt.x, z: bedAt.z, r: 1.4, label: t('est.offer.bed'), use: () => { const why = engine.get<EstateApi>('estate')?.sleep(); if (why) hud()?.toast(why, 3); } });
       }
     },
   };

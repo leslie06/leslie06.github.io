@@ -439,18 +439,13 @@ spot('fridge', FX1 + 0.55, (FY0 + FY1) / 2, F0)
 B = ROOMS['bath']
 # bathroom: basin unit and mirror on the west wall, the toilet opposite, a washing machine by the door, the shower at the north end
 cupboard('bath', B.x0, B.x0 + 0.48, 9.75, 10.65, F0 + 0.3, F0 + 0.82, 'x+', mat='oak', doors=2)
-B.shell.box(B.x0, B.x0 + 0.5, 9.73, 10.67, F0 + 0.82, F0 + 0.86, 'white'); B.shell.box(B.x0 + 0.1, B.x0 + 0.42, 9.98, 10.42, F0 + 0.86, F0 + 0.875, 'steel')
-B.shell.box(B.x0 + 0.04, B.x0 + 0.08, 10.18, 10.22, F0 + 0.86, F0 + 1.05, 'steel')
 B.shell.box(B.x0, B.x0 + 0.015, 9.8, 10.6, F0 + 1.1, F0 + 1.95, 'mirror', 'x-')
-B.shell.box(B.x1 - 0.2, B.x1, 10.45, 10.85, F0, F0 + 0.8, 'white', 'z-x+')            # the cistern, the pan, the lid
-B.shell.box(B.x1 - 0.66, B.x1 - 0.2, 10.47, 10.83, F0, F0 + 0.4, 'white', 'z-x+'); B.shell.box(B.x1 - 0.68, B.x1 - 0.2, 10.45, 10.85, F0 + 0.4, F0 + 0.43, 'white')
 gbox(B.x1 - 0.68, B.x1, 10.45, 10.85, F0, F0 + 0.8)
 B.shell.box(B.x1 - 0.6, B.x1, B.y0 + 0.02, B.y0 + 0.62, F0, F0 + 0.85, 'white', 'z-x+y-')   # the washing machine
 B.shell.box(B.x1 - 0.605, B.x1 - 0.6, B.y0 + 0.14, B.y0 + 0.5, F0 + 0.25, F0 + 0.61, 'black')
 gbox(B.x1 - 0.6, B.x1, B.y0, B.y0 + 0.62, F0, F0 + 0.85)
 glass.quad((B.x0 + 0.75, 11.75, F0), (B.x1, 11.75, F0), (B.x1, 11.75, F0 + 2.0), (B.x0 + 0.75, 11.75, F0 + 2.0), 'glass')   # the shower screen
 B.shell.box(B.x0 + 0.72, B.x0 + 0.76, 11.73, 11.77, F0, F0 + 2.0, 'steel'); gbox(B.x0 + 0.75, B.x1, 11.73, 11.77, F0, F0 + 2.0)
-B.shell.box(B.x1 - 0.06, B.x1, 12.25, 12.3, F0 + 1.0, F0 + 2.1, 'steel'); B.shell.box(B.x1 - 0.3, B.x1, 12.2, 12.35, F0 + 2.08, F0 + 2.12, 'steel')
 spot('shower', (B.x0 + B.x1) / 2, 11.4, F0)
 
 S = ROOMS['study']
@@ -508,6 +503,156 @@ def place(room, id, x, y, z=None, face='S', rz=None, budget=1500, scale=1.0, til
         d = ob['dims']
         gbox(x - d[0] / 2, x + d[0] / 2, y - d[1] / 2, y + d[1] / 2, zz, zz + d[2], yaw)
     return ob
+
+
+# ---------------------------------------------------------------------------------- bathroom fixtures
+# 洁具（2026-12-02，「把家里剩下的做完」：原来是墙地网格里的方块）：白瓷和镀铬，用 Blender 的基本体加倒角、细分拼出来，
+# 当家具走（家具的光照图、`ceramic` / `chrome` 两个材质不进颜色图集，游戏里给它们自己的反光）。每件在本地坐标里建，
+# 背靠 +Y、正面朝 -Y（和 Poly Haven 的模型一个朝向），再按 `face` 转过去放好。
+def _mat(name, color, rough, metal=0.0):
+    if name in bpy.data.materials: return bpy.data.materials[name]
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    p = m.node_tree.nodes['Principled BSDF']
+    p.inputs['Base Color'].default_value = (*color, 1); p.inputs['Roughness'].default_value = rough; p.inputs['Metallic'].default_value = metal
+    return m
+
+
+CERAMIC = lambda: _mat('ceramic', (0.86, 0.86, 0.84), 0.12)
+CHROME = lambda: _mat('chrome', (0.62, 0.63, 0.65), 0.2)
+
+
+def _done(ob, mat, bevel=0.0, seg=3, sub=0):
+    """Modifiers applied, one material, smooth shading."""
+    bpy.context.view_layer.objects.active = ob
+    if bevel:
+        b = ob.modifiers.new('bev', 'BEVEL'); b.width = bevel; b.segments = seg; b.limit_method = 'ANGLE'
+    if sub:
+        d = ob.modifiers.new('sub', 'SUBSURF'); d.levels = sub; d.render_levels = sub
+    for mod in list(ob.modifiers): bpy.ops.object.modifier_apply(modifier=mod.name)
+    ob.data.materials.clear(); ob.data.materials.append(mat)
+    for poly in ob.data.polygons: poly.use_smooth = True
+    return ob
+
+
+def _cube(sx, sy, sz, x, y, z, mat, bevel=0.0, seg=3, sub=0):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(x, y, z))
+    ob = bpy.context.object; ob.scale = (sx, sy, sz)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    return _done(ob, mat, bevel, seg, sub)
+
+
+def _cyl(r, h, x, y, z, mat, sy=1.0, bevel=0.0, seg=3, sub=0, verts=40, rot=None):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=r, depth=h, location=(x, y, z), rotation=rot or (0, 0, 0))
+    ob = bpy.context.object; ob.scale = (1, sy, 1)
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    return _done(ob, mat, bevel, seg, sub)
+
+
+def _bowl(rx, ry, rz, x, y, z, mat, wall=0.012):
+    """The lower half of an ellipsoid, hollow: a basin on a counter, its rim at z + rz."""
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=20, radius=1, location=(0, 0, 0))
+    ob = bpy.context.object
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.mesh.bisect(plane_co=(0, 0, 0), plane_no=(0, 0, 1), clear_outer=True)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    ob.scale = (rx, ry, rz); ob.location = (x, y, z + rz)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    s = ob.modifiers.new('sol', 'SOLIDIFY'); s.thickness = wall; s.offset = 1
+    return _done(ob, mat)
+
+
+def fixture(room, parts, x, y, face, name):
+    """The parts as one object, unwrapped on its own (its lightmap cells must not overlap), put in the room's furniture."""
+    global count
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in parts: o.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    if len(parts) > 1: bpy.ops.object.join()
+    ob = bpy.context.view_layer.objects.active
+    # (the join keeps the first part's origin: back to the fixture's own, the base of its back at the wall)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.02)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    count += 1
+    ob.name = f'{count:03d}_{name}'
+    ob.rotation_mode = 'XYZ'
+    ob.location = (x, y, ROOMS[room].zf); ob.rotation_euler = (0, 0, math.radians(FACE[face]))
+    ROOMS[room].furn.append(ob)
+    return ob
+
+
+def toilet(room, x, y, face):
+    """A close-coupled toilet: the cistern against the wall, the pan, the seat and the lid down."""
+    c, k = CERAMIC(), CHROME()
+    parts = [
+        _cube(0.40, 0.17, 0.36, 0, 0.255, 0.62, c, bevel=0.03, seg=4),               # the cistern
+        _cube(0.42, 0.20, 0.035, 0, 0.25, 0.815, c, bevel=0.012),                     # its lid
+        _cyl(0.11, 0.30, 0, 0.06, 0.15, c, sy=1.3, bevel=0.03),                       # the foot
+        _cyl(0.185, 0.14, 0, -0.03, 0.33, c, sy=1.32, bevel=0.05, seg=5),             # the bowl
+        _cyl(0.19, 0.025, 0, -0.035, 0.413, c, sy=1.33, bevel=0.01),                  # the seat
+        _cyl(0.178, 0.02, 0, -0.03, 0.437, c, sy=1.31, bevel=0.009),                  # the lid
+        _cyl(0.022, 0.012, 0.08, 0.25, 0.838, k, verts=20),                           # the flush button
+    ]
+    return fixture(room, parts, x, y, face, 'toilet')
+
+
+def basin(room, x, y, face, w):
+    """A china counter on its cupboard, a bowl standing on it and a tap behind the bowl. The counter's top at 0.86."""
+    c, k = CERAMIC(), CHROME()
+    parts = [
+        _cube(w, 0.5, 0.04, 0, 0, 0.84, c, bevel=0.012),                              # the counter
+        _bowl(0.17, 0.22, 0.13, 0, -0.03, 0.86, c),                                   # the bowl
+        _cyl(0.016, 0.22, 0, 0.21, 0.97, k, verts=20),                                # the tap's column
+        _cyl(0.012, 0.13, 0, 0.15, 1.07, k, verts=16, rot=(math.radians(90), 0, 0)),  # its spout, over the bowl
+        _cyl(0.02, 0.05, 0.05, 0.2, 1.06, k, verts=16, rot=(0, math.radians(90), 0)), # its lever
+    ]
+    return fixture(room, parts, x, y, face, 'basin')
+
+
+def bathtub(room, x, y, face, w, l, h):
+    """A built-in tub: the china box, its inside hollowed out with rounded corners, the tap at the foot."""
+    c, k = CERAMIC(), CHROME()
+    outer = _cube(w, l, h, 0, 0, h / 2, c, bevel=0.025)
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, h / 2 + 0.11))
+    cut = bpy.context.object; cut.scale = (w - 0.16, l - 0.16, h)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    b = cut.modifiers.new('bev', 'BEVEL'); b.width = 0.12; b.segments = 6
+    bpy.context.view_layer.objects.active = cut; bpy.ops.object.modifier_apply(modifier='bev')
+    bo = outer.modifiers.new('cut', 'BOOLEAN'); bo.operation = 'DIFFERENCE'; bo.object = cut; bo.solver = 'EXACT'
+    bpy.context.view_layer.objects.active = outer; bpy.ops.object.modifier_apply(modifier='cut')
+    bpy.data.objects.remove(cut)
+    for poly in outer.data.polygons: poly.use_smooth = True
+    parts = [
+        outer,
+        _cyl(0.018, 0.2, 0, -l / 2 + 0.035, h + 0.1, k, verts=20),                                  # the tap's column
+        _cyl(0.014, 0.14, 0, -l / 2 + 0.1, h + 0.19, k, verts=16, rot=(math.radians(90), 0, 0)),     # its spout
+    ]
+    return fixture(room, parts, x, y, face, 'bathtub')
+
+
+def shower_head(room, x, y, z, face):
+    """A riser on the wall and a round head on an arm, the head at z over the floor."""
+    k = CHROME()
+    parts = [
+        _cyl(0.012, 1.1, 0, 0.03, z - 0.55, k, verts=16),                                           # the riser
+        _cyl(0.01, 0.24, 0, -0.09, z + 0.02, k, verts=16, rot=(math.radians(90), 0, 0)),             # the arm
+        _cyl(0.1, 0.015, 0, -0.2, z, k, verts=40, bevel=0.004),                                      # the head
+        _cyl(0.035, 0.09, 0.07, 0.03, z - 0.95, k, verts=20, rot=(0, math.radians(90), 0)),          # the mixer
+    ]
+    return fixture(room, parts, x, y, face, 'shower')
+
+
+_B, _MB = ROOMS['bath'], ROOMS['mbath']
+# downstairs: the basin on the cupboard by the west wall, the toilet opposite, the shower's head on the east wall at the north end
+basin('bath', _B.x0 + 0.25, 10.2, 'E', 0.94)
+toilet('bath', _B.x1 - 0.34, 10.65, 'W')
+shower_head('bath', _B.x1, 12.27, 2.1, 'W')
+# upstairs: the tub under the east window, the basin on the north wall, the toilet on the west wall, the shower in the corner
+bathtub('mbath', _MB.x1 - 0.41, 6.875, 'S', 0.82, 1.75, 0.56)
+basin('mbath', -2.3, _MB.y1 - 0.25, 'S', 1.44)
+toilet('mbath', _MB.x0 + 0.34, 7.4, 'E')
+shower_head('mbath', _MB.x1, 4.625, 2.1, 'W')
 
 
 # living room (the west of the long room): the sofa faces the television on the north wall
@@ -676,17 +821,11 @@ CL.lights.append((-10.7, 6.3, C1 - 0.12, 90, 0.12))
 spot('wardrobe', -10.75, 7.3, F1)
 
 # bathroom: the bath under the east window, basin and mirror on the north wall, the shower in the corner
-MB.shell.box(MB.x1 - 0.82, MB.x1, 6.0, 7.75, F1, F1 + 0.56, 'white', 'z-x+'); MB.shell.quad((MB.x1 - 0.74, 6.08, F1 + 0.562), (MB.x1 - 0.08, 6.08, F1 + 0.562), (MB.x1 - 0.08, 7.67, F1 + 0.562), (MB.x1 - 0.74, 7.67, F1 + 0.562), 'tubin')
-MB.shell.box(MB.x1 - 0.45, MB.x1 - 0.41, 6.02, 6.06, F1 + 0.56, F1 + 0.78, 'steel')
 gbox(MB.x1 - 0.82, MB.x1, 6.0, 7.75, F1, F1 + 0.56)
 cupboard('mbath', -3.0, -1.6, MB.y1 - 0.5, MB.y1, F1 + 0.3, F1 + 0.82, 'y-', mat='oak', doors=3)
-MB.shell.box(-3.02, -1.58, MB.y1 - 0.52, MB.y1, F1 + 0.82, F1 + 0.86, 'white'); MB.shell.box(-2.6, -2.0, MB.y1 - 0.42, MB.y1 - 0.1, F1 + 0.86, F1 + 0.875, 'steel')
-MB.shell.box(-2.32, -2.28, MB.y1 - 0.08, MB.y1 - 0.04, F1 + 0.86, F1 + 1.05, 'steel')
 MB.shell.box(-2.95, -1.65, MB.y1 - 0.015, MB.y1, F1 + 1.1, F1 + 1.95, 'mirror', 'y+')
-MB.shell.box(MB.x0, MB.x0 + 0.2, 7.2, 7.6, F1, F1 + 0.8, 'white', 'z-x-'); MB.shell.box(MB.x0 + 0.2, MB.x0 + 0.66, 7.22, 7.58, F1, F1 + 0.4, 'white', 'z-x-'); MB.shell.box(MB.x0 + 0.2, MB.x0 + 0.68, 7.2, 7.6, F1 + 0.4, F1 + 0.43, 'white')
 gbox(MB.x0, MB.x0 + 0.68, 7.2, 7.6, F1, F1 + 0.8)
 glass.quad((-1.15, MB.y0, F1), (-1.15, 5.25, F1), (-1.15, 5.25, F1 + 2.0), (-1.15, MB.y0, F1 + 2.0), 'glass'); gbox(-1.17, -1.13, MB.y0, 5.25, F1, F1 + 2.0)
-MB.shell.box(MB.x1 - 0.06, MB.x1, 4.6, 4.65, F1 + 1.0, F1 + 2.1, 'steel'); MB.shell.box(MB.x1 - 0.3, MB.x1, 4.55, 4.7, F1 + 2.08, F1 + 2.12, 'steel')
 MB.shell.box(MB.x0, MB.x0 + 0.03, 8.3, 9.1, F1 + 1.1, F1 + 1.13, 'steel'); MB.shell.box(MB.x0 + 0.01, MB.x0 + 0.05, 8.35, 8.7, F1 + 0.55, F1 + 1.12, 'cl3', 'z-'); MB.shell.box(MB.x0 + 0.01, MB.x0 + 0.05, 8.72, 9.05, F1 + 0.65, F1 + 1.12, 'cl4', 'z-')
 place('mbath', 'potted_plant_04', -1.75, MB.y1 - 0.25, 0.86, rz=40, budget=2500)
 MB.lights.append((-1.8, 6.8, C1 - 0.12, 110, 0.12))
@@ -703,8 +842,8 @@ for bi, bz in enumerate((0.85, 1.3, 1.75)):
     for by in (10.3, 11.35, 12.4): GA.shell.box(GA.x0, GA.x0 + 0.16, by - 0.012, by + 0.012, F1 + bz - 0.14, F1 + bz, 'frame')
     for i in range(9): slot('rabbits', GA.x0 + 0.1, 10.27 + i * 0.27, F1 + bz + 0.03, math.pi / 2)
 place('game', 'side_table_01', -5.5, GA.y1 - 0.4, rz=135, budget=1500, solid=True)
-place('game', 'television_02', -5.5, GA.y1 - 0.4, 0.551, rz=135, budget=2000)
-place('game', 'gaming_console', -5.5, GA.y1 - 0.38, 0.19, rz=135, budget=1500, scale=0.9)
+place('game', 'television_02', -5.5, GA.y1 - 0.4, 0.551, rz=-45, budget=2000)   # facing the couch (rz=135 had it look into the corner)
+place('game', 'gaming_console', -5.5, GA.y1 - 0.38, 0.19, rz=-45, budget=1500, scale=0.9)
 place('game', 'vintage_day_bed', -6.25, GA.y0 + 0.45, face='N', budget=2500, solid=True)
 place('game', 'throw_pillows_01', -6.6, GA.y0 + 0.42, 0.42, rz=10, budget=2500, scale=0.55)
 place('game', 'steel_frame_shelves_03', GA.x1 - 0.38, 11.5, face='W', budget=3500, solid=True)
@@ -878,7 +1017,7 @@ if '--preview' in argv:
         'hall': ((-10.7, 4.4, 1.7), (-10.8, 9.5, 1.3)), 'stair': ((-10.2, 8.9, 1.7), (-10.4, 12.5, 2.2)), 'uhall': ((-10.0, 8.9, F1 + 1.6), (-11.0, 12.5, F1 + 0.6)),
         'master': ((-9.1, 4.5, F1 + 1.7), (-5.0, 7.8, F1 + 0.8)), 'master2': ((-3.9, 4.5, F1 + 1.7), (-8.0, 7.8, F1 + 0.9)), 'closet': ((-9.9, 4.5, F1 + 1.7), (-11.6, 7.6, F1 + 1.0)),
         'mbath': ((-3.2, 4.5, F1 + 1.75), (-0.8, 8.4, F1 + 0.8)), 'corridor': ((-9.2, 9.3, F1 + 1.65), (-4.0, 8.8, F1 + 1.3)), 'game': ((-5.4, 10.0, F1 + 1.7), (-9.0, 12.4, F1 + 1.0)),
-        'guest': ((-4.7, 10.0, F1 + 1.7), (-0.8, 12.4, F1 + 0.8)), 'terrace': ((-13.0, 5.0, F1 + 1.8), (-21.0, 12.0, F1 + 0.3)), 'yard': ((-1.0, -9.0, 2.2), (-7.0, 0.0, 1.2)),
+        'guest': ((-4.7, 10.0, F1 + 1.7), (-0.8, 12.4, F1 + 0.8)), 'gameset': ((-8.8, 11.4, F1 + 1.5), (-5.6, 12.2, F1 + 0.8)), 'terrace': ((-13.0, 5.0, F1 + 1.8), (-21.0, 12.0, F1 + 0.3)), 'yard': ((-1.0, -9.0, 2.2), (-7.0, 0.0, 1.2)),
         'garage': ((-25.4, 4.6, 2.0), (-16.0, 13.0, 0.8)), 'garage2': ((-12.6, 15.4, 2.0), (-22.0, 7.0, 0.8)),
         'ext': ((-14.0, -9.0, 5.5), (-10.0, 8.0, 2.5)), 'ext2': ((8.0, -4.0, 4.0), (-8.0, 9.0, 2.5)), 'top': ((-12.0, 3.0, 24.0), (-12.0, 9.5, 0.0)),
     }

@@ -49,6 +49,10 @@ const VOICES: Record<string, { name: string; style: string; styleEn?: string; v:
 
 /** How each line is said: by key, else by the longest matching prefix. */
 const INSTRUCT: Record<string, string> = {
+  // the friends round at the house of an evening: at ease, among friends
+  'home.guest.laok.hi': '慢悠悠地招呼，透着亲切。', 'home.guest.laok.a': '放松，悠闲，像在自家院子里聊天。', 'home.guest.laok.b': '慢条斯理地劝，带点儿笑意。',
+  'home.guest.xiaoyu.hi': '眼睛盯着屏幕，有点儿着急，随口招呼。', 'home.guest.xiaoyu.a': '轻快，带点儿调皮，说到猫时笑出来。', 'home.guest.xiaoyu.b': '压低声音，半开玩笑地提醒。',
+  'home.guest.daliu.hi': '热情地大声招呼，手上忙着烤串。', 'home.guest.daliu.a': '爽快，拍胸脯的口气。', 'home.guest.daliu.b': '边干活边挑剔，又透着热心。',
   // contacts
   'con.laok.greet': '慢悠悠地招呼，带点儿江湖气。', 'con.laok.chat1': '意味深长地感慨。', 'con.laok.chat2': '语重心长地教导。',
   'con.xiaoyu.greet': '有点儿惊讶，手上忙着，语气随意。', 'con.xiaoyu.chat1': '得意地小声透露。', 'con.xiaoyu.chat2': '轻快地许诺。',
@@ -161,6 +165,9 @@ const INSTRUCT: Record<string, string> = {
 };
 /** The same deliveries for the English recordings (CosyVoice takes them better in the text's own language). */
 const INSTRUCT_EN: Record<string, string> = {
+  'home.guest.laok.hi': 'Unhurried, warm greeting.', 'home.guest.laok.a': 'Relaxed, easy chat in a friend\'s yard.', 'home.guest.laok.b': 'Gentle advice, with a smile in it.',
+  'home.guest.xiaoyu.hi': 'Eyes on the screen, a bit flustered, a quick hello.', 'home.guest.xiaoyu.a': 'Light and cheeky, laughing at the bit about the cat.', 'home.guest.xiaoyu.b': 'Low voice, half joking.',
+  'home.guest.daliu.hi': 'Loud, warm greeting, busy at the grill.', 'home.guest.daliu.a': 'Hearty, confident.', 'home.guest.daliu.b': 'Fussy about the charcoal while he works, but kind.',
   'con.laok.greet': 'Unhurried greeting, a streetwise edge.', 'con.laok.chat1': 'Musing, meaningfully.', 'con.laok.chat2': 'Earnest advice.',
   'con.xiaoyu.greet': 'A little surprised, busy with her hands, casual.', 'con.xiaoyu.chat1': 'Smugly, half whispering.', 'con.xiaoyu.chat2': 'Breezy promise.',
   'con.daliu.greet': 'Loud, warm greeting.', 'con.daliu.chat1': 'Bragging about the old days.', 'con.daliu.chat2': 'Serious advice.', 'con.daliu.repaired': 'Brisk and a bit proud.',
@@ -273,6 +280,9 @@ const instructOf = (key: string, table = INSTRUCT) => {
 const voicesOf = (key: string) => {
   const m = /^con\.([a-z]+)\./.exec(key);
   if (m && CHARACTERS.includes(m[1])) return [m[1]];
+  // the friends at the house (home/Guests.ts): home.guest.<id>.*
+  const g = /^home\.guest\.([a-z]+)\./.exec(key);
+  if (g && CHARACTERS.includes(g[1])) return [g[1]];
   if (key === 'con.noTask') return CHARACTERS;
   if (key.startsWith('npc.foreigner.')) return ['xm'];
   // Panther's thugs (the street brawl's taunts) in one voice, the one chapter 2's thugs speak in

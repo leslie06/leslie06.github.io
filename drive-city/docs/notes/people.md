@@ -25,3 +25,4 @@ Moved verbatim from CLAUDE.md on 2026-10-13. Dated entries say when and why (the
 
 
 - **名片街人流**（2026-11-11 开始，2026-11-12 验收，「按你的顺序做」「继续做吧」；B7）：普通行人生成热点偏向名片街的店面（`people/index.ts`），`Standers.ts` 提高店前站立人群的出现概率。没有车道图的烟袋斜街由 `Strollers.ts` 单独画逛街人群：沿街折线来回走、停下看橱窗、给玩家让位，人数按 `Famous.busyAt` 随钟点变化。峰值 low/medium/high 为 10/18/26，省电档 7；复用共享 Crowd，先于普通路人加入绘制。逛街人群本身是装饰，不接入路人问路/委托接口。`scripts/qa/famous.mjs` 实测烟袋斜街下午高画质 26 人、low + lite 7 人；簋街和三里屯使用已有的路人系统。
+- **脚本人物能站在楼上**（2026-12-02，我家的朋友进屋，「把家里剩下的做完。」）：每个人多了 `floor`（脚站的高度，默认街面 `GROUND` 0.045；被撞倒时落回它而不是街面），`spawnActor(x, z, { y })` 给它。放出去变回路人时（`release('walk')`）接手的路人回到街面。用的地方：`home/Guests.ts`（游戏室 3.2 米、露台 3.2 米）。

@@ -6,13 +6,14 @@ import type { CameraApi, PlayerApi } from '../game/Contracts';
 import { HOUSE } from './House';
 
 /**
- * 在家坐下（2026-12-02，「做吧」；docs/home-design.md「在家能做什么」）：沙发看电视、书房电脑前、葡萄架下的茶桌、露台火塘边。
+ * 在家坐下（2026-12-02，「做吧」；docs/home-design.md「在家能做什么」）：沙发看电视、书房电脑前、葡萄架下的茶桌、露台火塘边、
+ * 餐桌（「把家里剩下的做完」）。
  * 和南锣鼓巷的店里一个做法（district/ 的 `perch`）：`player.setRiding` 把人放到座位上、`setPose('sit')`，镜头交给一个固定的
  * 机位（`camera.override`），再按 F 起身，回到坐下之前站的地方。坐着每秒回一点血。
  * 每个座位坐下、坐着、起身时要做的事（开电视、开电台、打开电脑）由 home/index.ts 按 `seated` 接。
  * 坐标是别墅的本地坐标（scripts/blender/home/house.py 里家具的位置；游戏的 z 是 Blender 的 -y）。
  */
-export type SeatId = 'sofa' | 'desk' | 'tea' | 'terrace';
+export type SeatId = 'sofa' | 'desk' | 'tea' | 'terrace' | 'dining';
 interface Seat {
   id: SeatId;
   /** The room he must be standing in (null: outdoors, on the ground; 'terrace': up on the garage's roof). */
@@ -37,6 +38,9 @@ export const SEATS: Seat[] = [
   // the fourth stool at the tea table (the other three are the friends': home/Guests.ts)
   { id: 'tea', room: null, at: [-6.0, 4.05], r: 1.1, seat: [-6.0, 0.03, 4.05], yaw: Math.PI, pose: 'sit', label: 'home.seat.tea',
     eye: [-4.2, 1.55, 6.3], look: [-6.1, 0.85, 3.1], fov: 50 },
+  // the dining table's south-west chair, facing east across the table (the dining end of the long room)
+  { id: 'dining', room: 'living', at: [-2.38, -6.65], r: 1.3, seat: [-2.42, F0, -6.65], yaw: Math.PI / 2, pose: 'sit', label: 'home.seat.dining',
+    eye: [-3.75, F0 + 1.6, -7.75], look: [-1.55, F0 + 0.8, -6.1], fov: 50 },
   // the chair west of the fire on the terrace: the fire in front, the town over the roof behind it
   { id: 'terrace', room: 'terrace', at: [-21.4, -9.6], r: 1.2, seat: [-21.4, F1, -9.6], yaw: Math.atan2(0.94, -0.34), pose: 'sit', label: 'home.seat.terrace',
     eye: [-24.9, F1 + 2.15, -7.9], look: [-14.0, F1 + 2.0, -11.4], fov: 54 },

@@ -323,6 +323,7 @@ GLOWS = ('ceiling_globe', 'pipe_lamp_glass', 'fluorescent', 'desk_lamp')   # the
 def special(m):
     """A furniture material that cannot go into the atlas: cut out or see-through, or one the game lights at night."""
     if any(g in m.name for g in GLOWS): return True
+    if m.name.startswith(('ceramic', 'chrome')): return True   # the bathroom's white china and taps: their own sheen in the game
     if not m.use_nodes: return False
     for n in m.node_tree.nodes:
         if n.type == 'BSDF_PRINCIPLED':
