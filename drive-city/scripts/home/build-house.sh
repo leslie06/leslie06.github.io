@@ -10,4 +10,6 @@ for P in shell furn; do
   node scripts/home/pack.mjs "$SRC/house.glb" public/models/home/house.$P.m.glb --part $P --phone
 done
 cp "$SRC/house.json" src/home/house.json
+# 家具再按区域拆成四份（House.ts 人在哪先取哪份；要在 house.json 拷过去之后：它按 rooms[*].zone 分）
+node scripts/home/split-furn.mjs
 ls -la public/models/home | grep -i house; ls public/models/home | grep "^lm_.*\(g\|gar\|u\)_"

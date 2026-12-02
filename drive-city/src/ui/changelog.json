@@ -1,5 +1,17 @@
 [
  {
+  "v": "1.118",
+  "date": "2026-12-02",
+  "zh": [
+   "回家后家具出来得更快：家具按院子、车库、一层、二层分开下载，你在哪就先下哪；等家具的时候别的后台下载先让路",
+   "黑豹的打手不会再跑到你家里找茬；被他们追着跑回家，到门口他们就散了"
+  ],
+  "en": [
+   "Furniture at home appears sooner: it now downloads by area (yard, garage, ground floor, upstairs), the one you are in first, and other background downloads wait for it",
+   "The Panthers no longer pick fights in your home; run home with them after you and they give up at the gate"
+  ]
+ },
+ {
   "v": "1.117",
   "date": "2026-12-02",
   "zh": [

@@ -5,6 +5,7 @@ import type { Engine } from '../core/Engine';
 import type { EnvUniforms } from '../game/Contracts';
 import type { RenderSystem } from '../render/RenderSystem';
 import { retry } from '../core/Retry';
+import { net } from '../core/Net';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { freeAfterUpload } from '../city/landmarks/glb/Glb';
 import HOUSE_DATA from './house.json';
@@ -36,13 +37,24 @@ const PHONE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)'
 const UNLOAD = 420;
 /** The stand-in is drawn this far out; a download with nothing arriving for this many seconds is started again. */
 const STAND_IN = 900, STALL = 25;
+/** Within this of the house he is waiting for it: its files go ahead of the background's (`holding`). */
+const WAIT_NEAR = 150;
 /**
  * 两个文件（2026-12-02，「做外壳」）：外壳（外墙、屋顶、露台、门廊、玻璃、每间屋的墙地顶）先到，家具（每间屋的家具、书房的
  * 纪念品、院子的桌椅）后到。原来一个文件，手机 6.2 MB、电脑 9.4 MB，到家要对着替身等；外壳只有零点几 MB。
  * 大小是 content-length 缺席时算进度用的。
  */
-type Part = 'shell' | 'furn';
-const SIZE: Record<Part, number> = PHONE ? { shell: 0.63e6, furn: 5.57e6 } : { shell: 1.84e6, furn: 7.57e6 };
+/**
+ * 家具再按区域拆成四份（2026-12-02，「第一次进游戏，房子几秒就建了，家具还是几十秒才加载出来」；scripts/home/split-furn.mjs）：
+ * 院子 ext、车库 gar、一层 g、二层 u。一次下一份，人在哪先下哪份（`zoneOrder`）：眼前的家具不用等整个 5.6 MB。
+ */
+type Zone = 'ext' | 'gar' | 'g' | 'u';
+type Part = 'shell' | `furn.${Zone}`;
+const ZONES: readonly Zone[] = ['ext', 'gar', 'g', 'u'];
+const SIZE: Record<Part, number> = PHONE
+  ? { shell: 0.63e6, 'furn.ext': 0.6e6, 'furn.gar': 0.8e6, 'furn.g': 2.92e6, 'furn.u': 1.45e6 }
+  : { shell: 1.84e6, 'furn.ext': 0.83e6, 'furn.gar': 1.0e6, 'furn.g': 3.91e6, 'furn.u': 2.12e6 };
+const FURN_TOTAL = ZONES.reduce((n, z) => n + SIZE[`furn.${z}`], 0);
 /** How much brighter the rooms are drawn than the bake says: the eye's adaptation indoors. */
 const INDOOR = 2.2, INDOOR_NIGHT = 2.4;
 /** A room's mean baked light is brought up towards TARGET (the living room's by day), by EVEN at most. */
@@ -109,6 +121,8 @@ export class House {
   glow = 1;
   get isNight(): boolean { return this.night; }
   private loading = false;
+  /** The background downloads are held back for the house's files (the release), while he stands waiting for them. */
+  private holding: (() => void) | null = null;
   private readonly group = new THREE.Group();
   private readonly furn: THREE.Object3D[] = [];
   private readonly mats: { m: THREE.MeshBasicMaterial; zone: string; kind: 'shell' | 'furn'; glow: number[] | null; day: THREE.Color; room: RoomMeta; id: string }[] = [];
@@ -142,8 +156,15 @@ export class House {
   /** How much of each file is down, 0..1 (home/index.ts says so while he waits). */
   progress = 0;
   furnProgress = 0;
-  /** The furniture is in (the second file): what sits on it (the cat on the sofa, the trophies, the seats) waits for it. */
+  /** The furniture is all in (its four files): what sits on it (the cat on the sofa, the trophies, the seats) waits for it. */
   furnished = false;
+  /** The zones whose furniture is in so far, and how much of each file on its way is down (0..1). */
+  private readonly zonesIn = new Set<Zone>();
+  private readonly got: Partial<Record<Part, number>> = {};
+  /** The camera in the villa's frame (`update`): which zone's furniture comes first. */
+  private readonly camLocal = new THREE.Vector3();
+  /** For probes: the zones furnished so far, in the order they came. */
+  get partsDone(): Zone[] { return [...this.zonesIn]; }
   private furnishing = false;
   /** Each file's bytes, on their way or here: asked for ahead (`prefetch`) or when he comes near. Let go once parsed. */
   private readonly bytes: Partial<Record<Part, Promise<ArrayBuffer>>> = {};
@@ -186,45 +207,97 @@ export class House {
    */
   prefetch(): void {
     if (this.ready || this.loading) return;
-    void this.download('shell', true).then(() => { if (!this.furnished && !this.furnishing) return this.download('furn', true); }).catch(() => { /* `load` asks again */ });
+    // (the furniture's files quietly too, one after another, until he is at the door: then `furnish` takes them in its own order)
+    void this.meta().catch(() => { /* `load` asks again */ });
+    void (async () => {
+      await this.download('shell', true);
+      for (const z of ZONES) { if (this.furnished || this.furnishing || this.holding) break; if (!this.zonesIn.has(z)) await this.download(`furn.${z}`, true); }
+    })().catch(() => { /* `load` asks again */ });
+  }
+
+  /** The lightmaps' table (a small file every load waits for first: `prefetch` asks for it ahead too). */
+  private lmP: Promise<LmMeta> | null = null;
+  private meta(): Promise<LmMeta> {
+    const p = this.lmP ??= retry('home lightmaps', async () => (await fetch(`${this.base}house.lm.json`)).json() as Promise<LmMeta>, 3, 3000, undefined, true);
+    p.catch(() => { if (this.lmP === p) this.lmP = null; });
+    return p;
   }
 
   private download(part: Part, quiet = false): Promise<ArrayBuffer> {
     const have = this.bytes[part];
-    if (have) return have;
+    if (have) { if (!quiet) this.promote(part); return have; }
     const url = `${this.base}house.${part}${PHONE ? '.m' : ''}.glb`;
-    const p = retry(`home ${part}`, () => this.fetchBytes(url, quiet, part), 4, 2000);
+    // (`urgent`: these are what core/Net.ts holds the background downloads back for)
+    const p = retry(`home ${part}`, () => this.fetchBytes(url, quiet, part), 4, 2000, undefined, true);
     this.bytes[part] = p;
     p.catch(() => { if (this.bytes[part] === p) delete this.bytes[part]; });
     return p;
   }
 
-  /** A file, counted as it comes; a download that stops coming for STALL seconds is dropped and asked for again. */
+  /** The downloads on their way: `quiet` ones (asked for ahead, low priority) can be `promote`d when he is at the door. */
+  private readonly flights: Partial<Record<Part, { quiet: boolean; promote: boolean; ac: AbortController }>> = {};
+  /**
+   * He is here and waiting for a file that was asked for ahead at low priority: drop that request and ask again, at the
+   * normal priority, for the part not here yet (a `Range` request: what has come is kept).
+   */
+  private promote(part: Part): void {
+    const f = this.flights[part];
+    if (f && f.quiet && !f.promote) { f.promote = true; f.ac.abort(); }
+  }
+
+  /**
+   * A file, counted as it comes; a download that stops coming for STALL seconds is dropped and asked for again.
+   * `quiet`: at low priority (a hint Chromium takes - the city's tiles come first; elsewhere it is ignored).
+   */
   private async fetchBytes(url: string, quiet: boolean, part: Part): Promise<ArrayBuffer> {
-    const say = (u: number) => { if (part === 'shell') this.progress = u; else this.furnProgress = u; };
-    const ac = new AbortController();
-    let last = performance.now();
-    const watch = setInterval(() => { if (performance.now() - last > STALL * 1000) ac.abort(); }, 2000);
+    const say = (u: number) => {
+      if (part === 'shell') { this.progress = u; return; }
+      this.got[part] = u;
+      this.furnProgress = ZONES.reduce((n, z) => n + (this.zonesIn.has(z) ? 1 : this.got[`furn.${z}`] ?? 0) * SIZE[`furn.${z}`], 0) / FURN_TOTAL;
+    };
+    const flight = this.flights[part] = { quiet, promote: false, ac: new AbortController() };
+    const chunks: Uint8Array[] = [];
+    let n = 0, last = performance.now(), ranged = true;
+    const watch = setInterval(() => { if (performance.now() - last > STALL * 1000) flight.ac.abort(); }, 2000);
     try {
-      // (`priority`: a hint Chromium takes - the city's tiles come first; elsewhere it is ignored)
-      const res = await fetch(url, { signal: ac.signal, ...(quiet ? { priority: 'low' } : {}) } as RequestInit);
-      if (!res.ok) throw new Error(`house.${part} ${res.status}`);
-      const total = Number(res.headers.get('content-length')) || SIZE[part];
-      if (!res.body) { const all = await res.arrayBuffer(); say(1); return all; }
-      const reader = res.body.getReader(), chunks: Uint8Array[] = [];
-      let n = 0;
       for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        chunks.push(value); n += value.length; last = performance.now();
-        say(Math.min(0.99, n / total));
+        // (the rest of it, after a promotion: `ranged` goes false if the server or the browser will not do a range)
+        const from = ranged ? n : 0;
+        if (!from) { chunks.length = 0; n = 0; }
+        try {
+          const res = await fetch(url, { signal: flight.ac.signal, ...(flight.quiet ? { priority: 'low' } : {}), ...(from ? { headers: { Range: `bytes=${from}-` } } : {}) } as RequestInit);
+          if (!res.ok) throw new Error(`house.${part} ${res.status}`);
+          // asked for the rest and sent the whole file: start over with what comes
+          if (from && res.status !== 206) { chunks.length = 0; n = 0; }
+          const total = n + (Number(res.headers.get('content-length')) || SIZE[part] - n);
+          if (!res.body) { const all = new Uint8Array(await res.arrayBuffer()); chunks.push(all); n += all.length; }
+          else {
+            const reader = res.body.getReader();
+            for (;;) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              chunks.push(value); n += value.length; last = performance.now();
+              say(Math.min(0.99, n / total));
+            }
+          }
+          break;
+        } catch (e) {
+          if (flight.promote) {
+            // dropped by `promote`: again, loud, from where it stopped
+            flight.promote = false; flight.quiet = false; flight.ac = new AbortController(); last = performance.now();
+            continue;
+          }
+          // a range request that failed (a cross-origin preflight refused, say): once more, the whole file
+          if (from && !flight.ac.signal.aborted) { ranged = false; continue; }
+          throw e;
+        }
       }
       const out = new Uint8Array(n);
       let o = 0;
       for (const c of chunks) { out.set(c, o); o += c.length; }
       say(1);
       return out.buffer;
-    } finally { clearInterval(watch); }
+    } finally { clearInterval(watch); if (this.flights[part] === flight) delete this.flights[part]; }
   }
 
   /** The house's box in the villa's frame, a little grown: is this point (villa-local) indoors? Returns the room, or null. */
@@ -238,8 +311,14 @@ export class House {
   update(dt: number, camWorld: THREE.Vector3): void {
     this.root.getWorldPosition(this.centre);
     const d = Math.hypot(camWorld.x - (this.centre.x - 12), camWorld.z - (this.centre.z - 9));
+    this.camLocal.set(camWorld.x - this.centre.x, camWorld.y, camWorld.z - this.centre.z);
     if (PHONE && this.ready && d > UNLOAD && !this.swapping) this.unload();
     this.standIn.visible = !this.ready && d < STAND_IN;
+    // He is at the house and it is not all here: its files first (core/Net.ts: the voice packs, landmarks and people's
+    // models not yet begun wait; a file asked for ahead at low priority is asked for again at the normal one).
+    const waiting = d < WAIT_NEAR && (!this.ready || !this.furnished);
+    if (waiting && !this.holding) { this.holding = net.hold(60); this.promote('shell'); }
+    else if (!waiting && this.holding) { this.holding(); this.holding = null; }
     if (!this.ready) {
       if (!this.loading && d < LOAD && performance.now() >= this.retryAt) {
         this.loading = true;
@@ -292,8 +371,8 @@ export class House {
     const url = this.base + (PHONE ? this.lm!.maps[name].replace(/\.webp$/, '.m.webp') : this.lm!.maps[name]);
     // 手机上用 ImageBitmap：上传显卡后 Assets.compact 会把它关掉；<img> 解码出来的那份在 iPhone 上一直留在网页进程里
     const t = PHONE && typeof createImageBitmap === 'function'
-      ? new THREE.Texture(await retry(`home ${name}`, () => new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'none', premultiplyAlpha: 'none' }).loadAsync(url)))
-      : await retry(`home ${name}`, () => new THREE.TextureLoader().loadAsync(url));
+      ? new THREE.Texture(await retry(`home ${name}`, () => new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'none', premultiplyAlpha: 'none' }).loadAsync(url), 3, 3000, undefined, true))
+      : await retry(`home ${name}`, () => new THREE.TextureLoader().loadAsync(url), 3, 3000, undefined, true);
     t.needsUpdate = true;
     t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.channel = 1;
     t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
@@ -304,8 +383,10 @@ export class House {
   private mapName(zone: string, kind: string, night: boolean): string { return `lm_${zone}_${kind}${night ? '_night' : ''}`; }
 
   private async load(): Promise<void> {
-    this.lm = await retry('home lightmaps', async () => (await fetch(`${this.base}house.lm.json`)).json() as Promise<LmMeta>);
+    this.lm = await this.meta();
     const night = this.env.uNight.value > 0.6;
+    // (the first of the furniture's files sets off now, beside the shell's lightmaps: `furnish` finds it on its way or here)
+    void this.download(`furn.${this.zoneOrder()[0]}`).catch(() => { /* `furnish` asks again */ });
     const [gltf] = await Promise.all([
       this.download('shell').then((buf) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buf, this.base)),
       ...Object.keys(HOUSE.zones).map((z) => this.texture(this.mapName(z, 'shell', night))),
@@ -329,23 +410,43 @@ export class House {
     this.ready = true;
   }
 
+  /** Whose furniture first: the zone the camera is in, then the ones next to it; from outside, the yard's, then the nearer of the garage and the house. */
+  private zoneOrder(): Zone[] {
+    const c = this.camLocal, room = this.roomAt(c.x, c.y, c.z), z = room ? HOUSE.rooms[room as keyof typeof HOUSE.rooms].zone : null;
+    if (z === 'u') return ['u', 'g', 'gar', 'ext'];
+    if (z === 'g') return ['g', 'ext', 'gar', 'u'];
+    if (z === 'gar') return ['gar', 'g', 'ext', 'u'];
+    // (the garage is the west end: its east wall at x -12)
+    return c.x < -12 ? ['ext', 'gar', 'g', 'u'] : ['ext', 'g', 'gar', 'u'];
+  }
+
   /**
-   * The furniture (the second file: every room's furniture, the keepsakes on the study's shelf, the yard's table and
-   * chairs), into the rooms the shell made. Lit by the lightmap set in use: `update` does not swap sets meanwhile.
+   * The furniture (four files, a zone each: every room's furniture, the keepsakes on the study's shelf, the yard's table
+   * and chairs), into the rooms the shell made, one zone at a time, nearest first. Lit by the lightmap set in use:
+   * `update` does not swap sets meanwhile. A zone that fails leaves the ones before it in; `update` asks again.
    */
   private async furnish(gen: number): Promise<void> {
     const night = this.night;
-    const [gltf] = await Promise.all([
-      this.download('furn').then((buf) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buf, this.base)),
-      ...Object.entries(HOUSE.zones).filter(([, v]) => v.furn).map(([z]) => this.texture(this.mapName(z, 'furn', night))),
-    ]);
-    delete this.bytes.furn;
-    // the house went (a phone that drove off) while it was on its way: nowhere to put it
-    if (gen !== this.gen || !this.ready) { gltf.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); return; }
-    this.take(gltf.scene, this.root.getWorldPosition(new THREE.Vector3()));
-    // the rooms' reflections were taken empty: again, with the furniture in them
-    this.stamp++;
-    this.level();
+    while (this.zonesIn.size < ZONES.length) {
+      const zone = this.zoneOrder().find((z) => !this.zonesIn.has(z))!, part: Part = `furn.${zone}`;
+      const [gltf] = await Promise.all([
+        this.download(part).then((buf) => {
+          // the next zone's file sets off while this one is parsed and put in
+          const next = this.zoneOrder().find((z) => z !== zone && !this.zonesIn.has(z));
+          if (next) void this.download(`furn.${next}`).catch(() => { /* asked for again in its turn */ });
+          return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buf, this.base);
+        }),
+        ...(HOUSE.zones[zone as keyof typeof HOUSE.zones]?.furn ? [this.texture(this.mapName(zone, 'furn', night))] : []),
+      ]);
+      delete this.bytes[part];
+      // the house went (a phone that drove off) while it was on its way: nowhere to put it
+      if (gen !== this.gen || !this.ready) { gltf.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); return; }
+      this.take(gltf.scene, this.root.getWorldPosition(new THREE.Vector3()));
+      this.zonesIn.add(zone);
+      // the rooms' reflections were taken empty: again, with the furniture in them
+      this.stamp++;
+      this.level();
+    }
     this.furnishing = false;
     this.furnished = true;
   }
@@ -454,6 +555,8 @@ export class House {
     this.glossOn.value = 0;
     this.ready = false; this.loading = false; this.near = false;
     this.furnished = false; this.furnishing = false;
+    this.zonesIn.clear();
+    for (const k of Object.keys(this.got)) delete this.got[k as Part];
     this.progress = 0; this.furnProgress = 0;
   }
 

@@ -171,7 +171,13 @@ export async function install(engine: Engine): Promise<void> {
    */
   const QUIET = 80;
   let quiet: readonly { x: number; z: number }[] | null = null;
+  /**
+   * And nothing at home (2026-12-02, 「豹哥的打手跑我家来揍我了」): the villa's plot is his own ground - no thugs, thieves or
+   * couriers start there, and thugs already after him give up at the gate (`fixedUpdate`).
+   */
+  const atHome = () => engine.get<{ name: string; atHome?: boolean }>('home')?.atHome === true;
   const calm = () => {
+    if (atHome()) return true;
     if (!quiet?.length) quiet = missions()?.travelSpots?.() ?? [];
     const P = pl.position;
     return quiet.some((q) => Math.hypot(P.x - q.x, P.z - q.z) < QUIET);
@@ -997,6 +1003,8 @@ export async function install(engine: Engine): Promise<void> {
         return;
       }
       clock += dt; phaseT += dt;
+      // home: the thugs stop at the gate
+      if (active === 'gang' && atHome()) { end(t('npc.gang.home')); return; }
       if (active === 'thief') thiefStep(dt);
       else if (active === 'scam') scamStep(dt);
       else if (active === 'pregnant') pregStep(dt);

@@ -1,3 +1,4 @@
+import { net } from '../core/Net';
 import * as THREE from 'three';
 import type { Engine } from '../core/Engine';
 import type { AudioApi } from '../audio';
@@ -77,7 +78,7 @@ export async function install(engine: Engine): Promise<void> {
     if (!b) {
       const url = MP3[a.file];
       if (!url) return null;
-      buffers.set(arch, fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      buffers.set(arch, net.idle().then(() => fetch(url)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
         .then((ab) => c.decodeAudioData(ab)).then((buf) => { buffers.set(arch, buf); return buf; })
         .catch(() => { buffers.delete(arch); return null; }));
     }

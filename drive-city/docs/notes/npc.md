@@ -35,3 +35,4 @@ Moved verbatim from CLAUDE.md on 2026-10-13. Dated entries say when and why (the
   - 探针：`contacts.debug.air`（`state()`、`call(kind)` 打电话、`start(kind)` 直接接、`skipWait()`、`expire(秒)`），`.scratch/airport/airjobs.mjs` 的 `MODE=flight|meet|late`。
   - 验过的（2026-11-16，`.scratch/airport/airjobs.mjs`）：`flight` 老张来电（汉庭酒店，22 分钟内），按 1 接，开 260 米到他跟前停住，他拖箱子上车，瞬移到离 T3 1.8 公里后自动驾驶上出发层，剩 19 分钟到，+¥500（`airjob:done` flight）；`meet` 小雨来电（XL2081 晚点 30 分钟、送观唐假日酒店 23.8 公里），到达层等 60 秒，人出来、上车，瞬移到离终点 1.8 公里开到，+¥438；`late` 见下（时限拨到只剩 8 秒，看失败）。
   - `late`：接上人后把时限拨到只剩 8 秒接着开：剩 3 分钟、1 分钟各催一句，到 0 说「值机关了……我改签吧」，提示「值机截止了：没赶上飞机」，活结束、不给钱，出租车接着出招手的客。
+- **街头遭遇不进我家**（2026-12-02，「豹哥的打手跑我家来揍我了」）：`npc/index.ts` 的 `calm()` 多一条——人在别墅的地界里（`home.atHome`）什么遭遇都不起头（黑豹找茬、小偷、快递……）；已经被黑豹的人追着的，跑进家门那一刻就结束（「黑豹的人不敢追进你家，散了」，`npc.gang.home`）。测：`PORT=5198 node .scratch/phone3/gang.mjs`（院子里强行发起 0.6 秒内就散；街上发起后跑回家 0.8 秒内散）。

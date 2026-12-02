@@ -1,3 +1,4 @@
+import { net } from './Net';
 import * as THREE from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 
@@ -77,6 +78,8 @@ export class Assets {
   /** Run `fn` once fewer than MAX_IN_FLIGHT requests are open. */
   private async gate<T>(fn: () => Promise<T>): Promise<T> {
     if (this.inFlight >= MAX_IN_FLIGHT) await new Promise<void>((r) => this.waiting.push(r));
+    // (each file of a set: a set is three to five maps of a megabyte; core/Net.ts)
+    await net.idle();
     this.inFlight++;
     try { return await fn(); } finally { this.inFlight--; this.waiting.shift()?.(); }
   }
