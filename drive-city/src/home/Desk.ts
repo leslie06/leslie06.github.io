@@ -1,3 +1,4 @@
+import { readSafe } from './SafeBank';
 import type { Engine } from '../core/Engine';
 import { t, type TKey } from '../core/I18n';
 import type { MissionApi } from '../game/Contracts';
@@ -102,7 +103,7 @@ export class DeskPanel extends Modal {
     const e = this.engine;
     const cash = e.get<MissionApi>('missions')?.cash ?? 0;
     this.ttl.textContent = t('home.pc.title');
-    this.sub.textContent = t('home.pc.sub', { cash: yuan(cash), time: formatPlaytime(readPlaytime()) });
+    this.sub.textContent = t('home.pc.sub', { cash: yuan(cash), safe: yuan(readSafe()), time: formatPlaytime(readPlaytime()) });
     this.leave.textContent = t('home.pc.close');
     this.grid.replaceChildren();
 

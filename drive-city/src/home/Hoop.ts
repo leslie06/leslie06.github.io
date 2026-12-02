@@ -54,6 +54,8 @@ export class Hoop {
   private shot: Shot = 'swish'; private dist = 0; private meterT = 0;
   private at = { x: 0, y: 0, z: 0, yaw: 0 };
   private cheer = 0;
+  /** A sound at a place (villa frame): the net, the ring, the board, the ball on the court (audio/HomeSounds.ts). */
+  onSound: ((kind: 'swish' | 'rim' | 'board' | 'bounce', x: number, y: number, z: number, v: number) => void) | null = null;
   private readonly net: THREE.LineSegments;
   private readonly root: HTMLDivElement; private readonly ok: HTMLDivElement; private readonly mark: HTMLDivElement; private readonly line: HTMLDivElement;
 
@@ -120,7 +122,10 @@ export class Hoop {
       this.vel.y -= 9.81 * dt;
       this.pos.addScaledVector(this.vel, dt);
       const floor = BALL_R + 0.03;
-      if (this.pos.y < floor) { this.pos.y = floor; this.vel.y = this.vel.y < -1.2 ? -this.vel.y * 0.55 : 0; this.vel.x *= 0.8; this.vel.z *= 0.8; }
+      if (this.pos.y < floor) {
+        if (this.vel.y < -1.2) this.onSound?.('bounce', this.pos.x, this.pos.y, this.pos.z, Math.min(1, -this.vel.y / 6));
+        this.pos.y = floor; this.vel.y = this.vel.y < -1.2 ? -this.vel.y * 0.55 : 0; this.vel.x *= 0.8; this.vel.z *= 0.8;
+      }
       if (this.looseT > 2.6) this.state = 'home';
     } else if (this.state === 'home') {
       const dx = REST.x - this.pos.x, dz = REST.z - this.pos.z, d = Math.hypot(dx, dz);
@@ -175,12 +180,16 @@ export class Hoop {
       if (this.streak > this.best) { this.best = this.streak; try { localStorage.setItem(BEST_KEY, String(this.best)); } catch { /* private mode */ } }
       this.pos.set(RING.x, RING.y - 0.1, RING.z);
       this.vel.set(back.x * 0.6, -2.5, back.z * 0.6);
+      if (s === 'rimIn') this.onSound?.('rim', RING.x, RING.y, RING.z, 0.7);
+      this.onSound?.('swish', RING.x, RING.y - 0.2, RING.z, 1);
       hud?.toast(t(s === 'swish' ? 'home.hoop.swish' : 'home.hoop.rimIn', { pts, n: this.streak, score: this.score }), 2.4);
     } else {
       this.streak = 0;
       const side = (Math.random() - 0.5) * 3;
       if (s === 'long') this.vel.set(back.x * 3.2 - back.z * side * 0.3, 0.5, back.z * 3.2 + back.x * side * 0.3);
       else this.vel.set(back.x * 1.8 - back.z * side, 2.6, back.z * 1.8 + back.x * side);
+      // short: off the front of the ring; long: off the board (behind the ring)
+      this.onSound?.(s === 'long' ? 'board' : 'rim', this.pos.x, this.pos.y, this.pos.z, s === 'rimOut' ? 0.8 : 1);
       hud?.toast(t(s === 'rimOut' ? 'home.hoop.rimOut' : s === 'short' ? 'home.hoop.short' : 'home.hoop.long', { score: this.score }), 2.2);
     }
     this.state = 'loose'; this.looseT = 0;

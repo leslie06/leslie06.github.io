@@ -265,7 +265,22 @@ export interface HomeAmbience {
   shower: number;
   /** He is sitting out on the terrace with the radio on: the car radio plays, and N changes the station. */
   radio?: boolean;
+  /**
+   * Out of doors (2026-12-02, 「做这两样吧」): the terrace's fire (`lit` 0..1) and the grill (`on` while skewers are on it).
+   * Heard from outside at full strength, through the walls from in the house.
+   */
+  fire?: { x: number; y: number; z: number; lit: number } | null;
+  grill?: { x: number; y: number; z: number; on: boolean } | null;
+  /** The bath: `tap` seconds of the tap running left, `in` someone lying in it. */
+  bath?: { x: number; y: number; z: number; tap: number; in: boolean } | null;
+  /** The pool: someone in it. */
+  pool?: { x: number; y: number; z: number; in: boolean } | null;
+  /** One-off sounds (the hoop, a splash, the safe): home/ adds them, audio/ plays them and empties the list. */
+  cues?: HomeCue[];
 }
+export type HomeCueKind = 'swish' | 'rim' | 'board' | 'bounce' | 'splash' | 'dial' | 'bolt' | 'bills';
+/** `v` how hard (0..1); `out` out of doors (heard through the walls from inside, not the other way round). */
+export interface HomeCue { kind: HomeCueKind; x: number; y: number; z: number; v?: number; out?: boolean }
 
 // --- Navigation (nav/): routes, GPS target, minimap and map blips -------------------------------
 

@@ -20,3 +20,4 @@ Moved verbatim from CLAUDE.md on 2026-10-13. Dated entries say when and why (the
 - **家里剩下的**（2026-12-02，「把家里剩下的做完。」）：朋友进屋（`people/` 的人有了 `floor`，`spawnActor` 能给 `y`）、餐桌、玄关钥匙和照片、洁具、游戏室电视转正、猫重做、朋友台词配音、删老别墅、远处 110 米外不画屋里。见 `docs/home-design.md`「收尾第二批」。
 - **给摆设加互动**（2026-12-02，「给摆设加互动」）：游戏机能玩的赛车（`home/Arcade.ts`）、投篮（`Hoop.ts`）、浴缸、泳池、躺椅（`Seats.ts` 多了四个位置）、客房床、工作台修车、烤炉。见 `docs/home-design.md` 同名一节。
 - **家具分区下载、眼前的先下**（2026-12-02）：`core/Net.ts`（等房子时后台下载让路）、家具按院子/车库/一层/二层拆成四份、人在哪先下哪。见 `docs/home-design.md` 同名一节。
+- **保险箱和补声音**（2026-12-02，「做这两样吧」）：书房保险箱存钱取钱（`home/Safe.ts`）；火塘、烤串、浴缸、泳池、投篮、保险箱的合成声音（`audio/HomeSounds.ts`）。见 `docs/home-design.md` 同名一节。

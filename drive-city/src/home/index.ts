@@ -3,7 +3,7 @@ import { project } from '../city/Geo';
 import type { Engine } from '../core/Engine';
 import { t } from '../core/I18n';
 import { CG, groups } from '../core/Physics';
-import type { HomeAmbience, HomeApi, HudApi, MissionApi, PlayerApi, RenderApi, VehicleApi, WantedApi } from '../game/Contracts';
+import type { HomeAmbience, HomeApi, HudApi, MissionApi, PlayerApi, RenderApi, VehicleApi, WantedApi, HomeCueKind } from '../game/Contracts';
 import type { RenderSystem } from '../render/RenderSystem';
 import type { TravelApi } from '../travel';
 import type { EstateApi } from '../estate';
@@ -17,6 +17,7 @@ import { Yard } from './Yard';
 import { Fridge } from './Fridge';
 import { ArcadeScreen } from './Arcade';
 import { Hoop } from './Hoop';
+import { Safe } from './Safe';
 import type { ContactsApi } from '../contacts';
 import type { DamageApi } from '../damage';
 import { House, HOUSE as NEW } from './House';
@@ -41,6 +42,8 @@ import { garageDoor, villaMaterials } from './Villa';
 const SAVE_KEY = 'drivecity.home.v1';
 /** Where to stand at the guest room's bed (its west side), and the grill on the terrace (house.py). */
 const GUEST_BED = { x: -1.9, z: -11.9 }, GRILL = { x: -13.2, z: -14.85 };
+/** The safe's door (its west face, at the dial). */
+const SAFE_AT = { x: -6.62, z: -8.86 };
 /**
  * Where to stand for the hall's key board (home/Progress.ts hangs it on the west wall at x -11.87, z -5.7): out in the
  * hall, not against the wall, where the bench by the front door would push you away.
@@ -116,6 +119,7 @@ export async function install(engine: Engine): Promise<void> {
   // the bath's water, the grill
   const arcade = new ArcadeScreen(engine, house, root);
   const hoop = new Hoop(engine, root, ax, az);
+  hoop.onSound = (kind, x, y, z, v) => sound(kind, x, y, z, v, true);
   const bathWater = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 1.59).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9fd0d8, transparent: true, opacity: 0, depthWrite: false }));
   bathWater.position.set(-0.53, NEW.levels.upper + 0.46, -6.875); bathWater.name = 'home-bathwater'; bathWater.visible = false;
   root.add(bathWater);
@@ -133,6 +137,8 @@ export async function install(engine: Engine): Promise<void> {
   const yard = house ? new Yard(engine, root, ax, az) : null;
   // the cat comes for the tin (and for any opening of the door: home/Cat.ts `beg`)
   const fridge = new Fridge(engine, house, root, () => cat?.beg(engine.get<RenderApi>('render')?.timeOfDay ?? 12));
+  // the study's safe (home/Safe.ts): its dial, its bolt, the notes counted in and out
+  const safe = new Safe(engine, house, root, (kind) => sound(kind, SAFE_AT.x, NEW.levels.ground + 0.45, SAFE_AT.z, 1));
   let wasSeat: string | null = null;
   // (a touch screen has no N: the set and the radio change by themselves there)
   const KEYS = !(typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
@@ -149,7 +155,20 @@ export async function install(engine: Engine): Promise<void> {
     tv: { x: 0, y: 0, z: 0, on: false, text: '', seq: 0 },
     cat: { x: 0, y: 0, z: 0, purr: 0, meows: 0 },
     shower: 0,
+    // out of doors, and the bath (2026-12-02, 「做这两样吧」): audio/HomeSounds.ts
+    fire: { x: ax - 20.0, y: NEW.levels.upper + 0.39, z: az - 9.0, lit: 0 },
+    grill: { x: ax + GRILL.x, y: NEW.levels.upper + 0.9, z: az + GRILL.z, on: false },
+    bath: { x: ax - 0.53, y: NEW.levels.upper + 0.46, z: az - 6.875, tap: 0, in: false },
+    pool: { x: ax + 7.0, y: 0.2, z: az + 1.5, in: false },
+    cues: [],
   };
+  /** A one-off sound (villa frame): the hoop's, a splash, the safe's. Kept few: audio/ empties the list only while it runs. */
+  const sound = (kind: HomeCueKind, x: number, y: number, z: number, v = 1, out = false): void => {
+    const q = amb.cues!;
+    if (q.length > 12) q.shift();
+    q.push({ kind, x: ax + x, y, z: az + z, v, out });
+  };
+  let tapT = 0;
   const camPos = new THREE.Vector3();
   const here3: { x: number; y: number; z: number; level: 0 | 1 } = { x: 0, y: 0, z: 0, level: 0 };
   let washed = 0, dined = -1e9;
@@ -303,7 +322,7 @@ export async function install(engine: Engine): Promise<void> {
             if (seat === 'terrace') hud()?.toast(t(engine.get<{ name: string; radio: { station: string | null } | null }>('audio')?.radio?.station ? 'home.seat.terraceSay' : KEYS ? 'home.seat.terraceOff' : 'home.seat.terraceQuiet'), 3.5);
             if (seat === 'console') { arcade.start(); hud()?.toast(t(TOUCHY ? 'home.arcade.howTouch' : 'home.arcade.how'), 6); }
             if (wasSeat === 'console') arcade.stop();
-            if (seat === 'bath') { soak = 0; soaked = false; hud()?.toast(t('home.bath.in'), 3); }
+            if (seat === 'bath') { soak = 0; soaked = false; tapT = 3.5; hud()?.toast(t('home.bath.in'), 3); }
             if (seat === 'pool') { soak = 0; soaked = false; hud()?.toast(t('home.pool.in'), 3); }
             if (seat === 'lounger') hud()?.toast(t(house.isNight ? 'home.lounger.night' : 'home.lounger.day'), 3);
             wasSeat = seat;
@@ -317,6 +336,11 @@ export async function install(engine: Engine): Promise<void> {
           mw.opacity += ((inBath ? 0.72 : 0) - mw.opacity) * Math.min(1, dt * 2.5);
           bathWater.visible = mw.opacity > 0.02;
           mw.color.setHex(0x9fd0d8).multiplyScalar(house.shade('mbath') * 1.6);
+          // what there is to hear of it: the tap while it fills, the water, the fire and the grill out on the terrace
+          tapT = inBath ? Math.max(0, tapT - dt) : 0;
+          amb.bath!.tap = tapT; amb.bath!.in = inBath; amb.pool!.in = seat === 'pool';
+          amb.fire!.lit = yard?.fire ?? 0;
+          amb.grill!.on = grillT >= 0 || !!guests?.present.includes('daliu');
           if (inBath || seat === 'pool') {
             soak += dt;
             if (player.health < 100) player.heal(6 * dt);
@@ -333,6 +357,7 @@ export async function install(engine: Engine): Promise<void> {
         if (cat && amb.cat) { amb.cat.x = ax + cat.pos.x; amb.cat.y = cat.pos.y; amb.cat.z = az + cat.pos.z; amb.cat.purr = cat.visible ? cat.purr : 0; amb.cat.meows = cat.meows; }
         // the fridge (home/Fridge.ts): the door swings open on a full fridge, and a list to eat or drink anything from
         fridge.update(dt);
+        safe.update(dt);
         const fr = NEW.spots.fridge;
         if (f && room === 'kitchen' && !fridge.isOpen && Math.hypot(f.pos.x - ax - fr[0], f.pos.z - az - fr[1]) < 1.3) {
           player.offer?.({ x: ax + fr[0], z: az + fr[1], r: 1.3, label: t('home.fridge'), use: () => {
@@ -377,6 +402,8 @@ export async function install(engine: Engine): Promise<void> {
             grillT = 0; hud()?.toast(t('home.grill.cooking'), 3);
           } });
         }
+        // the safe in the study's corner: money in and out (home/Safe.ts)
+        if (room === 'study' && at('safe', 1.3) && !safe.isOpen) offer('safe', 1.3, t('home.safe'), () => safe.use());
         if (room === 'closet' && at('wardrobe', 1.4)) offer('wardrobe', 1.4, t('home.wardrobe'), () => { engine.get<DistrictApi>('district')?.wearPanel('owned', t('home.wardrobeSign'), t('home.wardrobeGreet')); });
         if (room === 'mbath' && at('shower', 1.2)) offer('shower', 1.2, t('home.shower'), () => {
           const now = performance.now();

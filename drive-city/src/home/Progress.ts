@@ -9,6 +9,7 @@ import type { GarageApi } from '../garage';
 import type { EstateApi } from '../estate';
 import { ESTATE_IDS } from '../estate/Ledger';
 import { HOUSE, type House } from './House';
+import { readSafe } from './SafeBank';
 
 /**
  * 家记得你做过的事（2026-12-02，docs/home-design.md 第 2 步）：游戏里已有的收集和进度，在新房子里变成看得见的东西。
@@ -17,7 +18,7 @@ import { HOUSE, type House } from './House';
  *   - 地标打卡（checkin/）→ 二层走廊南墙的照片，打卡一处多一张（画出来的小卡片：天色、楼的剪影、地名）
  *   - 计时赛的奖牌（trials/）→ 书房保险柜上面两层搁板的奖杯
  *   - 车库里有过的车（garage/）→ 车库南墙的车牌
- *   - 钱（missions/）→ 保险柜上的钞票，1 千、5 千、2 万、5 万、15 万、50 万各多一摞
+ *   - 钱（missions/ 身上的加 home/Safe.ts 箱里的）→ 保险柜上的钞票，1 千、5 千、2 万、5 万、15 万、50 万各多一摞
  *   - 主线通关的章数（campaign/）→ 书房线索板下面搁板上的纪念品（它们在 glb 里，House.setKeeps 开关）
  *   - 产业（estate/）→ 玄关：西墙通车库那扇门旁的钥匙板上一处一把钥匙，东墙行李箱上方一处一张照片（2026-12-02，「把家里剩下的做完」）
  * 这些不在烘焙里：材质不受场景灯影响，颜色乘 House.shade(房间)——那个房间的平均光照。每 2 秒看一次数有没有变。
@@ -52,7 +53,7 @@ export class Progress {
     this.t = 0;
     const e = this.engine;
     const collect = e.get<CollectApi>('collect'), checkin = e.get<CheckinApi>('checkins'), campaign = e.get<CampaignApi>('campaign');
-    const trials = e.get<{ name: string; medals: number }>('trials'), garage = e.get<GarageApi>('garage'), cash = e.get<MissionApi>('missions')?.cash ?? 0;
+    const trials = e.get<{ name: string; medals: number }>('trials'), garage = e.get<GarageApi>('garage'), cash = (e.get<MissionApi>('missions')?.cash ?? 0) + readSafe();   // (on him and in the safe: home/Safe.ts)
     const sites = checkin ? checkin.sites.filter((s) => checkin.debug.has(s.id)) : [];
     const fleet = garage?.debug.fleet().map((c) => c.body) ?? [];
     const stacks = CASH.filter((n) => cash >= n).length;

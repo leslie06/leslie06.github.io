@@ -59,6 +59,8 @@ export class Yard {
   private readonly embers: THREE.MeshBasicMaterial;
   private readonly pools: Float32Array;
   private level = 0;
+  /** How high the terrace's fire burns, 0..1 (audio/HomeSounds.ts hears it). */
+  get fire(): number { return this.level; }
   private t = 0;
 
   constructor(private readonly engine: Engine, root: THREE.Group, ax: number, az: number) {

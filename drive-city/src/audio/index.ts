@@ -617,7 +617,7 @@ export async function install(engine: Engine): Promise<void> {
         where.indoor = !!amb?.indoor;
         scape.update(dt, where);
         // the camera's right on the ground is its forward turned a quarter clockwise
-        homeSounds?.update(dt, amb, cam, -where.fz, where.fx, paused || muted);
+        homeSounds?.update(dt, amb, cam, -where.fz, where.fx, paused || muted, muted);
       }
       // Engine off while the player is out of the car, and a bicycle or an electric scooter has none.
       const off = !v.occupied || car.spec.name === 'bike' || car.spec.name === 'ebike';
