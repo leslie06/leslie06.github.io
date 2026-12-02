@@ -5,6 +5,7 @@ import type { Engine } from '../core/Engine';
 import type { EnvUniforms } from '../game/Contracts';
 import type { RenderSystem } from '../render/RenderSystem';
 import { retry } from '../core/Retry';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { freeAfterUpload } from '../city/landmarks/glb/Glb';
 import HOUSE_DATA from './house.json';
 
@@ -28,6 +29,8 @@ const LOAD = 260, FURN = 70;
  */
 const PHONE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const UNLOAD = 420;
+/** The stand-in is drawn this far out; a download with nothing arriving for this many seconds is started again. */
+const STAND_IN = 900, STALL = 25;
 /** How much brighter the rooms are drawn than the bake says: the eye's adaptation indoors. */
 const INDOOR = 2.2, INDOOR_NIGHT = 2.4;
 /** A room's mean baked light is brought up towards TARGET (the living room's by day), by EVEN at most. */
@@ -118,10 +121,80 @@ export class House {
   private readonly base = `${import.meta.env.BASE_URL}models/home/`;
   private readonly centre = new THREE.Vector3();
   private scene: THREE.Object3D | null = null;
+  /** How much of the file is down, 0..1 (home/index.ts says so while he stands in an empty yard). */
+  progress = 0;
+  /** The file's bytes, on their way or here: asked for ahead (`prefetch`) or when he comes near. Let go once parsed. */
+  private bytes: Promise<ArrayBuffer> | null = null;
+  /** After a failed load: not again before this (performance.now()). */
+  private retryAt = 0;
+  /**
+   * 房子的文件还没到的时候站在那儿的替身（2026-12-02，「现在看不到我家了，只有一条黑线」）：三个盒子——车库、砖的一层、
+   * 白的二层。文件手机上 6.2 MB、电脑 9.4 MB，从国内镜像要下二十多秒，这期间院子里原来只有那扇卷帘门。
+   */
+  private readonly standIn: THREE.Mesh;
 
   constructor(private readonly engine: Engine, private readonly root: THREE.Group, private readonly env: EnvUniforms) {
     this.group.name = 'house';
     root.add(this.group);
+    const part = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, colour: number): THREE.BufferGeometry => {
+      const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2).toNonIndexed();
+      const c = new THREE.Color(colour), n = g.getAttribute('position').count, a = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
+      g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+      return g;
+    };
+    const L = HOUSE.levels;
+    const geo = mergeGeometries([
+      part(-26.12, -11.88, 0, L.upper + 1.0, -16.12, -3.88, 0x8f8b83),     // the garage and its parapet, in block
+      part(-12.12, 0.12, 0, L.upper, -13.12, -3.88, 0x5c4136),             // the ground storey, in brick
+      part(-12.1, 0.1, L.upper, L.roof + 0.35, -13.1, -3.9, 0xd9d3c7),     // the upper storey, in plaster
+    ])!;
+    this.standIn = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
+    this.standIn.name = 'house-stand-in';
+    this.standIn.castShadow = true; this.standIn.receiveShadow = true;
+    root.add(this.standIn);
+  }
+
+  /**
+   * Start fetching the file now, quietly: he is likely to come home (home/index.ts: he has saved here before, or is
+   * driving this way). The bytes wait in memory until `load` wants them.
+   */
+  prefetch(): void { if (!this.ready && !this.loading && !this.bytes) void this.download(true).catch(() => { /* `load` asks again */ }); }
+
+  private download(quiet = false): Promise<ArrayBuffer> {
+    if (this.bytes) return this.bytes;
+    const url = `${this.base}house${PHONE ? '.m' : ''}.glb`;
+    const p = retry('home house', () => this.fetchBytes(url, quiet), 4, 2000);
+    this.bytes = p;
+    p.catch(() => { if (this.bytes === p) this.bytes = null; });
+    return p;
+  }
+
+  /** The file, counted as it comes; a download that stops coming for STALL seconds is dropped and asked for again. */
+  private async fetchBytes(url: string, quiet: boolean): Promise<ArrayBuffer> {
+    const ac = new AbortController();
+    let last = performance.now();
+    const watch = setInterval(() => { if (performance.now() - last > STALL * 1000) ac.abort(); }, 2000);
+    try {
+      // (`priority`: a hint Chromium takes - the city's tiles come first; elsewhere it is ignored)
+      const res = await fetch(url, { signal: ac.signal, ...(quiet ? { priority: 'low' } : {}) } as RequestInit);
+      if (!res.ok) throw new Error(`house ${res.status}`);
+      const total = Number(res.headers.get('content-length')) || (PHONE ? 6.2e6 : 9.4e6);
+      if (!res.body) { const all = await res.arrayBuffer(); this.progress = 1; return all; }
+      const reader = res.body.getReader(), chunks: Uint8Array[] = [];
+      let n = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value); n += value.length; last = performance.now();
+        this.progress = Math.min(0.99, n / total);
+      }
+      const out = new Uint8Array(n);
+      let o = 0;
+      for (const c of chunks) { out.set(c, o); o += c.length; }
+      this.progress = 1;
+      return out.buffer;
+    } finally { clearInterval(watch); }
   }
 
   /** The house's box in the villa's frame, a little grown: is this point (villa-local) indoors? Returns the room, or null. */
@@ -136,8 +209,19 @@ export class House {
     this.root.getWorldPosition(this.centre);
     const d = Math.hypot(camWorld.x - (this.centre.x - 12), camWorld.z - (this.centre.z - 9));
     if (PHONE && this.ready && d > UNLOAD && !this.swapping) this.unload();
+    this.standIn.visible = !this.ready && d < STAND_IN;
     if (!this.ready) {
-      if (!this.loading && d < LOAD) { this.loading = true; void this.load().catch((e) => { console.warn('[home] house', e); this.loading = false; }); }
+      if (!this.loading && d < LOAD && performance.now() >= this.retryAt) {
+        this.loading = true;
+        void this.load().catch((e) => {
+          console.warn('[home] house', e);
+          // (not again at once: a file that will not parse would be fetched and parsed every frame)
+          this.loading = false; this.retryAt = performance.now() + 8000;
+          // into the session's funnel (index.html's `__stat`): the first error a session had is what the dashboard shows
+          const st = (globalThis as { __stat?: { e?: string; err?: number } }).__stat;
+          if (st) { st.err = (st.err ?? 0) + 1; st.e ??= `home: ${String((e as Error)?.message ?? e)}`.slice(0, 150); }
+        });
+      }
       return;
     }
     const near = this.near = d < FURN;
@@ -180,9 +264,10 @@ export class House {
     const names = new Set<string>();
     for (const [z, v] of Object.entries(HOUSE.zones)) { names.add(this.mapName(z, 'shell', night)); if (v.furn) names.add(this.mapName(z, 'furn', night)); }
     const [gltf] = await Promise.all([
-      retry('home house', () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${this.base}house${PHONE ? '.m' : ''}.glb`)),
+      this.download().then((buf) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buf, this.base)),
       ...[...names].map((n) => this.texture(n)),
     ]);
+    this.bytes = null;
     this.night = this.wantNight = night;
     const origin = this.root.getWorldPosition(new THREE.Vector3());
     for (const [id, meta] of Object.entries(HOUSE.rooms)) {
@@ -296,6 +381,7 @@ export class House {
     this.glossOn.value = 0;
     this.scene = null;
     this.ready = false; this.loading = false; this.near = false;
+    this.progress = 0;
   }
 
   /** Night: he has gone out, the lamps go off (the next `arrive` brings them on room by room). */

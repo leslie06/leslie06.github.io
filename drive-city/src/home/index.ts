@@ -108,7 +108,8 @@ export async function install(engine: Engine): Promise<void> {
   // (a touch screen has no N: the set and the radio change by themselves there)
   const KEYS = !(typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
   if (seats) seats.upLabel = (id) => t(KEYS && id === 'sofa' ? 'home.seat.upTv' : KEYS && id === 'terrace' ? 'home.seat.upRadio' : 'home.seat.up');
-  let wasHome = false, away = 0;
+  // (`?homefetch=0`: no fetching ahead, for the probe that watches a slow download from the yard)
+  let wasHome = false, away = 0, waitT = 0, sayT = 0, asked = new URLSearchParams(location.search).get('homefetch') === '0';
   const SHOT = new URLSearchParams(location.search).has('shot');
   // what there is to hear (audio/HomeSounds.ts), in world coordinates: the fridge, the two wall clocks, the set, the cat
   const fr0 = NEW.spots.fridge;
@@ -209,6 +210,13 @@ export async function install(engine: Engine): Promise<void> {
         house.hour = engine.get<RenderApi>('render')?.timeOfDay ?? 12;
         if (!SHOT) { if (atHome) { away = 0; house.arrive(); } else { away += dt; if (away > 25) house.leave(); } }
         house.update(dt, engine.camera.getWorldPosition(camPos));
+        // the file is 6-9 MB and the mirror gives a few hundred KB a second: fetch it ahead for someone who has saved here
+        // before (40 s into play, quietly) or who is within a kilometre and a half, and say so while he waits in the yard
+        if (!house.ready) {
+          waitT += dt;
+          if (!asked && (Math.hypot(camPos.x - ax, camPos.z - az) < 1500 || (waitT > 40 && readHomeSave()))) { asked = true; house.prefetch(); }
+          if (atHome && (sayT -= dt) <= 0) { sayT = 1; hud()?.toast(house.progress < 1 ? t('home.loading', { p: Math.round(house.progress * 100) }) : t('home.loadingSoon'), 1.6); }
+        }
         progress?.update(dt);
         const cam = engine.get<CameraApi>('camera');
         // (in one of the house's own seats he is still in the room; in a taxi at the gate he is not)

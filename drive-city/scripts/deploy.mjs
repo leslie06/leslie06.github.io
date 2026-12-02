@@ -91,7 +91,10 @@ if (process.env.NO_MIRROR) console.log('NO_MIRROR: 没有同步国内镜像');
 else {
   const host = 'root@47.95.248.104';
   const t0 = Date.now();
-  execFileSync('rsync', ['-az', '--delete', `${out}/`, `${host}:/srv/bcity/`], { stdio: 'inherit' });
+  // 不带 -t、按内容比（--checksum）：内容没变的文件服务器上原样不动，修改时间不变，Caddy 的 ETag（按修改时间和大小算）
+  // 也就不变，玩家浏览器里缓存的那份还作数。原来用 -a：本地每次发布都重写一遍文件，修改时间全变成发布时刻，镜像上所有文件
+  // 的 ETag 跟着变，每发布一次所有玩家的缓存全部作废（2026-12-02，「现在看不到我家了，只有一条黑线」：房子 6.2 MB 重新下了二十多秒）。
+  execFileSync('rsync', ['-rlpz', '--checksum', '--delete', `${out}/`, `${host}:/srv/bcity/`], { stdio: 'inherit' });
   execFileSync('ssh', [host, 'chmod -R a+rX /srv/bcity'], { stdio: 'inherit' });
   console.log(`国内镜像已同步（${((Date.now() - t0) / 1000).toFixed(0)} 秒）`);
 }
