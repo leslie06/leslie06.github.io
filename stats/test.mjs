@@ -377,5 +377,18 @@ let recBusy = 0;
 for (let i = 0; i < 12; i++) if ((await rec({ g: 'bcity', b: 'trial_w2', p: 'spam', n: 'x', v: 400000 - i * 1000 }, '9.9.9.9')).status === 429) recBusy++;
 ok('一个人一天最多记 10 次', recBusy === 2, `(${recBusy} 次被挡)`);
 
+// —— 更新记录
+const relPut = (body, k = 'secret') => worker.fetch(new Request('https://s/rel/put?k=' + k, { method: 'POST', body: JSON.stringify(body) }), env);
+const relGet = async (g) => (await worker.fetch(new Request('https://s/rel?g=' + g), env)).json();
+ok('更新记录：没有密钥不能写', (await relPut({ game: 'bcity', list: [] }, 'nope')).status === 401);
+ok('更新记录：写两条', (await (await relPut({ game: 'bcity', list: [{ v: '1.9', date: '2026-11-30', zh: ['旧的'], en: [] }, { v: '1.10', date: '2026-12-02', zh: ['新的'], en: ['new'] }] })).json()).n === 2);
+let rl = await relGet('bcity');
+ok('更新记录：新的在前（1.10 排在 1.9 前面，按数字不按字母）', rl.list.length === 2 && rl.list[0].v === '1.10' && rl.list[0].en[0] === 'new', JSON.stringify(rl).slice(0, 200));
+await relPut({ game: 'bcity', list: [{ v: '1.10', date: '2026-12-02', zh: ['改过的'], en: [] }] });
+rl = await relGet('bcity');
+ok('更新记录：同一版再写是改，不是加', rl.list.length === 2 && rl.list[0].zh[0] === '改过的');
+ok('更新记录：别的游戏不收', (await relPut({ game: 'kart', list: [{ v: '1.1', date: '2026-12-02', zh: [] }] })).status === 400);
+ok('更新记录：页面要密钥', (await worker.fetch(new Request('https://s/rel/page'), env)).status === 401 && (await worker.fetch(new Request('https://s/rel/page?k=secret'), env)).status === 200);
+
 console.log(failed ? `\n${failed} 条没过` : '\n全过');
 process.exit(failed ? 1 : 0);

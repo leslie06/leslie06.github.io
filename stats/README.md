@@ -280,3 +280,10 @@ node stats/apply.mjs --off      # 把所有页面里的片段删干净
 - 限制：一条最多 2 KB，一个连接每秒最多 40 条（多的丢掉），最多 3000 个房间；15 秒 ping 一次，40 秒没回音就断。
 - 更新服务器时 **`mp.mjs` 也要传**（见上面「改完代码怎么更新服务器」）。
 - 本地测：`node stats/mp.test.mjs`（起一个真的 server.mjs，用 Node 自带的 WebSocket 当几个玩家，13 条）。
+
+## 更新记录（2026-12-02 起，b城追车）
+
+每次发布的版本号、日期和写给玩家的几句话：`rel` 表（`schema.sql`），`worker.js` 的「更新记录」。来源是游戏里的 `drive-city/src/ui/changelog.json`，`drive-city/scripts/deploy.mjs` 每次发布把整张表 `POST /rel/put?k=密钥`（有就改、没有就加）。
+
+- `GET /rel?g=bcity`：全部，新的在前（谁都能看）
+- `/rel/page?k=密钥`：后台页；看板首页有「更新记录 →」

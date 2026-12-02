@@ -196,3 +196,16 @@ CREATE TABLE IF NOT EXISTS rec (
 );
 CREATE INDEX IF NOT EXISTS rec_board ON rec (game, board, ms);
 CREATE INDEX IF NOT EXISTS rec_day ON rec (game, day);
+
+-- 更新记录（2026-12-02 起，b城追车）：每次发布一行，版本号、日期、这一版写给玩家的几句（中英文，JSON 数组）。
+-- 游戏的 src/ui/changelog.json 是来源，发布脚本（drive-city/scripts/deploy.mjs）每次把整张表 POST /rel/put 一遍（有就改、没有就加）。
+CREATE TABLE IF NOT EXISTS rel (
+  game  TEXT    NOT NULL,
+  v     TEXT    NOT NULL,             -- 版本号：1.113
+  n     INTEGER NOT NULL,             -- 排序用：1.113 -> 1000113
+  day   TEXT    NOT NULL,             -- 发布那天 2026-12-02
+  zh    TEXT    NOT NULL DEFAULT '[]',
+  en    TEXT    NOT NULL DEFAULT '[]',
+  ts    INTEGER NOT NULL,             -- 最后一次写进来的时间
+  PRIMARY KEY (game, v)
+);

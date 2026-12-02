@@ -30,6 +30,7 @@ import type { DistrictApi } from '../district';
 import { journalOf } from '../npc/Journal';
 import { steppedDownFrom } from '../core/Quality';
 import { hudTip } from './HudMode';
+import { SEEN_KEY, VERSION, WhatsNewPanel, versionLine } from './WhatsNew';
 
 export interface UiApi extends System {
   state: MenuState;
@@ -63,6 +64,13 @@ export async function install(engine: Engine, container: HTMLElement): Promise<v
   const hud = new Hud(engine, container);
   if (TOUCH) engine.add(new TouchControls(engine, container));
   const menu = new Menu(engine, container);
+  // 版本号和更新内容（ui/WhatsNew.ts）：标题和暂停界面的一行，点开是面板；没看过的这一版前面有红点
+  const whatsNew = new WhatsNewPanel(container);
+  const seenVersion = (): string | null => { try { return localStorage.getItem(SEEN_KEY); } catch { return null; } };
+  const verLine = () => menu.setVersion(versionLine(), seenVersion() !== VERSION);
+  menu.onWhatsNew = () => { whatsNew.show(); verLine(); };
+  verLine();
+  onLangChange(verLine);
   // The leaderboards, where there are any (the city).
   const boards = engine.get('leaderboard') ? new Boards(engine, container) : null;
   if (boards) menu.onBoards = () => boards.show();
@@ -169,7 +177,7 @@ export async function install(engine: Engine, container: HTMLElement): Promise<v
       engine.paused = false;
     },
     start() {
-      boards?.hide(); chapters?.hide(); rooms?.hide(); daily?.hide();
+      boards?.hide(); chapters?.hide(); rooms?.hide(); daily?.hide(); whatsNew.hide();
       if (!cloud?.conflict) account?.hide();
       engine.get<AudioApi>('audio')?.unlock();
       engine.get<VoiceApi>('voices')?.unlock();   // in the same click: three's audio shares the context
@@ -269,4 +277,11 @@ export async function install(engine: Engine, container: HTMLElement): Promise<v
   document.title = t('title.name');
   engine.add(api);
   api.showTitle();
+  // A player back for more (index.html saw a `drivecity.*` key before the game wrote any) who has not read this
+  // version's notes: they open once on the title. A first visit (straight into the city) counts them as read.
+  const returning = (window as { __stat?: { ret?: number } }).__stat?.ret === 1;
+  if (!new URLSearchParams(location.search).has('shot') && seenVersion() !== VERSION) {
+    if (!returning) { try { localStorage.setItem(SEEN_KEY, VERSION); } catch { /* private mode */ } verLine(); }
+    else setTimeout(() => { if (api.state === 'title' && seenVersion() !== VERSION) menu.onWhatsNew?.(); }, 800);
+  }
 }

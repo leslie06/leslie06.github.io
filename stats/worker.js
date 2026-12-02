@@ -13,6 +13,7 @@
 //   GET  /api?k=密钥   看板取数
 //   POST /acct/*、/save/*  账号（用户名 + 密码）和云存档，见下面「账号与云存档」
 //   POST /chat、GET /chat   游戏里的聊天，见下面「聊天」；/chat/admin?k=密钥 后台
+//   GET  /rel?g=       更新记录（谁都能看）；POST /rel/put?k=密钥 发布脚本存一遍；/rel/page?k=密钥 后台页，见下面「更新记录」
 //
 // 部署见 stats/README.md。本地可以 `node stats/test.mjs` 跑一遍，不需要 Cloudflare 账号。
 
@@ -885,6 +886,37 @@ async function chatAdmin(request, env, url) {
   return new Response('not found', { status: 404 });
 }
 
+// ---------------------------------------------------------------------------------------------- 更新记录
+// 2026-12-02（b城追车，「在后台保存每次更新的内容」）：每次发布的版本号、日期和写给玩家的几句话。游戏自己带着这张表
+// （src/ui/changelog.json，开始界面的「更新内容」），这里是后台的一份：发布脚本每次 POST 整张表，按 (game, v) 有就改、没有就加。
+//   GET  /rel?g=bcity          全部，新的在前（谁都能看）
+//   POST /rel/put?k=密钥       body {game, list: [{v, date, zh: [...], en: [...]}]}，最多 2000 条
+//   GET  /rel/page?k=密钥      后台页
+export const REL_GAMES = new Set(['bcity']);
+const REL = {
+  put: `INSERT INTO rel (game, v, n, day, zh, en, ts) VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(game, v) DO UPDATE SET n = excluded.n, day = excluded.day, zh = excluded.zh, en = excluded.en, ts = excluded.ts`,
+  list: `SELECT v, day, zh, en, ts FROM rel WHERE game = ? ORDER BY n DESC LIMIT 2000`,
+};
+/** 1.113 -> 1000113（每段最多三位数以内的次版本号也够用：主版本 * 1e6 + 次版本）。 */
+export const relOrder = (v) => { const [a, b] = String(v).split('.').map((x) => parseInt(x, 10)); return Number.isFinite(a) && Number.isFinite(b) ? a * 1e6 + b : -1; };
+const relLines = (x) => (Array.isArray(x) ? x.filter((s) => typeof s === 'string').map((s) => s.slice(0, 300)).slice(0, 20) : []);
+async function relPut(request, env, url) {
+  let b;
+  try { b = await request.json(); } catch { return json({ error: 'json' }, 400); }
+  if (!REL_GAMES.has(b?.game) || !Array.isArray(b.list) || b.list.length > 2000) return json({ error: 'body' }, 400);
+  const now = Date.now();
+  const rows = b.list.filter((r) => relOrder(r?.v) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(r?.date ?? ''));
+  if (!rows.length) return json({ error: 'empty' }, 400);
+  // (one by one: the self-hosted server's DB, server.mjs, has no batch; a hundred-odd rows once a release)
+  for (const r of rows) await env.DB.prepare(REL.put).bind(b.game, String(r.v), relOrder(r.v), r.date, JSON.stringify(relLines(r.zh)), JSON.stringify(relLines(r.en)), now).run();
+  return json({ ok: true, n: rows.length });
+}
+async function relList(env, g) {
+  const { results } = await env.DB.prepare(REL.list).bind(g).all();
+  return results.map((r) => ({ v: r.v, date: r.day, zh: JSON.parse(r.zh), en: JSON.parse(r.en), ts: r.ts }));
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -947,6 +979,11 @@ export default {
       const [on, td] = await Promise.all([env.DB.prepare(SQL.online).bind(g, now - ONLINE_MS).first(), env.DB.prepare(SQL.todayDevices).bind(g, cnDay(now)).first()]);
       return json({ online: on?.c ?? 0, today: td?.c ?? 0 });
     }
+    if (url.pathname === '/rel' && request.method === 'GET') {
+      const g = url.searchParams.get('g');
+      if (!REL_GAMES.has(g)) return json({ error: 'game' }, 400);
+      try { return json({ list: await relList(env, g) }); } catch (e) { console.error('rel', e); return json({ error: 'server' }, 500); }
+    }
     if (url.pathname === '/health') return new Response('ok');
     // 自助排查：手机上打开这个地址，一眼看出这台设备是从哪个国家的出口连过来的
     if (url.pathname === '/me') {
@@ -969,6 +1006,12 @@ export default {
       if (!ok) return new Response('unauthorized', { status: 401 });
       const days = Math.min(Math.max(+url.searchParams.get('days') || 14, 1), 365);
       return json(await api(env, days));
+    }
+    if (url.pathname === '/rel/put' || url.pathname === '/rel/page') {
+      if (!ok) return new Response('unauthorized', { status: 401 });
+      if (url.pathname === '/rel/page') return new Response(RELPAGE, { headers: { 'content-type': 'text/html;charset=utf-8', 'cache-control': 'no-store' } });
+      if (request.method !== 'POST') return new Response(null, { status: 405 });
+      try { return await relPut(request, env, url); } catch (e) { console.error('rel', e); return json({ error: 'server' }, 500); }
     }
     if (url.pathname.startsWith('/promo/')) {
       if (!ok) return new Response('unauthorized', { status: 401 });
@@ -1033,7 +1076,7 @@ const DASH = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
   .wrap{overflow-x:auto;}
 </style></head><body>
 <h1>玩了多少</h1>
-<div class="sub"><a id="fblink" style="color:var(--accent)" href="/fb">玩家反馈 →</a> &nbsp; <a id="promolink" style="color:var(--accent)" href="/promo/admin">兑换码 →</a></div>
+<div class="sub"><a id="fblink" style="color:var(--accent)" href="/fb">玩家反馈 →</a> &nbsp; <a id="promolink" style="color:var(--accent)" href="/promo/admin">兑换码 →</a> &nbsp; <a id="rellink" style="color:var(--accent)" href="/rel/page">更新记录 →</a></div>
 <div class="sub" id="range">LOADING…</div>
 <div class="bar" id="days">
   <button data-d="7">最近 7 天</button><button data-d="14" aria-pressed="true">14 天</button>
@@ -1090,6 +1133,7 @@ IP 只存到网段（最后一段抹成 x），完整地址不落库；省份是
 const key = new URLSearchParams(location.search).get('k') || '';
 document.getElementById('fblink').href = '/fb?k=' + encodeURIComponent(key);
 document.getElementById('promolink').href = '/promo/admin?k=' + encodeURIComponent(key);
+document.getElementById('rellink').href = '/rel/page?k=' + encodeURIComponent(key);
 const fmt = (s) => s >= 60 ? Math.floor(s / 60) + '分' + String(s % 60).padStart(2, '0') + '秒' : s + '秒';
 const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '–';
 const fmtLong = (s) => s >= 3600 ? Math.floor(s / 3600) + '小时' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + '分' : fmt(s || 0);
@@ -1458,4 +1502,27 @@ document.body.addEventListener('click', async (e) => {
   }
 });
 load();
+</script></body></html>`;
+
+// 更新记录：/rel/page?k=密钥。每次发布一行：版本号、日期、写给玩家的话（中文，英文在下面一行），新的在上。
+const RELPAGE = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>更新记录</title>
+<style>
+  body{margin:0;background:#07090f;color:#e6e8f0;font:14px/1.6 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;padding:clamp(14px,3vw,32px)}
+  h1{margin:0 0 4px;font-size:20px;letter-spacing:2px}.sub{color:#8d94ae;font-size:12px;margin-bottom:16px}
+  select{background:#222838;color:#e6e8f0;border:1px solid rgba(123,131,159,.3);border-radius:5px;padding:3px 8px}
+  table{width:100%;border-collapse:collapse;margin-top:12px}td{padding:8px;border-bottom:1px solid rgba(123,131,159,.2);vertical-align:top}
+  td.v{white-space:nowrap;font-weight:800;color:#f5a33a}td.d{white-space:nowrap;color:#8d94ae;font-size:12px}
+  ul{margin:0;padding-left:18px}.en{color:#8d94ae;font-size:12px;margin-top:4px}
+</style></head><body><h1>更新记录</h1><div class="sub">每次发布一行，新的在上。来源是游戏里的 src/ui/changelog.json，发布脚本每次存一遍。</div>
+<label>游戏 <select id="g"><option>bcity</option></select></label> <span id="n" class="sub"></span><table id="list"></table>
+<script>
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+async function load() {
+  const j = await (await fetch('/rel?g=' + encodeURIComponent(document.getElementById('g').value))).json();
+  document.getElementById('n').textContent = '共 ' + j.list.length + ' 次';
+  document.getElementById('list').innerHTML = j.list.map((r) => '<tr><td class="v">v' + esc(r.v) + '</td><td class="d">' + esc(r.date) + '</td><td><ul>'
+    + r.zh.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' + (r.en.length ? '<div class="en">' + r.en.map(esc).join(' · ') + '</div>' : '') + '</td></tr>').join('');
+}
+document.getElementById('g').onchange = load; load();
 </script></body></html>`;

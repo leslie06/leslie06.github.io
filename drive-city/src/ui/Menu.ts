@@ -52,6 +52,12 @@ body:has(.menu:not([hidden])) .hud .speedo{visibility:hidden}
 .menu .dailyline{display:inline-block;margin-top:12px;padding:8px 12px;border-left:3px solid ${C.yellow};background:rgba(243,181,15,.1);color:${C.paper};font:700 14px/1.4 ${F.ui};cursor:pointer;border-radius:0 6px 6px 0}
 .menu .dailyline:hover{background:rgba(243,181,15,.18)}
 .menu .dailyline[hidden]{display:none}
+/* 版本号和这一版的头一条（ui/WhatsNew.ts）：点开是更新内容；没看过的版本前面一个红点 */
+.menu .ver{display:flex;align-items:baseline;gap:8px;max-width:52ch;padding:0;background:transparent;color:${C.muted};font:600 13px/1.45 ${F.ui};text-align:left;cursor:pointer}
+.menu .ver .t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.menu .ver .m{flex:none;color:${C.yellow};font-weight:800}
+.menu .ver.new::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:#e8433a;align-self:center}
+.menu .ver:hover .t,.menu .ver:focus-visible .t{color:${C.paper}}.menu .ver:focus-visible{outline:2px solid ${C.yellow};outline-offset:2px}
 @media (max-width: 820px){.menu{grid-template-columns:1fr;align-items:end}.menu .card{display:none}}
 /* a phone held upright: the map credit wraps to three lines at the bottom and sat over the settings row */
 @media (max-width: 820px) and (orientation: portrait){.menu{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}}
@@ -115,6 +121,11 @@ export class Menu {
   private feedbackBtn: HTMLButtonElement;
   private friendsBtn: HTMLButtonElement;
   private feedbackBadge: HTMLSpanElement;
+  /** 更新内容（ui/WhatsNew.ts）: the version line's button. */
+  onWhatsNew: (() => void) | null = null;
+  private verBtn: HTMLButtonElement;
+  private verText: HTMLSpanElement;
+  private verMore: HTMLSpanElement;
   /** 当前在线 N 人 (online/Presence.ts), hidden until there is a reading. */
   private onlineEl: HTMLElement;
   private onlineN: [number, number] | null = null;
@@ -136,6 +147,12 @@ export class Menu {
     this.dailyLine = el('div', 'dailyline', left);
     this.dailyLine.hidden = true;
     this.dailyLine.addEventListener('click', () => this.onDaily?.());
+    // 版本号和更新内容（ui/WhatsNew.ts）
+    const ver = this.verBtn = el('button', 'ver', left);
+    ver.type = 'button'; ver.id = 'whatsnew';
+    this.verText = el('span', 't', ver);
+    this.verMore = el('span', 'm', ver);
+    ver.addEventListener('click', () => this.onWhatsNew?.());
     const row = el('div', 'row', left);
     const go = el('button', 'go', row);
     go.id = 'start';
@@ -303,6 +320,13 @@ export class Menu {
     this.dailyLine.hidden = !line;
     this.dailyBadge.hidden = !line || left <= 0;
     this.dailyBadge.textContent = String(left);
+  }
+
+  /** The version line (`v1.113 · 12月2日更新：…`), and whether this version's notes are unread (a red dot). */
+  setVersion(text: string, unread: boolean): void {
+    this.verText.textContent = text;
+    this.verMore.textContent = t('wn.more');
+    this.verBtn.classList.toggle('new', unread);
   }
 
   /** The pause screen's progress lines (ramps, 兔儿爷, bests), or '' for none. */

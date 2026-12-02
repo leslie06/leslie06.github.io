@@ -21,6 +21,20 @@ const mb = (p) => {
   return (n / 1048576).toFixed(1);
 };
 
+// 更新内容（2026-12-02，「在后台保存每次更新的内容」）：src/ui/changelog.json 最前面那条是这次发布。它的版本号要比线上那版
+// （git 里提交过的 bcity/version.json）大：没写这次的更新内容就不让发布。本地连发两次、中间没推送，同一个版本可以重发。
+const releases = JSON.parse(fs.readFileSync(path.join(root, 'src/ui/changelog.json'), 'utf8'));
+const top = releases[0];
+const order = (v) => { const [a, b] = String(v).split('.').map(Number); return a * 1e6 + b; };
+let liveV = null;
+try { liveV = JSON.parse(execFileSync('git', ['show', 'HEAD:bcity/version.json'], { cwd: path.resolve(root, '..'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })).v; } catch { /* the first release with a version */ }
+if (!top?.v || !top.zh?.length || !top.en?.length) throw new Error('src/ui/changelog.json：最前面那条要有版本号 v、中文 zh 和英文 en');
+if (liveV && order(top.v) <= order(liveV)) {
+  console.error(`\n这次发布的更新内容还没写：线上是 v${liveV}，src/ui/changelog.json 最前面也是 v${top.v}。\n在最前面加一条 v${liveV.split('.')[0]}.${Number(liveV.split('.')[1]) + 1}（日期、给玩家看的中文和英文几句），再发布。\n`);
+  process.exit(1);
+}
+console.log(`发布 v${top.v}（线上 ${liveV ? 'v' + liveV : '还没有版本号'}）`);
+
 execFileSync('npm', ['run', 'build'], { cwd: root, stdio: 'inherit' });
 // The last deploy's program files stay one more round. Pages caches index.html for up to 10 minutes, so a visitor can
 // get the old page after a deploy, and it asks for the old hashed bundles: deleted, the game died on a 404 before the
@@ -44,6 +58,8 @@ try {
 fs.rmSync(out, { recursive: true, force: true });
 fs.cpSync(dist, out, { recursive: true });
 fs.writeFileSync(genFile, JSON.stringify(fs.readdirSync(assetsOut)));
+// 这次的版本（下次发布拿它比：见上面）
+fs.writeFileSync(path.join(out, 'version.json'), JSON.stringify({ v: top.v, date: top.date }) + '\n');
 let kept = 0;
 for (const [f, b] of carried) if (!fs.existsSync(path.join(assetsOut, f))) { fs.writeFileSync(path.join(assetsOut, f), b); kept++; }
 if (kept) console.log(`kept ${kept} files of the last deploy in assets/ for cached pages`);
@@ -97,4 +113,20 @@ else {
   execFileSync('rsync', ['-rlpz', '--checksum', '--delete', `${out}/`, `${host}:/srv/bcity/`], { stdio: 'inherit' });
   execFileSync('ssh', [host, 'chmod -R a+rX /srv/bcity'], { stdio: 'inherit' });
   console.log(`国内镜像已同步（${((Date.now() - t0) / 1000).toFixed(0)} 秒）`);
+}
+
+// 后台存一份更新记录（统计服务器的 rel 表，看板里「更新记录」）：整张表 POST 一遍，有就改、没有就加。服务器连不上不挡发布，
+// 下次发布会补上。密钥在 stats/.dash-key（不在仓库里）。
+{
+  const keyFile = path.resolve(root, '..', 'stats', '.dash-key');
+  const base = api && !api.includes('STATS-ENDPOINT') ? new URL(api).origin : null;
+  if (!base || !fs.existsSync(keyFile)) console.log('更新记录没存到后台：没有统计服务器的地址或密钥');
+  else {
+    const key = fs.readFileSync(keyFile, 'utf8').trim();
+    try {
+      const r = await fetch(`${base}/rel/put?k=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: 'bcity', list: releases }), signal: AbortSignal.timeout(20000) });
+      const j = await r.json().catch(() => ({}));
+      console.log(r.ok ? `更新记录已存到后台（${j.n} 条，最新 v${top.v}）` : `更新记录没存上：${r.status} ${JSON.stringify(j)}（下次发布会补上）`);
+    } catch (e) { console.log(`更新记录没存上：${e.message}（下次发布会补上）`); }
+  }
 }
