@@ -209,7 +209,7 @@ function newGrounds(P: Parts): ColliderSpec[] {
   out.push(slab(pl, 0, 0.12));
   const deck = { x0: pl.x0 - w, x1: pl.x1 + w, z0: pl.z1 + w, z1: pl.z1 + w + 2.6 };
   flat(P.get('vDeckLow'), poly(deck), Y.path);
-  for (const lx of [pl.x0 + 1.6, pl.x0 + 4.0]) P.at(lx, Y.path, deck.z0 + 1.2, Math.PI, () => lounger(P));
+  for (const lx of [pl.x0 + 1.6, pl.x0 + 4.0]) P.at(lx, Y.path, deck.z0 + 1.5, Math.PI, () => lounger(P));
   P.at(pl.x0 + 6.4, Y.path, deck.z0 + 1.3, 0, () => parasol(P, 2.4, 1.4));
   const trunk = P.get('vTrunk');
   const keep = grow({ x0: NEW_GARAGE.x0, x1: pl.x1 + w, z0: NEW_GARAGE.z0, z1: 6.5 }, 3.5);

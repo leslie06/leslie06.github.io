@@ -18,3 +18,4 @@ Moved verbatim from CLAUDE.md on 2026-10-13. Dated entries say when and why (the
 - **到家看不到房子**（2026-12-02，「现在看不到我家了，只有一条黑线」）：房子的文件没下完时院子里只有卷帘门；每次发布还会让缓存作废。现在有替身、下载进度、提前下载（`House.prefetch`），见 `docs/home-design.md` 同名一节和 `hosting-phones.md`。
 - **外壳先到**（2026-12-02，「做外壳」）：房子拆成 `house.shell*.glb`（手机 0.63 MB）和 `house.furn*.glb`，`House.load` 先接外壳、`furnish` 再接家具（`furnished`）；坐在家具上的东西等 `furnished`。见 `docs/home-design.md`「外壳先到」。旧的 `house.glb`、`house.m.glb` 已删。
 - **家里剩下的**（2026-12-02，「把家里剩下的做完。」）：朋友进屋（`people/` 的人有了 `floor`，`spawnActor` 能给 `y`）、餐桌、玄关钥匙和照片、洁具、游戏室电视转正、猫重做、朋友台词配音、删老别墅、远处 110 米外不画屋里。见 `docs/home-design.md`「收尾第二批」。
+- **给摆设加互动**（2026-12-02，「给摆设加互动」）：游戏机能玩的赛车（`home/Arcade.ts`）、投篮（`Hoop.ts`）、浴缸、泳池、躺椅（`Seats.ts` 多了四个位置）、客房床、工作台修车、烤炉。见 `docs/home-design.md` 同名一节。

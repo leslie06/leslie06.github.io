@@ -15,6 +15,10 @@ import { Seats } from './Seats';
 import { DeskPanel } from './Desk';
 import { Yard } from './Yard';
 import { Fridge } from './Fridge';
+import { ArcadeScreen } from './Arcade';
+import { Hoop } from './Hoop';
+import type { ContactsApi } from '../contacts';
+import type { DamageApi } from '../damage';
 import { House, HOUSE as NEW } from './House';
 import { Progress } from './Progress';
 import type { DistrictApi } from '../district';
@@ -35,6 +39,8 @@ import { garageDoor, villaMaterials } from './Villa';
  */
 
 const SAVE_KEY = 'drivecity.home.v1';
+/** Where to stand at the guest room's bed (its west side), and the grill on the terrace (house.py). */
+const GUEST_BED = { x: -1.9, z: -11.9 }, GRILL = { x: -13.2, z: -14.85 };
 /**
  * Where to stand for the hall's key board (home/Progress.ts hangs it on the west wall at x -11.87, z -5.7): out in the
  * hall, not against the wall, where the bench by the front door would push you away.
@@ -62,7 +68,7 @@ export function readHomeSave(): HomeSave | null {
 
 /** The villa with the handles poses and probes drive it by. */
 export interface HomeSystem extends HomeApi {
-  debug: { save(): void; bed(): { x: number; z: number }; setDoor(u: number): void; state(): { door: number; atHome: boolean; savedAt: number }; house?: House | null; fridge?: Fridge | null; cat?: HomeCat | null; tv?: HomeTv | null; guests?: Guests | null; seats?: Seats | null; yard?: Yard | null; desk?: DeskPanel | null };
+  debug: { save(): void; bed(): { x: number; z: number }; setDoor(u: number): void; state(): { door: number; atHome: boolean; savedAt: number }; house?: House | null; arcade?: ArcadeScreen | null; hoop?: Hoop | null; fridge?: Fridge | null; cat?: HomeCat | null; tv?: HomeTv | null; guests?: Guests | null; seats?: Seats | null; yard?: Yard | null; desk?: DeskPanel | null };
 }
 
 export async function install(engine: Engine): Promise<void> {
@@ -105,7 +111,22 @@ export async function install(engine: Engine): Promise<void> {
   const cat = house ? new HomeCat(house, root, `${import.meta.env.BASE_URL}models/home/`) : null;
   const catAt = new THREE.Vector3();
   const tv = house ? new HomeTv(engine, house, root, env) : null;
-  const guests = house ? new Guests(engine, ax, az, house, root) : null;
+  const guests = house ? new Guests(engine, ax, az) : null;
+  // things to do with what stands about (2026-12-02, 「给摆设加互动」): the old set's racing game, the hoop on the court,
+  // the bath's water, the grill
+  const arcade = new ArcadeScreen(engine, house, root);
+  const hoop = new Hoop(engine, root, ax, az);
+  const bathWater = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 1.59).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9fd0d8, transparent: true, opacity: 0, depthWrite: false }));
+  bathWater.position.set(-0.53, NEW.levels.upper + 0.46, -6.875); bathWater.name = 'home-bathwater'; bathWater.visible = false;
+  root.add(bathWater);
+  let soak = 0, soaked = false, grillT = -1, wonTonight = false;
+  const TOUCHY = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  arcade.onResult = (won, secs, best) => {
+    const withXiaoyu = !!guests?.present.includes('xiaoyu'), s = secs.toFixed(1);
+    hud()?.toast(t(!won ? (withXiaoyu ? 'home.arcade.loseXiaoyu' : 'home.arcade.lose') : best ? 'home.arcade.best' : withXiaoyu ? 'home.arcade.winXiaoyu' : 'home.arcade.win', { s }), 4);
+    // beating her at her own game is worth something, once an evening
+    if (won && withXiaoyu && !wonTonight) { wonTonight = true; engine.get<ContactsApi>('contacts')?.addFriendship('xiaoyu', 2); }
+  };
   // somewhere to sit (the sofa, the study's chair, the tea table, the terrace), the study's computer, the lamps outside
   const seats = house ? new Seats(engine, ax, az) : null;
   const desk = house ? new DeskPanel(engine) : null;
@@ -115,7 +136,7 @@ export async function install(engine: Engine): Promise<void> {
   let wasSeat: string | null = null;
   // (a touch screen has no N: the set and the radio change by themselves there)
   const KEYS = !(typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
-  if (seats) seats.upLabel = (id) => t(KEYS && id === 'sofa' ? 'home.seat.upTv' : KEYS && id === 'terrace' ? 'home.seat.upRadio' : 'home.seat.up');
+  if (seats) seats.upLabel = (id) => t(KEYS && id === 'sofa' ? 'home.seat.upTv' : KEYS && id === 'terrace' ? 'home.seat.upRadio' : id === 'console' ? 'home.seat.upConsole' : 'home.seat.up');
   // (`?homefetch=0`: no fetching ahead, for the probe that watches a slow download from the yard)
   let wasHome = false, away = 0, waitT = 0, sayT = 0, asked = new URLSearchParams(location.search).get('homefetch') === '0';
   const SHOT = new URLSearchParams(location.search).has('shot');
@@ -181,7 +202,7 @@ export async function install(engine: Engine): Promise<void> {
       bed: () => bedAt,
       setDoor(u) { open = want = Math.max(0, Math.min(1, u)); doorCol.setEnabled(open < 0.35); },
       state() { return { door: open, atHome, savedAt }; },
-      house, fridge, cat, tv, guests, seats, yard, desk,
+      house, arcade, hoop, fridge, cat, tv, guests, seats, yard, desk,
     },
 
     fixedUpdate(dt) {
@@ -257,7 +278,12 @@ export async function install(engine: Engine): Promise<void> {
           }
         }
         // friends at the tea table in the yard of an evening (home/Guests.ts)
-        guests?.update(hour, house.near && house.furnished, dt);   // (they sit on the furniture: its file first)
+        guests?.update(hour, house.near && house.furnished);   // (they sit on the furniture: its file first)
+        if (!guests?.present.includes('xiaoyu')) wonTonight = false;   // (she has gone home: tomorrow evening counts again)
+        // the old set: 小雨's game when she is in, his when he has the pad (the gas is the one key)
+        arcade.update(dt, !!guests?.present.includes('xiaoyu'), seats?.seated === 'console' && engine.input.state.forward > 0.3);
+        // the hoop on the court
+        hoop.update(dt, house.ready);
         // the lamps outside: on with the house's at night, the fire with them (home/Yard.ts)
         yard?.update(dt, house.ready, house.isNight, house.outside, house.glow);
         // somewhere to sit (home/Seats.ts), and what each seat is for
@@ -275,12 +301,30 @@ export async function install(engine: Engine): Promise<void> {
             }
             // (the radio is the car's: if he has it switched off, it is off here too)
             if (seat === 'terrace') hud()?.toast(t(engine.get<{ name: string; radio: { station: string | null } | null }>('audio')?.radio?.station ? 'home.seat.terraceSay' : KEYS ? 'home.seat.terraceOff' : 'home.seat.terraceQuiet'), 3.5);
+            if (seat === 'console') { arcade.start(); hud()?.toast(t(TOUCHY ? 'home.arcade.howTouch' : 'home.arcade.how'), 6); }
+            if (wasSeat === 'console') arcade.stop();
+            if (seat === 'bath') { soak = 0; soaked = false; hud()?.toast(t('home.bath.in'), 3); }
+            if (seat === 'pool') { soak = 0; soaked = false; hud()?.toast(t('home.pool.in'), 3); }
+            if (seat === 'lounger') hud()?.toast(t(house.isNight ? 'home.lounger.night' : 'home.lounger.day'), 3);
             wasSeat = seat;
           }
           // the set's next programme on N; the study's chair is for the computer, and closing it gets him up
           if (seat === 'sofa' && engine.input.state.radioPressed) tv?.zap();
           if (seat === 'desk' && seats.t > 0.7 && desk && !desk.open) { if (!desk.present(() => seats.stand())) seats.stand(); }
           amb.radio = seat === 'terrace';
+          // a soak: the bath fills, health comes back faster, and after a while he is the better for it
+          const inBath = seat === 'bath', mw = bathWater.material as THREE.MeshBasicMaterial;
+          mw.opacity += ((inBath ? 0.72 : 0) - mw.opacity) * Math.min(1, dt * 2.5);
+          bathWater.visible = mw.opacity > 0.02;
+          mw.color.setHex(0x9fd0d8).multiplyScalar(house.shade('mbath') * 1.6);
+          if (inBath || seat === 'pool') {
+            soak += dt;
+            if (player.health < 100) player.heal(6 * dt);
+            if (soak > 8 && !soaked) {
+              soaked = true;
+              if (inBath) { player.guard?.(0.75, 300); hud()?.toast(t('home.bath.done', { m: 5 }), 4); } else hud()?.toast(t('home.pool.done'), 3.5);
+            }
+          }
         }
         // for the ears: is the camera in a room, where the set and the cat are
         const cr = house.roomAt(camPos.x - ax, camPos.y - 0.3, camPos.z - az);
@@ -308,6 +352,31 @@ export async function install(engine: Engine): Promise<void> {
         }
         // upstairs: the bed, the dressing room's rail (what he owns, nothing for sale), the shower
         if (room === 'master' && at('bed', 1.5)) offer('bed', 1.5, t('est.offer.bed'), sleep);
+        // the guest room's bed is a bed too
+        if (room === 'guest' && f && Math.hypot(f.pos.x - ax - GUEST_BED.x, f.pos.z - az - GUEST_BED.z) < 1.4) player.offer?.({ x: ax + GUEST_BED.x, z: az + GUEST_BED.z, r: 1.4, label: t('est.offer.bed'), use: sleep });
+        // the garage's bench: the car in the garage is put right, for nothing
+        if (room === 'garage' && at('bench', 1.6)) offer('bench', 1.6, t('home.bench'), () => {
+          const v = engine.get<VehicleApi>('vehicle'), c = v?.car;
+          const inside = !!c && c.pos.x - ax > GARAGE.x0 && c.pos.x - ax < GARAGE.x1 && c.pos.z - az > GARAGE.z0 && c.pos.z - az < GARAGE.z1;
+          if (inside) engine.get<DamageApi>('damage')?.repair(c);
+          hud()?.toast(t(inside ? 'home.bench.done' : 'home.bench.noCar'), 3);
+        });
+        // the grill on the terrace: 大刘 hands over two skewers if he is at it, else he grills his own (a few seconds)
+        if (grillT >= 0) {
+          grillT += dt;
+          if (grillT > 4.5 || !player.riding) {
+            if (player.riding) { player.setPose?.(null); player.setRiding(null, { x: ax + GRILL.x, y: NEW.levels.upper + 0.05, z: az + GRILL.z + 0.75, yaw: Math.PI }); player.heal(50); hud()?.toast(t('home.grill.done'), 3.5); }
+            grillT = -1;
+          }
+        } else if (f && !player.riding && room === null && f.pos.y > NEW.levels.upper - 0.3 && Math.hypot(f.pos.x - ax - GRILL.x, f.pos.z - az - GRILL.z) < 1.7) {
+          const daliu = !!guests?.present.includes('daliu');
+          player.offer?.({ x: ax + GRILL.x, z: az + GRILL.z, r: 1.7, label: t(daliu ? 'home.grill.daliu' : 'home.grill'), use: () => {
+            if (daliu) { player.heal(50); hud()?.toast(t('home.grill.fromDaliu'), 3.5); return; }
+            player.setRiding({ pos: new THREE.Vector3(ax + GRILL.x, NEW.levels.upper, az + GRILL.z + 0.7), yaw: Math.PI });
+            player.setPose?.('cook', 0);
+            grillT = 0; hud()?.toast(t('home.grill.cooking'), 3);
+          } });
+        }
         if (room === 'closet' && at('wardrobe', 1.4)) offer('wardrobe', 1.4, t('home.wardrobe'), () => { engine.get<DistrictApi>('district')?.wearPanel('owned', t('home.wardrobeSign'), t('home.wardrobeGreet')); });
         if (room === 'mbath' && at('shower', 1.2)) offer('shower', 1.2, t('home.shower'), () => {
           const now = performance.now();

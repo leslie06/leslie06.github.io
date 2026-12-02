@@ -44,15 +44,17 @@ export function throwOver(P: Parts, key: string, w: number, d: number, drop: num
 export function lounger(P: Parts): void {
   const f = P.get(K.metal);
   for (const sx of [-1, 1]) {
-    box(f, sx * 0.32, 0.16, 0, 0.05, 0.32, 1.9);
-    for (const sz of [-1, 1]) box(f, sx * 0.32, 0.08, sz * 0.86, 0.06, 0.16, 0.06);
+    box(f, sx * 0.32, 0.16, 0.2, 0.05, 0.32, 2.3);
+    for (const sz of [-0.86, 1.26]) box(f, sx * 0.32, 0.08, sz, 0.06, 0.16, 0.06);
   }
-  box(P.get(K.white), 0, 0.38, 0.12, 0.68, 0.14, 1.6);
+  // (the flat of it 1.8 m: a man lies on it with his head at the foot of the back - home/Seats.ts `lounger`; at 1.6 m his
+  // shoulders lay in the raised back)
+  box(P.get(K.white), 0, 0.38, 0.4, 0.68, 0.14, 1.8);
   // The raised back is what makes it a lounger and not a bench.
   for (let i = 0; i < 5; i++) {
     box(P.get(K.white), 0, 0.42 + i * 0.09, -0.66 - i * 0.07, 0.68, 0.13, 0.2, { ry: 0 });
   }
-  P.at(0, 0.46, 0.5, 0, () => throwOver(P, K.tan, 0.44, 0.3, 0.12));
+  P.at(0, 0.46, 1.05, 0, () => throwOver(P, K.tan, 0.44, 0.3, 0.12));
 }
 
 /** A parasol. */
