@@ -333,12 +333,26 @@ const OVER_CULVERT = new Set([51768308, 139355452]);
  * metres "crosses" in plan, and treating that as a bridge over the road pinned the road under it and
  * dragged the bridge down to 1.2 m over it (建国门桥's side road onto 东二环). */
 const sharesNear = (a, b, x, z, r) => { for (let i = 0; i < a._ids.length; i++) if (b._ids.includes(a._ids[i]) && Math.hypot(a._pts[i][0] - x, a._pts[i][1] - z) < r) return true; return false; };
+// ...or with the way that carries on from either of a's ends (2026-12-03, 「西五环和西四环的立交道路重合」): OSM ends a
+// bridge tag at the abutment and a slip road forks off the next way a few metres on, running back along under the deck's
+// end. Taken as a road the bridge crosses, it was pinned to the ground under the deck, tied to it (they overlap), and
+// dragged the deck's end down until the bridge "could not clear" and went flat - 定慧桥's 阜成路 (the fork 17 m past the
+// west abutment), and with it the whole interchange on the level. A fork near the crossing is a fork, whichever way of
+// the road it leaves from.
+const endWays = new Map();
+for (const w of carWays) for (const id of [w._ids[0], w._ids.at(-1)]) (endWays.get(id) ?? endWays.set(id, []).get(id)).push(w);
+const sharesNearOn = (a, b, x, z, r) => {
+  if (sharesNear(a, b, x, z, r)) return true;
+  if (process.env.NO_FORK_CHAIN) return false;
+  for (const id of [a._ids[0], a._ids.at(-1)]) for (const c of endWays.get(id) ?? []) if (c !== a && c !== b && sharesNear(c, b, x, z, r)) return true;
+  return false;
+};
 const lifted = new Map(); // way -> { H, over: [{ o, x, z }] }
 const overOf = new Map();
 for (const w of carWays) {
   if (!isBridgeT(w.tags)) continue;
   const L = layerOf(w.tags);
-  const over = crossings(w, carGrid).filter(({ it, x, z }) => (!isBridgeT(it.w.tags) || layerOf(it.w.tags) < L) && !sharesNear(w, it.w, x, z, 40)).map(({ it, x, z }) => ({ o: it.w, x, z }));
+  const over = crossings(w, carGrid).filter(({ it, x, z }) => (!isBridgeT(it.w.tags) || layerOf(it.w.tags) < L) && !sharesNearOn(w, it.w, x, z, 40)).map(({ it, x, z }) => ({ o: it.w, x, z }));
   const rail = crossings(w, railGrid).length > 0;
   if (over.length || rail) overOf.set(w, { over, rail });
 }
@@ -404,6 +418,13 @@ const NO_PIN = new Map([
   [29222996, new Set([723613104, 51391600, 51391599, 51384215, 51385456, 51387858])],
   [219663113, new Set([51391845])],
   [51391965, new Set([51384750])],
+  // 丰北桥（2026-12-03，「西五环和西四环的立交道路重合」）：西四环南路的两幅主路是 1.5 公里的高架（30878240 南行、30547272
+  // 北行），南头起点正好在两条第三层定向匝道（159810615、159810620，layer=2）底下。按通用规则，被匝道跨的四环引道
+  // （30878226、1077130610）在交叉点前后 35 米钉在地面，把高架起点也钉住了，19 米外跨小匝道、48 米外跨丰体南路都够不着
+  // 净空，整段高架被打平，叠在辅路上。匝道比高架高一层：这几处不钉，四环引道按 GRADE 往南落，匝道在交叉点附近抬到够。
+  // 辅路（176432994，接着辅路自己跨丰体南路的桥 159810632）同理。
+  [159810615, new Set([30878226, 1077130610, 176432994])],
+  [159810620, new Set([30878226, 1077130610, 176432994])],
 ]);
 const pinsUnder = (W, o) => !NO_PIN.get(W.id)?.has(o.id);
 // 北辅路西头：桥头外 27 米从并入高架的匝道 219663113 底下穿过，匝道再往西 30 多米就和高架绑在一个面上，抬不了多高
@@ -432,12 +453,55 @@ for (const w of carWays) {
   const lf = lifted.get(w);
   if (lf) for (const d of D) LB.set(d.key, Math.max(LB.get(d.key) ?? 0, lf.H));
 }
-for (const [W, lf] of lifted) for (const { o, x, z } of lf.over) if (!lifted.has(o) && pinsUnder(W, o)) for (const d of o._dense) if (Math.hypot(d.x - x, d.z - z) < PIN) pinned.add(d.key);
+// A road a deck crosses is not pinned to the ground there when, within PIN of the crossing, it runs onto another
+// deck - it is that deck's approach, climbing (2026-12-03, 「按这个顺序接着修」): a slip road's flyover over the
+// approach to 光明桥, 广安门桥, 马甸桥, 京承高速's bridges over 北四环东路, 健翔桥, 丰北桥 pinned the approach, and with it
+// the main bridge's end, to the ground; the bridge, 50-130 m long over a wide road, could only arch to 3-5 m between
+// its two pinned ends and went flat. As at 西直门桥 (NO_PIN, which this generalises): the crossing is left unpinned and
+// the crossings pass lifts the upper deck there to clear the approach. AUTO_NO_PIN=0 turns it off.
+let autoNoPin = 0;
+const autoPairs = new Set();
+if (process.env.AUTO_NO_PIN !== '0') {
+  const deckEnd = new Map();
+  for (const [B] of lifted) for (const id of [B._ids[0], B._ids.at(-1)]) (deckEnd.get(String(id)) ?? deckEnd.set(String(id), new Set()).get(String(id))).add(B);
+  // not just the pinned stretch itself: anything within REACH of it along the roads (through junctions too) - a deck end
+  // that close climbs from the pin at STEEP and cannot clear what it crosses (健翔桥's approach pinned 40-60 m out,
+  // 光明桥's through a junction where the pinned slip road meets its side road)
+  const REACH = +(process.env.NOPIN_REACH ?? 45);
+  // decks this is not done for: where the lift it needs over the approach left walls and steps in the audits
+  // (2026-12-03, wallaudit/lipaudit after the first build with this rule: the slip roads' flyovers at 光明桥 and 广渠门桥
+  // over the side roads by the moat, 东四环中路 over a service road at 7364,-460, two links over 广安路 at 西三环南路, two at
+  // 圆明园西路; widening the lift to the crossed road's width changed nothing there)
+  const AUTO_SKIP = new Set([1058097346, 1058097347, 1058097356, 1058097357, 1058097366, 33613006, 1113130067, 104129609, 5168931, 30596783, 655776969, 774859410, 128620745, 26927982,
+    ...(process.env.AUTO_SKIP ?? '').split(',').filter(Boolean).map(Number)]);
+  const nearDeckEnd = (W, start) => {
+    const dist = new Map(start.map((k) => [k, 0])), q = [...start];
+    while (q.length) {
+      const k = q.shift(), dk = dist.get(k);
+      if ([...(deckEnd.get(k) ?? [])].some((B) => B !== W)) return true;
+      for (const [nb, d] of adj.get(k) ?? []) { const c = dk + d; if (c <= REACH && c < (dist.get(nb) ?? Infinity)) { dist.set(nb, c); q.push(nb); } }
+    }
+    return false;
+  };
+  for (const [W, lf] of lifted) for (const { o, x, z } of lf.over) {
+    if (lifted.has(o) || !pinsUnder(W, o)) continue;
+    if (!nearDeckEnd(W, o._dense.filter((d) => Math.hypot(d.x - x, d.z - z) < PIN).map((d) => d.key))) continue;
+    if (AUTO_SKIP.has(W.id)) continue;
+    (NO_PIN.get(W.id) ?? NO_PIN.set(W.id, new Set()).get(W.id)).add(o.id);
+    autoPairs.add(`${W.id}:${o.id}`);
+    autoNoPin++;
+    if (process.env.AUTO_LOG) console.log(`AUTONOPIN ${W.id} ${W.tags.name ?? W._road.cls} over ${o.id} ${o.tags.name ?? o._road.cls} at ${Math.round(x)},${Math.round(z)}`);
+  }
+  console.log(`elevation: ${autoNoPin} crossings over another deck's approach left unpinned`);
+}
+// PIN_WHY=1 (with ELEV_WAY): why each pinned point of those ways is pinned (2026-12-03)
+const pinWhy = process.env.PIN_WHY ? new Map() : null;
+for (const [W, lf] of lifted) for (const { o, x, z } of lf.over) if (!lifted.has(o) && pinsUnder(W, o)) for (const d of o._dense) if (Math.hypot(d.x - x, d.z - z) < PIN) { pinned.add(d.key); pinWhy?.set(d.key, `under ${W.id}:${W.tags.name ?? W._road.cls} (crossing ${o.id}:${o.tags.name ?? o._road.cls} at ${Math.round(x)},${Math.round(z)})`); }
 // A road that ends with nothing on (a bridge cut off at the edge of the data) comes down to the ground
 // before it ends, rather than stopping 6.5 m up in the air.
 const deadEnds = new Set();
 for (const w of carWays) for (const id of [w._ids[0], w._ids.at(-1)]) if ((degCar.get(id) || 0) <= 1) deadEnds.add(String(id));
-for (const k of deadEnds) pinned.add(k);
+for (const k of deadEnds) { pinned.add(k); pinWhy?.set(k, 'dead end'); }
 // A slip road leaving or joining a deck runs alongside it, overlapping, for a while: it stays at the
 // deck's height until it is clear of it, and only then ramps down. Before this it started down from
 // the shared node, was 2 m under the deck's edge where they overlapped, and the parapets closed the
@@ -601,6 +665,7 @@ const heightNear = (W, x, z) => { let best = 0, bd = Infinity; for (const d of W
 // sink the road below into, so a 29 m span over 东二环 with its approaches running alongside 东二环
 // could only climb 1-2 m (STEEP from the pins) and sat on top of the traffic under it. Such bridges
 // go back to the flat, with their pins, and everything is solved again.
+// Kept anyway (below): a bridge that nearly clears, and one whose failures are all lesser roads at its ends.
 // A crossing it cannot clear within END_SLACK of either end, where it clears others, is OSM ending the
 // bridge tag short at an abutment (2026-10-14, 「朝阳路和东四环……弄反了，东四环在上朝阳路在下」): 东四环's two
 // layer-2 decks over 朝阳路 at 慈云寺桥 each also cross a slip road 17 m from their north ends, where the road
@@ -608,6 +673,7 @@ const heightNear = (W, x, z) => { let best = 0, bd = Infinity; for (const d of W
 // left 朝阳路's layer-1 deck on top. Such a crossing is dropped (the crossings pass gives it room or brings
 // it level) and the bridge kept; one it cannot clear in its middle, or all of them, still flattens it.
 const END_SLACK = 35;
+const NEARLY = +(process.env.NEARLY ?? 3.3);
 const arcNear = (W, x, z) => { let best = 0, bd = Infinity; for (const d of W._dense) { const dd = (d.x - x) ** 2 + (d.z - z) ** 2; if (dd < bd) { bd = dd; best = d.s; } } return best; };
 let demoted = 0, endDropped = 0;
 const demotedWays = [];
@@ -615,14 +681,32 @@ for (const [W, lf] of [...lifted]) {
   const len = W._dense.at(-1).s;
   const fail = lf.over.filter(({ o, x, z }) => !lifted.has(o) && heightNear(W, x, z) < DECK - 1.2);
   if (!fail.length) continue;
+  if (pinWhy && process.env.ELEV_WAY?.split(',').includes(String(W.id))) for (const d of W._dense) if (pinned.has(d.key)) console.log('  PIN', W.id, Math.round(d.s), pinWhy.get(d.key) ?? '?');
+  if (pinWhy && process.env.ELEV_WAY?.split(',').includes(String(W.id))) for (const id of [W._ids[0], W._ids.at(-1)]) {
+    const P0 = W._ids[0] === id ? W._pts[0] : W._pts.at(-1), nx = P0[0], nz = P0[1];
+    for (const o of waysAt.get(id) ?? []) if (o !== W) console.log(`  END ${W.id} node ${id}: ${o.id}:${o.tags.name ?? o._road.cls}${lifted.has(o) ? ' (deck)' : ''}`, o._dense.filter((d) => Math.hypot(d.x - nx, d.z - nz) < 60).map((d) => `${(HT.get(d.key) ?? 0).toFixed(1)}${pinned.has(d.key) ? 'P[' + (pinWhy.get(d.key) ?? '?').slice(0, 60) + ']' : ''}`).join(' '));
+  }
   if (process.env.ELEV_WAY?.split(',').includes(String(W.id))) console.log('DEMOTE?', W.id, W.tags.name ?? W._road.cls, fail.map((c) => `${c.o.id}:${c.o.tags.name ?? c.o._road.cls}@${Math.round(c.x)},${Math.round(c.z)} h${heightNear(W, c.x, c.z).toFixed(2)}`).join(' '), 'dense', W._dense.map((d) => `${Math.round(d.s)}:${(HT.get(d.key) ?? 0).toFixed(1)}${pinned.has(d.key) ? 'P' : ''}`).join(' '));
   // only a lesser road at the abutment (a slip road under a main line's end), not two streets' worth
   const atEnd = (c) => { const s = arcNear(W, c.x, c.z); return (s < END_SLACK || len - s < END_SLACK) && CLASS_RANK.indexOf(c.o._road.cls) < CLASS_RANK.indexOf(W._road.cls); };
-  // and only for a deck over another deck: flattening it is what puts the lower deck on top (elsewhere the
-  // old rule stands - kept, the others added walls across lanes in the audit, 41 -> 50)
+  // Until 2026-12-03 only for a deck over another deck (flattening it is what put the lower deck on top), because
+  // opening it to every bridge added walls across lanes in the audit (41 -> 50). It is open to every bridge now
+  // (「西五环和西四环的立交道路重合」): the old rule sent 154 of 1734 bridges flat, whole interchanges among them -
+  // 西四环南路's 1.5 km viaduct over its side road for a slip road under each end, 西五环 over 阜石路 - roads crossing
+  // through each other on the ground. Measured on the elevation (ELEV_CONFLICTS): bridges left flat 147 -> 98, sites
+  // with a wall or step (0.3-2.5 m apart) 63 -> 64, with low headroom under a deck (4.4 m+) 27 -> 45.
   const overDeck = lf.over.some(({ o }) => lifted.has(o));
-  if (overDeck && fail.length < lf.over.length && fail.every(atEnd)) { lf.over = lf.over.filter((c) => !fail.includes(c)); endDropped += fail.length; continue; }
+  // A bridge that nearly clears (every crossing it fails at already 3.5 m+ up, where the crossings pass lifts it the
+  // rest) is kept too, wherever the crossing is: 西五环 over 阜石路 sagged to 4.7 m 38 m from its end, tied to the
+  // collector lane beside it going down, and the whole cloverleaf went flat for 0.6 m.
+  // KEEP_MODE=old: the old rule; A: the old one and "nearly" (the two compared: 121 left flat, 60 walls or steps).
+  const nearly = (c) => heightNear(W, c.x, c.z) >= NEARLY;
+  const ok = process.env.KEEP_MODE === 'B' ? (c) => nearly(c) || atEnd(c) : process.env.KEEP_MODE === 'old' ? (c) => overDeck && atEnd(c) : (c) => nearly(c) || (overDeck && atEnd(c));
+  // all of them nearly cleared is enough too (光明桥 crosses only 东二环's two carriageways, at 3.4 and 4.6 m)
+  if ((fail.length < lf.over.length || fail.every(nearly)) && fail.every(ok)) { lf.over = lf.over.filter((c) => !fail.includes(c)); endDropped += fail.length; continue; }
   lifted.delete(W); demoted++; demotedWays.push(W);
+  // DEMOTE_LOG=1: every bridge sent back to the flat, with the crossings it could not clear (2026-12-03)
+  if (process.env.DEMOTE_LOG) { const m = W._dense[W._dense.length >> 1]; console.log(`DEMOTED ${W.id} ${W.tags.name ?? W._road.cls} L${layerOf(W.tags)} len${Math.round(len)} @${Math.round(m.x)},${Math.round(m.z)} over${lf.over.length} fail ${fail.map((c) => `${c.o.id}:${c.o.tags.name ?? c.o._road.cls}@s${Math.round(arcNear(W, c.x, c.z))} h${heightNear(W, c.x, c.z).toFixed(1)}`).join(' ')}`); }
 }
 if (endDropped) console.log(`elevation: ${endDropped} crossings a bridge could not clear at its very end dropped (the bridge kept)`);
 // A dual carriageway's other half goes with it (2026-10-01): 紫竹院路's two bridges over 西三环 are separate
@@ -639,6 +723,7 @@ for (const D of demotedWays) {
     const [e, f, g, h] = bbOf(W);
     if (e > c + 30 || g < a - 30 || f > d + 30 || h < b - 30) continue;
     lifted.delete(W); demoted++;
+    if (process.env.DEMOTE_LOG) console.log(`DEMOTED ${W.id} ${W.tags.name} twin of ${D.id}`);
   }
 }
 if (demoted) {
@@ -726,6 +811,8 @@ const allX = [];
 const nodeXZ = new Map();
 for (const w of carWays) w._ids.forEach((id, i) => nodeXZ.set(id, w._pts[i]));
 for (const w of carWays) for (const { it, x, z } of crossings(w, carGrid)) if (w.id < it.w.id && !it.w._ids.some((id) => w._ids.includes(id) && Math.hypot(nodeXZ.get(id)[0] - x, nodeXZ.get(id)[1] - z) < 25)) allX.push({ a: w, b: it.w, x, z });
+/** The direction of way W's segment nearest (x, z) (as dirOf below, which is defined after this pass). */
+const dirAt = (W, x, z) => { let best = 0, bd = Infinity; for (let i = 1; i < W._pts.length; i++) { const d = segDist(x, z, W._pts[i - 1][0], W._pts[i - 1][1], W._pts[i][0], W._pts[i][1]); if (d < bd) { bd = d; best = Math.atan2(W._pts[i][1] - W._pts[i - 1][1], W._pts[i][0] - W._pts[i - 1][0]); } } return best; };
 let crossFix = 0;
 for (let iter = 0; iter < (process.env.NO_CROSSFIX ? 0 : 2); iter++) {
   let changed = 0;
@@ -740,7 +827,12 @@ for (let iter = 0; iter < (process.env.NO_CROSSFIX ? 0 : 2); iter++) {
       const hl = U === a ? hb : ha;
       if ((U === a ? ha : hb) - hl >= DECK - 1.2) continue;
       // 净空 5.6 米（桥面厚 1.1 米 + 4.5 米），只抬交叉点前后 12 米：抬多了、抬宽了，匝道来不及在并线前落回去
-      for (const d of near(U, 12)) if ((LB.get(d.key) ?? 0) < hl + DECK - 0.9) { LB.set(d.key, hl + DECK - 0.9); changed++; }
+      // 自动不钉的（autoPairs，2026-12-03）：按被跨的路的宽度和夹角盖住它整个路面、两边再各留 8 米，至少 20 米——
+      // 12 米时光明桥的匝道斜着跨过宽路，底面压在路面边上（墙），抬高的那一小段两头也成了台阶
+      const L0 = U === a ? b : a;
+      let R = 12;
+      if (autoPairs.has(`${U.id}:${L0.id}`)) { const sn = Math.max(0.35, Math.abs(Math.sin(dirAt(U, x, z) - dirAt(L0, x, z)))); R = Math.max(+(process.env.AUTO_LIFT_R ?? 20), L0._road.w / 2 / sn + 8); }
+      for (const d of near(U, R)) if ((LB.get(d.key) ?? 0) < hl + DECK - 0.9) { LB.set(d.key, hl + DECK - 0.9); changed++; }
       if (iter === 0) crossFix++;
       continue;
     }
