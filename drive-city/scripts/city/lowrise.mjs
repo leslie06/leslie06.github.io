@@ -63,6 +63,21 @@ for (const z of zones) {
     if (changed) { fs.writeFileSync(f, JSON.stringify(t)); files++; }
   }
 }
+// the maps' blocks (build.mjs `h`: height in decimetres x 8 + kind, -1 a hole): the far low-rise layer (city/FarBlocks.ts) reads them
+for (const z of zones) {
+  const b = box(z.r), B = T * 4, cap = Math.round(z.cap * 10);
+  for (let bx = Math.floor(b.x0 / B); bx <= Math.floor(b.x1 / B); bx++) for (let bz = Math.floor(b.z0 / B); bz <= Math.floor(b.z1 / B); bz++) {
+    const f = path.join(OUT, 'map', `m_${bx}_${bz}.json`);
+    if (!fs.existsSync(f)) continue;
+    const list = JSON.parse(fs.readFileSync(f, 'utf8'));
+    let changed = false;
+    for (const e of list) for (let i = 0; i < (e.h?.length ?? 0); i++) {
+      if (e.h[i] < 0 || (e.h[i] >> 3) <= cap || !overlaps(e.b[i], z.r)) continue;
+      e.h[i] = cap * 8 + (e.h[i] & 7); changed = true;
+    }
+    if (changed) fs.writeFileSync(f, JSON.stringify(list));
+  }
+}
 // the far skyline (build.mjs: rows of 8 sorted by x, centres as decimetre deltas): the boxes standing in a zone go
 {
   const f = path.join(OUT, 'skyline.json');

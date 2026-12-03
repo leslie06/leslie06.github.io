@@ -3065,7 +3065,9 @@ for (const [k, t] of tiles) {
     // (a block of roads and trees only, -12_9, was a 404 and a warning on every boot)
     if (index[k] && !blocks.has(bk0)) blocks.set(bk0, []);
     if (!t.buildings.length && !t.areas.length) continue;
-    const e = { k, w: [], g: [], p: [], b: [] };
+    // h（2026-12-03，远景层的矮楼体块 city/FarBlocks.ts，docs/flight-design.md §3.2）：和 b 一一对应，外圈是
+    // 高度（分米）× 8 + 楼的类别（KINDS 的下标），洞是 -1
+    const e = { k, w: [], g: [], p: [], b: [], h: [] };
     for (const a of t.areas) {
       // 机场的跑道、滑行道、机坪按广场的颜色画（2026-11-16）
       const dst = a.k === 'water' ? e.w : GREEN.has(a.k) ? e.g : a.k === 'plaza' || a.k === 'runway' || a.k === 'apron' ? e.p : null;
@@ -3073,7 +3075,11 @@ for (const [k, t] of tiles) {
       dst.push(ints(a.o));
       for (const h of a.hs ?? []) dst.push(ints(h));
     }
-    for (const b of t.buildings) { e.b.push(ints(b.o)); for (const h of b.hs ?? []) e.b.push(ints(h)); }
+    const KIND = ['glass', 'office', 'resid', 'hutong', 'trad', 'wall', 'low', 'station'];
+    for (const b of t.buildings) {
+      e.b.push(ints(b.o)); e.h.push(Math.round(b.h * 10) * 8 + Math.max(0, KIND.indexOf(b.k)));
+      for (const h of b.hs ?? []) { e.b.push(ints(h)); e.h.push(-1); }
+    }
     const bk = `${Math.floor(t.ix / 4)}_${Math.floor(t.iz / 4)}`;
     (blocks.get(bk) ?? blocks.set(bk, []).get(bk)).push(e);
   }

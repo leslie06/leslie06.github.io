@@ -82,6 +82,16 @@ export interface GameEvents {
   'checkin': { id: string; x: number; z: number; found: number; total: number };
   /** The landmark asked for (CheckinApi.want: the day's, daily/) reached, checked in before or not. */
   'checkin:visit': { id: string };
+  /** 上了飞机（aircraft/，2026-12-03）：直升机还是小飞机，租的还是自己的。 */
+  'air:board': { kind: 'heli' | 'plane'; own: boolean };
+  /** 一段飞完（落地）：这段飞了多少米。 */
+  'air:leg': { kind: 'heli' | 'plane'; m: number };
+  /** 直升机落在一栋楼顶上（和上一次不是同一栋）。 */
+  'air:roof': { key: string; n: number };
+  /** 空中打卡（在地标上空悬停 3 秒）。 */
+  'air:checkin': { id: string };
+  /** 摔了。 */
+  'air:crash': { kind: 'heli' | 'plane' };
   /** 南锣鼓巷 (district/): something bought at a counter, the studio's camera going off, a go on the dance machine. */
   'district:buy': { shop: string; item: string; price: number };
   'player:dress': { wear: import('../game/Contracts').Wear };

@@ -39,6 +39,8 @@ export class SkylineLod {
     geo.setAttribute('aKind', this.kinds);
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0 });
     mat.customProgramCacheKey = () => 'skyline2';
+    // 2026-12-03：雨里变深、屋顶积雪（render/Wet.ts），和近处的楼、远景层的矮楼一样（从天上看，白屋顶中间立着一片米色盒子）
+    mat.userData.wet = true;
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uNight = env.uNight;
       sh.uniforms.uLate = env.uLate ?? { value: 0 };
@@ -68,7 +70,10 @@ export class SkylineLod {
   vec2 cell = vec2(u / 3.2, vW.y / 3.2);
   // as the detailed facades (Materials.ts): fewer lit the later it is, glass towers a cool white, housing warm; dim enough
   // to keep its colour under the night's exposure
-  float on = step(mix(0.52, 0.9, uLate), skyHash(floor(cell) + floor(vW.xz / 40.0)));
+  float thr = mix(0.52, 0.9, uLate);
+  // far off a pixel covers many windows: their share lit, not one window's coin toss (2026-12-03: from the air the
+  // skyline crawled like a carpet), and dimmer: a wall of averaged windows glowed as one beige slab
+  float on = mix(step(thr, skyHash(floor(cell) + floor(vW.xz / 40.0))), (1.0 - thr) * 0.4, smoothstep(0.25, 0.8, max(fwidth(cell.x), fwidth(cell.y))));
   totalEmissiveRadiance += mix(vec3(1.0, 0.7, 0.4), vec3(0.62, 0.8, 1.0), skyGlass) * skyWin * on * uNight * 0.4;
 }`);
     };

@@ -58,7 +58,7 @@ css(`
 `);
 
 /** `call:i` / `fetch:i`: your car `i` brought to the kerb (the phone) or into the garage. */
-export type Item = 'engine' | 'tyres' | 'nitro' | 'repair' | 'paint' | 'impound' | 'dashcam' | 'transfer' | `car:${LuxuryBody}` | `call:${number}` | `fetch:${number}`;
+export type Item = 'engine' | 'tyres' | 'nitro' | 'repair' | 'paint' | 'impound' | 'dashcam' | 'transfer' | `car:${LuxuryBody}` | `call:${number}` | `fetch:${number}` | `air:${string}`;
 export interface GarageView {
   cash: number;
   /** The car in the garage is one of your cars (the upgrades are on it). */
@@ -101,8 +101,23 @@ export interface DealerView {
 
 const pips = (n: number, of: number) => '●'.repeat(n) + '○'.repeat(Math.max(0, of - n));
 
+/** 车行里的飞机（aircraft/，2026-12-03）：直升机、小飞机，买了停在哪儿。 */
+export interface AirRow { kind: string; name: string; what: string; price: number; have: boolean; haveLabel: string }
+
 /** The garage screen: upgrades with their price, repairs, paint, the impound. Mouse and touch. */
 export class GarageMenu {
+  /** 车行最后那几行（aircraft/ 装了才有）。 */
+  air: (() => readonly AirRow[]) | null = null;
+  private airRows(p: HTMLElement, cash: number, blocked = false): void {
+    const rows = this.air?.() ?? [];
+    if (!rows.length) return;
+    el('div', 'sub', p).textContent = t('air.dealer');
+    for (const a of rows) {
+      const short = !a.have && cash < a.price;
+      this.row(p, a.name, a.what + (short ? ` · ¥${a.price.toLocaleString('en-US')}` : ''), a.have || short ? undefined : a.price, !a.have && !short && !blocked,
+        () => this.onBuy(`air:${a.kind}`), a.have ? a.haveLabel : short ? t('garage.short', { n: (a.price - cash).toLocaleString('en-US') }) : t('garage.buy'));
+    }
+  }
   private root: HTMLDivElement;
   private panel: HTMLDivElement;
   onBuy: (item: Item, paint?: string) => void = () => {};
@@ -183,6 +198,7 @@ export class GarageMenu {
       const have = v.ownBodies.includes(d.body);
       this.row(p, t(`car.${d.body}`), t('garage.carWhat', { kmh: d.kmh, s: d.to100 }), have ? undefined : d.price, !have && v.cash >= d.price, () => this.onBuy(`car:${d.body}`), have ? t('garage.carHave') : t('garage.buy'));
     }
+    this.airRows(p, v.cash);
     const leave = el('button', 'leave', p);
     leave.textContent = t('garage.leave');
     leave.addEventListener('click', () => this.onClose());
@@ -220,6 +236,7 @@ export class GarageMenu {
       this.row(p, t(`car.${d.body}`), t('garage.carWhat', { kmh: d.kmh, s: d.to100 }) + (short ? ` · ¥${d.price.toLocaleString('en-US')}` : ''), short ? undefined : d.price, !v.wanted && !short, () => this.onBuy(`car:${d.body}`), short ? t('garage.short', { n: (d.price - v.cash).toLocaleString('en-US') }) : t('garage.order'),
         { body: d.body, upper: d.paint, lower: d.paint, taxi: false });
     }
+    this.airRows(p, v.cash, v.wanted);
     const leave = el('button', 'leave', p);
     leave.textContent = t('garage.dealerClose');
     leave.addEventListener('click', () => this.onClose());

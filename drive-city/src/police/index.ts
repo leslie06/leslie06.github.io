@@ -305,6 +305,8 @@ export async function install(engine: Engine): Promise<void> {
   /** 玩家现在算不算在空侧（police/Zone.ts）；坐在公交、出租车里不算。 */
   const inAirside = (): boolean => {
     const ap = airport();
+    // 小飞机（aircraft/）：公务机坪上走着去租的、开着小飞机滑行的，不算
+    if (engine.get<{ name: string; allowedAirside?(x: number, z: number): boolean }>('aircraft')?.allowedAirside?.(P.x, P.z)) return false;
     return !!ap && !pl.riding && trespassing((x, z) => ap.airside(x, z), g, P.x, P.y, P.z);
   };
   /** 至少 n 星：提示 `key`（前面带上现在的星），新的星照常让 HUD、警笛响一下。 */

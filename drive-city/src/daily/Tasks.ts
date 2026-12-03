@@ -4,7 +4,7 @@ import type { TKey } from '../core/I18n';
 /** 容易 / 中等 / 难: one of each a day. */
 export type Tier = 0 | 1 | 2;
 /** No two of a day's three from the same one. */
-export type Cat = 'drive' | 'money' | 'race' | 'deliver' | 'roam' | 'lane' | 'police';
+export type Cat = 'drive' | 'money' | 'race' | 'deliver' | 'roam' | 'lane' | 'police' | 'air';
 /** Where 带我去 leads: a 快速前往 spot (travel/), or the day's landmark. */
 export type Where = 'nanluo' | 'tofu' | 'landmark' | 'airport';
 
@@ -67,7 +67,11 @@ export const TASKS: readonly TaskDef[] = [
   def({ id: 'checkin', tier: 1, cat: 'roam', n: 1, name: 'dly.t.checkin', on: 'checkin', count: () => 1, open: (c) => c.checkinsLeft > 0 }),
   // 首都机场（2026-11-16）：看一架飞机落地——daily/ 自己数（AirportApi.flights 里落地的那架接地时离玩家 LANDING_R 米内）
   { id: 'landing', tier: 1, cat: 'roam', n: 1, name: 'dly.t.landing', where: 'airport', open: (c) => !!c.airport },
+  // 直升机（aircraft/，2026-12-03）：飞一段、空中打卡
+  def({ id: 'fly', tier: 1, cat: 'air', n: 5000, name: 'dly.t.fly', on: 'air:leg', count: (e) => (e.kind === 'heli' ? e.m : 0) }),
+  def({ id: 'aircheck', tier: 1, cat: 'air', n: 2, name: 'dly.t.aircheck', on: 'air:checkin', count: () => 1 }),
   // 难
+  def({ id: 'roofs', tier: 2, cat: 'air', n: 3, name: 'dly.t.roofs', on: 'air:roof', count: () => 1 }),
   def({ id: 'trial', tier: 2, cat: 'race', n: 1, name: 'dly.t.trial', on: 'trial:finish', count: (e) => (e.medal >= 1 ? 1 : 0) }),
   def({ id: 'escape', tier: 2, cat: 'police', n: 1, name: 'dly.t.escape', on: 'wanted:escaped', count: (e) => (e.level >= 3 ? 1 : 0) }),
   def({ id: 'wreck', tier: 2, cat: 'police', n: 3, name: 'dly.t.wreck', on: 'police:wrecked', count: (e) => (e.nearPlayer ? 1 : 0) }),

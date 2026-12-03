@@ -29,6 +29,7 @@ import { DAILY_EN, DAILY_ZH } from './i18n/daily';
 import { REC_EN, REC_ZH } from './i18n/records';
 import { STREET_EN, STREET_ZH } from './i18n/street';
 import { RUNWAY_EN, RUNWAY_ZH } from './i18n/runway';
+import { AIRCRAFT_EN, AIRCRAFT_ZH } from './i18n/aircraft';
 import { AIRJOBS_EN, AIRJOBS_ZH } from './i18n/airjobs';
 import { DRIFTPARK_EN, DRIFTPARK_ZH } from './i18n/driftpark';
 
@@ -44,6 +45,7 @@ const EN = {
   ...REC_EN,
   ...STREET_EN,
   ...RUNWAY_EN,
+  ...AIRCRAFT_EN,
   ...AIRJOBS_EN,
   ...DRIFTPARK_EN,
   'title.name': 'B CITY CHASE',
@@ -906,6 +908,7 @@ const ZH: Record<TKey, string> = {
   ...REC_ZH,
   ...STREET_ZH,
   ...RUNWAY_ZH,
+  ...AIRCRAFT_ZH,
   ...AIRJOBS_ZH,
   ...DRIFTPARK_ZH,
   'title.name': 'b城追车',

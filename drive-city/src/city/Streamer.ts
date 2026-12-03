@@ -157,6 +157,12 @@ export class CityStreamer implements System {
   private rr = 0;
   private waiters: (() => void)[] = [];
   private radius: number;
+  /**
+   * 细节半径少几块（2026-12-03，aircraft/：离地 200 米以上少一块，docs/flight-design.md §7）：飞高了画面里的细节地块比地面多，
+   * 远景层接得住，省下的正好抵掉。只管新取和卸掉，物理块照旧。
+   */
+  detailCut = 0;
+  private get liveRadius(): number { return Math.max(1, this.radius - this.detailCut); }
   private vegRadius: number;
   private physRadius = 1;
   private treeLists = new Map<string, { m: Float32Array[]; c: Float32Array[] }>();
@@ -295,7 +301,7 @@ export class CityStreamer implements System {
   private wanted(): string[] {
     const [fx, fz] = tileOf(this.focus.x, this.focus.z);
     const out: { k: string; d: number }[] = [];
-    const r = this.radius;
+    const r = this.liveRadius;
     for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
       const d = dx * dx + dz * dz;
       if (d > (r + 0.5) * (r + 0.5)) continue;
@@ -670,7 +676,7 @@ export class CityStreamer implements System {
           else if (o.name === 'roofprops') o.visible = ROOF_PROPS && (this.lowTier ? d === 0 : !far);
         }
       }
-      if (d > this.radius + 1) this.unload(t);
+      if (d > this.liveRadius + 1) this.unload(t);
       else if (d <= this.physRadius && !t.body) this.addBody(t);
       else if (d > this.physRadius + 1 && t.body) this.dropBody(t);
     }

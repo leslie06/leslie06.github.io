@@ -156,7 +156,9 @@ export class Minimap implements System {
     // Zoom: metres of map height on screen, opening up with speed.
     const pl = this.engine.get<PlayerApi>('player'), car = this.engine.get<VehicleApi>('vehicle')?.car;
     const kmh = pl?.mode === 'onfoot' || !car ? 0 : car.speed * 3.6;
-    const want = pl?.mode === 'onfoot' ? 170 : Math.min(720, 250 + kmh * 3.4);
+    // 飞着（aircraft/）：随高度和速度拉远
+    const air = this.engine.get<{ name: string; flying: boolean; alt: number; speed: number }>('aircraft');
+    const want = air?.flying ? Math.min(2400, 300 + air.alt * 2.4 + air.speed * 9) : pl?.mode === 'onfoot' ? 170 : Math.min(720, 250 + kmh * 3.4);
     this.span += (want - this.span) * (1 - Math.exp(-dt * 1.2));
     const now = performance.now();
     // 省电档（弱手机，`engine.lite`）15 Hz：一次重画在 CPU 降速 4 倍时约 0.8 ms

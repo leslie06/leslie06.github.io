@@ -31,6 +31,7 @@ import { registerCharacterPoses } from './character/Poses';
 import * as nav from './nav';
 import { registerNavPoses } from './nav/Poses';
 import * as police from './police';
+import { installAircraft } from './aircraft';
 import { registerPolicePoses } from './police/Poses';
 import { registerVehiclePoses } from './vehicle/Poses';
 import * as missions from './missions';
@@ -172,7 +173,7 @@ async function boot() {
   if (worldName === 'city') await travel.install(engine);
   if (worldName === 'city') lightup.install(engine);
   if (worldName === 'city') await estate.install(engine);
-  if (worldName === 'city') { await police.install(engine); await missions.install(engine); await races.install(engine); await park.install(engine); await home.install(engine); await garage.install(engine); await underground.install(engine); await stunts.install(engine); await collect.install(engine); await checkin.install(engine); await trials.install(engine); await intro.install(engine); await events.install(engine); await npc.install(engine); await life.install(engine); await contacts.install(engine); leaderboard.install(engine); await story.install(engine); campaign.install(engine); }
+  if (worldName === 'city') { await police.install(engine); installAircraft(engine); await missions.install(engine); await races.install(engine); await park.install(engine); await home.install(engine); await garage.install(engine); await underground.install(engine); await stunts.install(engine); await collect.install(engine); await checkin.install(engine); await trials.install(engine); await intro.install(engine); await events.install(engine); await npc.install(engine); await life.install(engine); await contacts.install(engine); leaderboard.install(engine); await story.install(engine); campaign.install(engine); }
   if (worldName === 'city') await adventure.install(engine);
   if (worldName === 'city') await district.install(engine);
   if (worldName === 'city') street.install(engine);

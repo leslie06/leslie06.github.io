@@ -13,7 +13,7 @@ import { bodyOfSpec, bodySettled, readyBodies, type BodySource, type BodyType } 
 import { SPEC_OF, TAXI } from '../vehicle/Spec';
 import { Vehicle } from '../vehicle/Vehicle';
 import { BuyButton } from './BuyButton';
-import { GarageMenu, type Item } from './GarageMenu';
+import { GarageMenu, type AirRow, type Item } from './GarageMenu';
 import { CarThumbs } from './Thumbs';
 
 import { DEALER, ENGINE, FINE, isLuxury, NITRO, PRICE, TRANSFER, TYRES, type LuxuryBody } from './Parts';
@@ -487,7 +487,14 @@ export async function install(engine: Engine): Promise<void> {
     engine.events.emit('game:pause', { paused: false });
     engine.get<UiApi>('ui')?.overlay(false);
   };
+  menu.air = () => engine.get<{ name: string; dealerRows?(): readonly AirRow[] }>('aircraft')?.dealerRows?.() ?? [];
   menu.onBuy = (item, paint) => {
+    // 飞机（aircraft/）：钱在那边扣，买了停在家里
+    if (item.startsWith('air:')) {
+      engine.get<{ name: string; buy?(kind: string): boolean }>('aircraft')?.buy?.(item.slice(4));
+      if (dealerOpen) menu.renderDealer(dealerView()); else refresh();
+      return;
+    }
     if (!dealerOpen) { buy(item, paint); return; }
     // ordered (or one of yours sent for): back to the street to fetch it
     const ok = isCarItem(item) ? order(item.slice(4) as LuxuryBody)

@@ -278,6 +278,10 @@ export class TouchControls implements System {
   private rawX = 0; private rawY = 0; private pendX = 0; private pendY = 0; private lookV = 0; private lookAt = 0;
   private shown = false;
   private driving = true;
+  /** 开着直升机、小飞机（aircraft/）：右边的键换成前进/油门、▲、▼，油门不自动。 */
+  private flying: 'heli' | 'plane' | null = null;
+  private qdrift!: HTMLElement;
+  private qbrake!: HTMLElement;
   private state = {
     steer: 0, forward: 0, back: 0, handbrake: false, sprint: false, analog: false, nitro: false,
     lookDX: 0, lookDY: 0, sample: (): void => this.sample(),
@@ -325,7 +329,9 @@ export class TouchControls implements System {
     this.button(arrows, 'drive', '▶', (down) => { this.keys.right = down; if (down) this.armed = true; }, true);
     // the drift key is the handbrake key (Vehicle.ts `ARCADE`)
     this.button(qq, 'drive', t('touch.hand'), (down) => { this.keys.drift = down; if (down) this.armed = true; }, true, 'qbtn drift');
+    this.qdrift = this.btns[this.btns.length - 1].el;
     this.button(qq, 'drive', t('touch.brake'), (down) => { this.keys.brake = down; }, true, 'qbtn qbrake');
+    this.qbrake = this.btns[this.btns.length - 1].el;
     this.button(qq, 'drive', t('touch.nitro'), (down) => { this.state.nitro = down; if (down) this.armed = true; }, true, 'qbtn qnitro');
     this.qnitro = this.btns[this.btns.length - 1].el;
     this.button(qq, 'drive', t('touch.gas'), (down) => { this.keys.gas = down; }, true, 'qbtn qgas');
@@ -456,9 +462,16 @@ export class TouchControls implements System {
 
   private syncMode(): void {
     for (const b of this.btns) if (b.mode !== 'both') b.el.hidden = (b.mode === 'drive') !== this.driving;
-    this.qnitro.hidden = !(this.driving && this.n2o);
-    this.qgas.hidden = !this.driving || this.autoGas;
-    this.qq.classList.toggle('manual', !this.autoGas);
+    const fly = this.flying, auto = this.autoGas && !fly;
+    this.qnitro.hidden = !(this.driving && (this.n2o || !!fly));
+    this.qgas.hidden = !this.driving || auto;
+    this.qq.classList.toggle('manual', !auto);
+    const label = (b: HTMLElement, s: string) => { if (b.textContent !== s) b.textContent = s; };
+    label(this.qdrift, t(fly === 'plane' ? 'touch.pull' : fly ? 'touch.up' : 'touch.hand'));
+    label(this.qnitro, t(fly === 'plane' ? 'touch.dive' : fly ? 'touch.down' : 'touch.nitro'));
+    label(this.qgas, t(fly === 'plane' ? 'touch.throttle' : fly ? 'touch.fwd' : 'touch.gas'));
+    label(this.qbrake, t(fly === 'heli' ? 'touch.aback' : 'touch.brake'));
+    document.body.classList.toggle('dc-fly', !!fly);
     this.pads.hidden = this.driving;
     this.qq.hidden = !this.driving;
     document.body.classList.toggle('dc-qq', this.driving);
@@ -485,16 +498,30 @@ export class TouchControls implements System {
       if (!show) this.release();
     }
     const player = this.engine.get<PlayerApi>('player');
-    const driving = player?.mode !== 'onfoot';
-    if (driving !== this.driving) {
+    const air = this.engine.get<{ name: string; flying: boolean; kind: 'heli' | 'plane' | null }>('aircraft');
+    const flying = air?.flying ? air.kind : null;
+    const driving = player?.mode !== 'onfoot' || !!flying;
+    if (driving !== this.driving || flying !== this.flying) {
       this.driving = driving;
+      this.flying = flying;
       this.syncMode();
       this.release();
       this.armed = false;
     }
     const veh = this.engine.get<VehicleApi>('vehicle');
     if (this.autoGas !== touchPrefs.autoGas) { this.autoGas = touchPrefs.autoGas; this.syncMode(); this.armed = false; }
-    if (driving) {
+    if (flying) {
+      // 飞：方向键转向（照样有拉拽感），前进/后退（油门/刹车）、▲ ▼ 都是按住才有
+      const k = this.keys, want = (k.right ? 1 : 0) - (k.left ? 1 : 0);
+      const rate = want === 0 || want * this.steerNow < 0 ? 10 : 5;
+      this.steerNow += Math.max(-rate * dt, Math.min(rate * dt, want - this.steerNow));
+      this.state.steer = this.steerNow;
+      this.state.analog = false;
+      this.state.forward = k.gas ? 1 : 0;
+      this.state.back = k.brake ? 1 : 0;
+      this.state.handbrake = k.drift;
+      this.goEl.hidden = true;
+    } else if (driving) {
       // QQ飞车: the car goes by itself, not until a first tap after getting in or a cut scene, or every car would drive
       // off on its own (the pause screen and the garage turn input off too: those keep it going).
       if (!veh?.occupied || (!veh.inputEnabled && ui?.state === 'playing')) this.armed = false;
@@ -528,10 +555,10 @@ export class TouchControls implements System {
       this.goEl.hidden = !this.autoGas || this.armed || !veh?.inputEnabled || k.brake;
     }
     const n2o = (veh?.car.tune.nitro ?? 0) > 0;
-    if (n2o !== this.n2o) { this.n2o = n2o; this.syncMode(); if (!n2o) this.state.nitro = false; }
+    if (n2o !== this.n2o) { this.n2o = n2o; this.syncMode(); if (!n2o && !flying) this.state.nitro = false; }
     const park = this.engine.get<ParkApi>('park');
     const prompt = park?.prompt === 'board' ? t('hud.ride') : park?.prompt === 'exit' ? t('hud.rideOff') : player?.prompt;
-    const label = prompt === t('npc.talk') ? t('touch.talk') : !park?.prompt && driving ? (prompt ? t('touch.leap') : t('touch.exit'))
+    const label = flying ? t('air.exit') : prompt === t('npc.talk') ? t('touch.talk') : !park?.prompt && driving ? (prompt ? t('touch.leap') : t('touch.exit'))
       : player?.nearCar ? t('touch.enter') : t('touch.interact');
     const text = `F\n${label}`;
     for (const b of [this.interactBtn, this.qf]) {

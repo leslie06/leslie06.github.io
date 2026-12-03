@@ -61,6 +61,9 @@ export class MapData {
   readonly ready: Promise<void>;
   private resolveReady!: () => void;
   private worker: Worker | null = null;
+  /** Told of each tile and each finished block as the crawl brings them in (city/far/: the far ground and blocks). */
+  onTile?: (msg: MapTileMsg) => void;
+  onBlock?: (key: string) => void;
 
   constructor(readonly graph: LaneGraph) {
     this.ready = new Promise((r) => { this.resolveReady = r; });
@@ -89,7 +92,7 @@ export class MapData {
       w.onmessage = (ev: MessageEvent<MapWorkerOut>) => {
         const m = ev.data;
         if ('tile' in m) this.ingest(m.tile);
-        else if ('block' in m) { this.tilesLoaded++; this.version++; }
+        else if ('block' in m) { this.tilesLoaded++; this.version++; this.onBlock?.(m.block); }
         else { w.terminate(); this.worker = null; this.done(); if (m.failed) console.warn(`[nav] ${m.failed} map blocks failed to load`); }
       };
       w.onerror = (e) => { console.warn('[nav] map worker', e.message); this.done(); };
@@ -100,10 +103,14 @@ export class MapData {
 
   private done(): void { this.complete = true; this.version++; this.resolveReady(); }
 
+  /** One tile's map data (buildings, water...) once the crawl has brought it in (aircraft/: roofs to land on). */
+  tileMsg(ix: number, iz: number): MapTileMsg | null { return this.tiles.get(ck(ix, iz))?.msg ?? null; }
+
   private ingest(msg: MapTileMsg): void {
     this.tiles.set(ck(msg.ix, msg.iz), { msg, cell: null });
     this.coarseAreas.delete(ck(Math.floor(msg.ix * FINE / COARSE), Math.floor(msg.iz * FINE / COARSE)));
     this.version++;
+    this.onTile?.(msg);
   }
 
   private cell(map: Map<number, RoadCell>, k: number): RoadCell {

@@ -13,20 +13,25 @@ export const HELI_SIGHT = 170;
 const COLOURS: Record<string, string> = { white: '#f2f3f1', blue: '#1c47a8', dark: '#1b1d20', grey: '#8a8e92', glass: '#0d1a24' };
 type Part = { p: number[]; n: number[]; i: number[] };
 
-type HeliModel = Record<string, Record<string, Part>>;
+export type HeliModel = Record<string, Record<string, Part>>;
 
-/** One group of the model (hull, rotor, fan) as a vertex-coloured geometry, moved by (dx, dy, dz); glass apart. */
-function group(model: HeliModel, name: 'hull' | 'rotor' | 'fan', dx = 0, dy = 0, dz = 0): { paint: THREE.BufferGeometry; glass: THREE.BufferGeometry | null } {
+/**
+ * One group of the model (hull, rotor, fan) as a vertex-coloured geometry, moved by (dx, dy, dz); glass apart.
+ * `colours` overrides the paint by material; `keep(mat, i)` drops triangle i of a material when false (aircraft/: the
+ * player's helicopter in a livery of its own, the 警察 lettering left out).
+ */
+export function group(model: HeliModel, name: 'hull' | 'rotor' | 'fan', dx = 0, dy = 0, dz = 0, colours: Record<string, string> = COLOURS,
+  keep?: (mat: string, p: readonly number[], i: readonly number[], t: number) => boolean): { paint: THREE.BufferGeometry; glass: THREE.BufferGeometry | null } {
   const parts = model[name];
   const out: THREE.BufferGeometry[] = [], glass: THREE.BufferGeometry[] = [];
   for (const [mat, g] of Object.entries(parts)) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(g.p, (v, i) => v / 1000 + (i % 3 === 0 ? dx : i % 3 === 1 ? dy : dz)), 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(g.n, (v) => v / 100), 3));
-    const c = new THREE.Color(COLOURS[mat] ?? '#ff00ff'), col = new Float32Array(g.p.length);
+    const c = new THREE.Color(colours[mat] ?? COLOURS[mat] ?? '#ff00ff'), col = new Float32Array(g.p.length);
     for (let i = 0; i < col.length; i += 3) col.set([c.r, c.g, c.b], i);
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    geo.setIndex(g.i);
+    geo.setIndex(keep ? g.i.filter((_, k) => keep(mat, g.p, g.i, k - k % 3)) : g.i);
     (mat === 'glass' ? glass : out).push(geo);
   }
   return { paint: mergeGeometries(out)!, glass: glass.length ? mergeGeometries(glass) : null };

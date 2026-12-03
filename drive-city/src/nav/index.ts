@@ -84,6 +84,9 @@ export async function install(engine: Engine): Promise<void> {
   if (!world || !graph) return;
   const router = new Router(graph);
   const map = new MapData(graph);
+  // 远景层（city/far/）也吃大地图爬回来的数据：地面上画屋顶、远处立矮楼
+  const far = (world as { far?: { addTile(m: unknown): void; blockDone(k: string): void } | null }).far;
+  if (far) { map.onTile = (m) => far.addTile(m); map.onBlock = (k) => far.blockDone(k); }
   const landmarks = await loadLandmarks();
   // Not awaited: the map draws without them until they arrive.
   const places: Place[] = [];

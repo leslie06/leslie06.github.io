@@ -1,6 +1,6 @@
 # b城追车 / B CITY CHASE（目录：drive-city）— 北京背景的 GTA 式开放世界（three.js）
 
-设计文档：https://claude.ai/code/artifact/f84d740e-9e09-4de4-8d47-41c433772ad6（里程碑 M0–M5）。机场：`docs/airport-design.md`（机场高速和首都机场，三批，2026-11-16 三批都做了：能开到机场、机场像机场、飞机滑行和空侧玩法）。计划文档：`docs/gta-plan.md`（剧情任务，没有枪）、`docs/characters.md`（写实人物管线和人物标准）、`docs/melee.md`（徒步近战）、`docs/open-world-play-design.md`、`docs/street-level-design.md`（开车沉浸感和下车玩法，分三批；第一批和第二批已做，第三批做了 A7 乘客评星、C4 路人问路和小委托、C5 柜台接活、A6 车流的北京规矩、B7 名片街（11-12 收尾，待提交），剩 B6 路面断面）。
+设计文档：https://claude.ai/code/artifact/f84d740e-9e09-4de4-8d47-41c433772ad6（里程碑 M0–M5）。机场：`docs/airport-design.md`（机场高速和首都机场，三批，2026-11-16 三批都做了：能开到机场、机场像机场、飞机滑行和空侧玩法）。直升机和飞机：`docs/flight-design.md`（2026-12-03；三批都做了：远景层 `city/far/`、直升机和小飞机 `aircraft/`）。计划文档：`docs/gta-plan.md`（剧情任务，没有枪）、`docs/characters.md`（写实人物管线和人物标准）、`docs/melee.md`（徒步近战）、`docs/open-world-play-design.md`、`docs/street-level-design.md`（开车沉浸感和下车玩法，分三批；第一批和第二批已做，第三批做了 A7 乘客评星、C4 路人问路和小委托、C5 柜台接活、A6 车流的北京规矩、B7 名片街（11-12 收尾，待提交），剩 B6 路面断面）。
 
 现状：M0 车辆沙盒完成（操控评审 7.0/10）；M1–M3 完成（按 OSM 还原北京到五环（2026-10-16 从四环扩出去；2026-11-08 南边沿 4 号线扩到枣园、清源路；2026-11-16 沿机场高速到首都机场；2026-11-17 接上机场二高；2026-11-30 通州：通燕高速到河北燕郊立交、京通快速路到通州万达，燕郊那一小块读河北的 OSM 提取）、分块流式加载、交通、抢车、行人）；M4 进行中——警察、地图/GPS、任务已完成，剧情战役（`campaign/`）第一幕五章已完成（见 `docs/gta-plan.md` §5–9），近战在 `combat/`。默认 `?world=city`；`?world=drift` 是漂移练习场（`driftpark/`，城里暂停菜单有入口，见 `gameplay.md`）；其他值（如 `?world=yard`）进入 M0 沙盒，只有沙盒里注册了 `ui_hud` / `ui_menu` 两个 pose。
 
@@ -9,7 +9,7 @@
 | 文件 | 内容 |
 |---|---|
 | `vehicles.md` | 九种车身、Blender 车辆/摩托管线（`car.py`、`import.mjs`、`pack.mjs`）、两轮车、电动车、撞击顿帧、车损 |
-| `render.md` | 路灯光照图、Blender 行道树及变体、一帧的开销分布（`budget.mjs`）、车辆视锥剔除 |
+| `render.md` | 路灯光照图、Blender 行道树及变体、一帧的开销分布（`budget.mjs`）、车辆视锥剔除、远景层（远处的地面、矮楼、细节分块掩码） |
 | `street.md` | 近处路灯和信号灯杆、护栏 LOD、街道设施、屋顶杂物、撞飞街道设施、路灯/候车亭避开车道、沿街店面 |
 | `city-data.md` | OSM 数据源（pbf + osmium）、区域和走廊（新框要写 `since`，否则全图编号挪位）、机器学习建筑轮廓与高度、住宅类型、树冠与绿地、指路标志、挡路建筑、建筑下穿通道 |
 | `roads-elevation.md` | 立交与高程模型（含各种坑和审计脚本）、过街天桥、地铁口、铁路、大院围墙、河道、下穿隧道、死胡同、可通行性普查 |
@@ -24,6 +24,7 @@
 | `district.md` | 精华街区南锣鼓巷：Blender 脚本 `nanluo.py`（从地安门东大街到鼓楼东大街，三处拐弯，拆成 `nanluo` / `nanluo_n1` / `nanluo_n2` 三个地标）、能进的 11 家店、店主和人流、室内相机、照相馆和跳舞机、换装（`character/hero/Wear.ts`）、小酒馆驻唱、四合院、送外卖、找猫（`district/Cats.ts`）、黑豹收保护费、小飞龙和小雨碰头；后海（地标 `houhai`、`district/Houhai.ts`：酒吧街、银锭桥、划船、冬天冰场、能进的蓝莲花酒吧）；产业和安全屋（`estate/` 记账、`district/Owned.ts`：烤串摊、小酒馆、蓝莲花能买能升级、日结进账、黑豹砸店、四合院东厢房能睡觉） |
 | `landmarks.md` | Blender 地标管线（`import.mjs`、`Glb.ts` 命名约定、Blender 插件）、楼梯/挡车块、每个地标和每批次 |
 | `hosting-phones.md` | 静态托管第 1-5 轮（启动下载量和时间）、加载进度条、手机分辨率、触屏操作 |
+| `flight.md` | 直升机和小飞机（`aircraft/`）：飞行手感、停机坪和租买、楼顶落地（大地图楼高 + 临时顶盖）、坠毁、和通缉/客机/打卡/每日任务的关系、触屏、探针 |
 | `airport.md` | 首都机场：空侧怎么划、围界、跑道/滑行道/机坪地面（`scripts/city/airfield.mjs`）、`airfield.json`、跑道漆、飞机（模型、停机、起降时刻表、复飞、碰撞体）、灯、廊桥、发动机声音、航站楼地标、机场高速的杨树和收费站 |
 
 ## 技术栈
@@ -34,8 +35,8 @@
 ## 架构（src/）
 - `core/` — 从 gunFight 拷来精简过：Engine（固定 60 Hz `fixedUpdate` → `physics.step()` → `postStep`，然后每帧 `update(dt, alpha)`）、Input（GTA-V 键位 + 手柄 + `Input.touch`）、Physics（Rapier；碰撞组 `CG.WORLD/CAR/PROP/PED`）、Quality（low/medium/high 三档）、分辨率调节器、I18n（中/英；屏幕上每个字符串都走 `t()`）、Assets.compact、`Retry.ts`、`Boot.ts`（加载进度条）。
 - `game/Contracts.ts` — 唯一的跨模块接口（VehicleApi、CameraApi、WorldApi、HudApi……）。只能增量扩展。
-- `main.ts` 启动顺序：render → world（yard 或 city）→ mountain（城市西边的出城路和妙峰山，开近了才下载）→ airport（首都机场，开近了才取 `airfield.json`）→ vehicle → player → traffic → people → police → nav → travel → estate → missions → races → park → home → garage → underground → stunts → collect → checkin → trials → intro → events → leaderboard → story →（campaign、combat、npc、life、contacts……）→ fx → audio → daily → ui。`install()` 里只能 `engine.get` 比自己早的模块；更晚的模块在运行时惰性获取。只属于城市的模块在 yard 里跳过。
-- 模块一览：`vehicle/`（Rapier 刚体上的射线车，自带轮胎模型；`Spec.ts` 调校参数、`ControlFilter`、`Autopilot` 的 PathPilot、`CarKit` 实例化车涂装）、`world/`（沙盒场地）、`driftpark/`（漂移练习场 `?world=drift`：测试路口、城市街区、连续弯、定圆、8字，练习点和读数）、`render/`（天空/时间 `?tod=`、`?rain=`、CSM 阴影、后处理链、`Lighting` 材质补丁、路灯）、`city/`（OSM 分块、worker 建网格、流式加载、地标在 `city/landmarks/`、可视层在 `city/visual/`）、`mountain/`（数据边缘以西的京拉路和妙峰山山路：`scripts/city/mountain.mjs` 生成，见 `city-data.md`）、`airport/`（首都机场：跑道漆、夜里的跑道灯、停着的和起降的飞机（程序生成、确定性时刻表、复飞）、滑行进位推出（按圈排班，`Flights.ts`/`Taxi.ts`）、尾流、钻飞机、空侧查询（`Airside.ts`）、廊桥、勤务车和登机梯（`Ground.ts`）；地面和围界在城市地块里，航站楼是地标；见 `airport.md`）、`traffic/`、`parking/`、`player/`、`character/`、`people/`、`police/`、`nav/`、`ui/`、`missions/`、`campaign/`、`combat/`、`npc/`、`life/`、`contacts/`、`dialogue/`、`voice/`、`story/`、`stunts/`、`collect/`、`checkin/`、`trials/`、`events/`、`garage/`、`home/`、`park/`、`underground/`、`district/`（南锣鼓巷的店、后海）、`travel/`（快速前往的表：只收要下车或玩法起点的地方；`Metro.ts` 坐地铁；`Ride.ts` 坐公交、打车，系统名 `transit`）、`street/`（全城店面的柜台：徒步走到沿街店面前按 F，按招牌的行当吃、买、修车、换装；「吃遍北京」）、`errands/`（柜台上接的活：外卖、派件、代驾，最后一段下车走）、`favours/`（徒步对着路人按 F：问路；约八分之一的路人头顶有「！」，带一件小委托——捎东西、合影、搭车、找钥匙）、`estate/`（产业的账：按游戏时钟进账、柜上最多 3 天、半夜日结、砸店排期、睡觉；店本身由所在的系统 `register()`）、`daily/`（每日任务：按现实日子早上 5 点换三个，只听现有事件记进度，集章换限定车漆和衣服）、`lightup/`（点亮北京：开过的路记成 32 米的格子，大地图上亮起来，环路一圈给车漆）、`weather/`（阵雨，冬天是雪）、`damage/`、`audio/`（含交通台、街头声景、语音导航）、`online/`。
+- `main.ts` 启动顺序：render → world（yard 或 city）→ mountain（城市西边的出城路和妙峰山，开近了才下载）→ airport（首都机场，开近了才取 `airfield.json`）→ vehicle → player → traffic → people → police → aircraft → nav → travel → estate → missions → races → park → home → garage → underground → stunts → collect → checkin → trials → intro → events → leaderboard → story →（campaign、combat、npc、life、contacts……）→ fx → audio → daily → ui。`install()` 里只能 `engine.get` 比自己早的模块；更晚的模块在运行时惰性获取。只属于城市的模块在 yard 里跳过。
+- 模块一览：`vehicle/`（Rapier 刚体上的射线车，自带轮胎模型；`Spec.ts` 调校参数、`ControlFilter`、`Autopilot` 的 PathPilot、`CarKit` 实例化车涂装）、`world/`（沙盒场地）、`driftpark/`（漂移练习场 `?world=drift`：测试路口、城市街区、连续弯、定圆、8字，练习点和读数）、`render/`（天空/时间 `?tod=`、`?rain=`、CSM 阴影、后处理链、`Lighting` 材质补丁、路灯）、`city/`（OSM 分块、worker 建网格、流式加载、地标在 `city/landmarks/`、可视层在 `city/visual/`）、`mountain/`（数据边缘以西的京拉路和妙峰山山路：`scripts/city/mountain.mjs` 生成，见 `city-data.md`）、`airport/`（首都机场：跑道漆、夜里的跑道灯、停着的和起降的飞机（程序生成、确定性时刻表、复飞）、滑行进位推出（按圈排班，`Flights.ts`/`Taxi.ts`）、尾流、钻飞机、空侧查询（`Airside.ts`）、廊桥、勤务车和登机梯（`Ground.ts`）；地面和围界在城市地块里，航站楼是地标；见 `airport.md`）、`traffic/`、`parking/`、`player/`、`character/`、`people/`、`police/`、`nav/`、`ui/`、`missions/`、`campaign/`、`combat/`、`npc/`、`life/`、`contacts/`、`dialogue/`、`voice/`、`story/`、`stunts/`、`collect/`、`checkin/`、`trials/`、`events/`、`garage/`、`home/`、`park/`、`underground/`、`district/`（南锣鼓巷的店、后海）、`aircraft/`（直升机和小飞机：四个停机坪租、车行买，楼顶能落，小飞机在首都机场公务机坪；玩家坐在里面用 `setRiding`，`AircraftApi.flying`；见 `flight.md`）、`travel/`（快速前往的表：只收要下车或玩法起点的地方；`Metro.ts` 坐地铁；`Ride.ts` 坐公交、打车，系统名 `transit`）、`street/`（全城店面的柜台：徒步走到沿街店面前按 F，按招牌的行当吃、买、修车、换装；「吃遍北京」）、`errands/`（柜台上接的活：外卖、派件、代驾，最后一段下车走）、`favours/`（徒步对着路人按 F：问路；约八分之一的路人头顶有「！」，带一件小委托——捎东西、合影、搭车、找钥匙）、`estate/`（产业的账：按游戏时钟进账、柜上最多 3 天、半夜日结、砸店排期、睡觉；店本身由所在的系统 `register()`）、`daily/`（每日任务：按现实日子早上 5 点换三个，只听现有事件记进度，集章换限定车漆和衣服）、`lightup/`（点亮北京：开过的路记成 32 米的格子，大地图上亮起来，环路一圈给车漆）、`weather/`（阵雨，冬天是雪）、`damage/`、`audio/`（含交通台、街头声景、语音导航）、`online/`。
 - 材质用 `userData.wet = 'ground' | 'surface' | true` 开启湿润效果；`uniforms.uNight` 驱动灯和窗户；`RenderSystem.prepare(root)` 在流式加载的分块加入场景前打补丁。
 
 ## 重建城市（改了 `scripts/city/` 或 OSM 数据之后）

@@ -8,6 +8,8 @@ import { FAMOUS_GENERIC, FAMOUS_SKIP, FLAVOUR_SHARE, GENERIC, PER_FLAVOUR, SIGN_
 import { GLSL_HASH } from './visual/hash';
 import { ST, GLASS_TINTS } from './visual/styles';
 import { FAMOUS_SHARE } from './Famous';
+import { FarGround } from './far/Ground';
+import { TileMask } from './far/Mask';
 
 /**
  * Every material the city uses, created once and shared by all tiles.
@@ -39,6 +41,8 @@ export interface CityMaterials {
   roofprops: THREE.MeshStandardMaterial;
   ground: THREE.MeshStandardMaterial;
   areas: Record<AreaKind, THREE.MeshStandardMaterial>;
+  /** 远景层（2026-12-03，far/）：画在地面上的远处城市，和它跟细节分块共用的掩码；数据没取到就没有。 */
+  far?: { mask: TileMask; ground: FarGround };
 }
 
 /** Mean linear colour of a texture's image (drawn small), used to turn a photo into detail. */
@@ -370,6 +374,15 @@ vec3 facEmis = vec3(0.0);
     facRough = mix(facRough, 0.07, glassM);
     facMetal = glassM * 0.2;
   }
+  // 远景层（2026-12-03）：远处一个像素盖住好几扇窗，每扇窗各自随机挑样子和亮不亮，从天上看整面墙在闪。超过半扇窗一个像素，
+  // 往「墙加窗」的平均色淡过去，夜里的灯也换成按亮灯比例的平均亮度
+  if (row >= 0.0 && sty != ${S.GLASS}) {
+    float farA = smoothstep(0.4, 1.0, max(length(gx), length(gy)));
+    if (farA > 0.0) {
+      col = mix(col, mix(wallC, vec3(0.16, 0.17, 0.19), 0.32), farA);
+      facEmis = mix(facEmis, vec3(1.0, 0.75, 0.45) * litShare * (1.0 - 0.8 * uLate) * uNight * 0.045, farA);
+    }
+  }
   facBump = brick ? (1.0 - cover) : 0.0;
   diffuseColor.rgb = col;
   }
@@ -395,29 +408,12 @@ if (facPanel > 0.001) {
   return m;
 }
 
-/**
- * The drivable network drawn once into a world-space mask (a few metres per pixel), for the ground
- * plane beyond the streamed tiles: from the air the city keeps its street grid to the horizon.
- */
-async function roadMap(size: number): Promise<{ tex: THREE.CanvasTexture; bounds: THREE.Vector4 } | null> {
+/** The manifest and the network for the far ground (far/Ground.ts); null if either fails. */
+async function farData(): Promise<{ man: Manifest; net: Network } | null> {
   try {
     const [man, net] = await Promise.all([loadCity<Manifest>('manifest.json'), loadNetwork()]);
-    const b = man.bounds, pad = 300;
-    const x0 = b.x0 - pad, z0 = b.z0 - pad, S = Math.max(b.x1 - b.x0, b.z1 - b.z0) + 2 * pad, k = size / S;
-    const cv = document.createElement('canvas'); cv.width = cv.height = size;
-    const g = cv.getContext('2d')!;
-    g.fillStyle = '#000'; g.fillRect(0, 0, size, size);
-    g.strokeStyle = '#fff'; g.lineCap = 'round'; g.lineJoin = 'round';
-    for (const e of net.edges) {
-      g.lineWidth = Math.max(0.8, e.w * k * 1.1);
-      g.beginPath();
-      for (let i = 0; i < e.p.length; i += 2) { const x = (e.p[i] - x0) * k, y = (e.p[i + 1] - z0) * k; if (i) g.lineTo(x, y); else g.moveTo(x, y); }
-      g.stroke();
-    }
-    const tex = new THREE.CanvasTexture(cv);
-    tex.anisotropy = 4;
-    return { tex, bounds: new THREE.Vector4(x0, z0, S, S) };
-  } catch (e) { console.warn('[city] road map', e); return null; }
+    return { man, net };
+  } catch (e) { console.warn('[city] far ground', e); return null; }
 }
 
 export async function createCityMaterials(engine: Engine, env: EnvUniforms, deferUntil?: Promise<void>): Promise<CityMaterials> {
@@ -482,26 +478,15 @@ export async function createCityMaterials(engine: Engine, env: EnvUniforms, defe
   const dry = seasonAt().dry;
   if (dry > 0) for (const k of ['lawn', 'grass', 'park', 'wood', 'field'] as const) areas[k].color.lerp(new THREE.Color(k === 'wood' ? '#8a7a55' : '#a4916a'), dry * 0.8);
   const ground = skin(std({ roughness: 0.95, color: '#9d9c97' }, undefined, 0.6, 0.35, 0, 'ground'), 'concrete_tiles', 4, { map: true, normal: true });
-  const rm = await roadMap(tier === 'low' ? 1024 : 2048);
-  if (rm) {
-    // Fade the map in where the detailed tiles end (radius 2/3/4 tiles by tier).
-    const r = (tier === 'low' ? 2 : tier === 'medium' ? 3 : 4) * 256;
-    const prev = ground.onBeforeCompile;
-    const u = { tRoadMap: { value: rm.tex }, uRoadMapB: { value: rm.bounds }, uRoadFade: { value: new THREE.Vector2(r * 0.85, r * 1.25) } };
-    ground.onBeforeCompile = (sh, rr) => {
-      prev.call(ground, sh, rr);
-      Object.assign(sh.uniforms, u);
-      sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D tRoadMap;\nuniform vec4 uRoadMapB;\nuniform vec2 uRoadFade;')
-        .replace('#include <color_fragment>', `{
-  vec2 ruv = vec2((vCityXZ.x - uRoadMapB.x) / uRoadMapB.z, 1.0 - (vCityXZ.y - uRoadMapB.y) / uRoadMapB.w);
-  float rmask = texture2D(tRoadMap, ruv).r;
-  float fd = smoothstep(uRoadFade.x, uRoadFade.y, distance(vec3(vCityXZ.x, 0.0, vCityXZ.y), cameraPosition));
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.09, 0.09, 0.095), rmask * fd * 0.9);
-}
-#include <color_fragment>`);
-    };
-    ground.customProgramCacheKey = () => 'city-ground';
+  // 远景层（far/Ground.ts，2026-12-03）：细节分块以外的地面画上路、水、绿地和屋顶，夜里路网发光。替掉了原来只画路网的
+  // 那张 2048² 的图（10 月起的 `roadMap`，按到镜头的距离淡入；从天上看镜头离地面远，整片地面都按「远处」画了）
+  const fd = await farData();
+  let far: CityMaterials['far'];
+  if (fd) {
+    const mask = new TileMask(fd.man.bounds, fd.man.tile);
+    const fg = new FarGround(tier, engine.lite, fd.man.bounds, fd.net, mask, '#' + new THREE.Color('#5f7548').lerp(new THREE.Color('#8f8160'), dry * 0.8).getHexString(), engine.quality.anisotropy);
+    fg.patch(ground, env);
+    far = { mask, ground: fg };
   }
   if (!deferUntil) await facadePhotos;
   const facade = facadeMaterial(env, { plasterMean: new THREE.Vector3(), brickMean: new THREE.Vector3() }, tier === 'low' ? 1024 : 2048, tier === 'low');
@@ -517,5 +502,6 @@ export async function createCityMaterials(engine: Engine, env: EnvUniforms, defe
     roofprops: (() => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2 }); m.userData.wet = 'surface'; return m; })(),
     ground,
     areas,
+    far,
   };
 }

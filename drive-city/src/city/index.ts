@@ -23,6 +23,7 @@ import { footbridgeZones, placeFootbridges, underFootbridge, type FootbridgesFil
 import { entranceZones, placeSubwayEntrances, type EntrancesFile } from './visual/SubwayEntrances';
 import type { Closure, GuideSign } from './Signs';
 import { SkylineLod } from './Skyline';
+import { FarLayer } from './far';
 import { CityStreamer, spawnTileWorkers } from './Streamer';
 import { ShopFronts } from './visual/ShopFronts';
 import { undergroundHoles } from '../underground/Layout';
@@ -394,7 +395,10 @@ export async function install(engine: Engine): Promise<void> {
   if (network) changanLamps.install(engine, streamer, network);
   // nothing stands in a trench: no tree, lamp, bin or building
   if (tunnels) clear.push(...trenchZones(tunnels));
-  streamer.onDetailChange = (keys) => sky?.setDetailed(keys);
+  // 远景层（far/，2026-12-03）：细节分块以外的地面和矮楼，按细节分块掩码让开
+  const far = mats.far && new URLSearchParams(location.search).get('far') !== '0' ? new FarLayer(engine, mats.far.mask, mats.far.ground, env, footprints) : null;
+  if (far) { far.setDetailed(streamer.loadedKeys); engine.add(far); }
+  streamer.onDetailChange = (keys) => { sky?.setDetailed(keys); far?.setDetailed(keys); };
   if (skyline) putSky(skyline);
   engine.add(streamer);
   engine.add(streamer.knocks);
@@ -443,7 +447,7 @@ export async function install(engine: Engine): Promise<void> {
   later(() => streamer.loadTrees());
   const path = routes.ahead(sp.x, sp.z, hx, hz, 3500);
 
-  const api: WorldApi & { manifest: Manifest; routes: Routes; streamer: CityStreamer; landmarksLoaded: Promise<void>; extrasLoaded: Promise<void> } = {
+  const api: WorldApi & { manifest: Manifest; routes: Routes; streamer: CityStreamer; landmarksLoaded: Promise<void>; extrasLoaded: Promise<void>; far: FarLayer | null } = {
     name: 'world',
     /** Resolves once the guide signs and railways are placed (they load after the boot outside shot mode). */
     extrasLoaded,
@@ -458,7 +462,7 @@ export async function install(engine: Engine): Promise<void> {
     takeSharedBike: (b) => streamer.knocks.hide('bike', b.x, b.z),
     trenches: tunnels?.holes ?? [],
     landmarkAreas,
-    manifest, routes, streamer,
+    manifest, routes, streamer, far,
   };
   engine.add(api);
 

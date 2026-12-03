@@ -711,9 +711,23 @@ export async function install(engine: Engine): Promise<void> {
         jetWhineGain.gain.setTargetAtTime(0.05 * k * k * thr, t, 0.2);
         jetWhine.frequency.setTargetAtTime(Math.min(6000, 2600 * (0.8 + 0.3 * thr) * 340 / Math.max(200, 340 - (jet?.closing ?? 0))), t, 0.1);
       }
-      const hd = wanted?.heliDistance ?? Infinity;
-      rotorGain.gain.setTargetAtTime(paused || !Number.isFinite(hd) ? 0 : 0.22 * Math.pow(Math.max(0, 1 - hd / 420), 1.4), t, 0.2);
-      rotorLfo.frequency.setTargetAtTime(11 + Math.max(0, 1 - hd / 200) * 1.5, t, 0.5);
+      // 警用直升机，或者玩家自己开的那架（aircraft/：坐在里面最响，旋翼慢下来声音跟着小、跟着慢）
+      const air = engine.get<System & { rotorDistance?: number; rotorSpin?: number; propDistance?: number; propThrottle?: number }>('aircraft');
+      const own = air?.rotorDistance ?? Infinity, spin = air?.rotorSpin ?? 0;
+      const ph = wanted?.heliDistance ?? Infinity;
+      const mine = own < ph;
+      const hd = Math.min(own, ph);
+      const rnear = Number.isFinite(hd) ? Math.pow(Math.max(0, 1 - hd / 420), 1.4) : 0;
+      rotorGain.gain.setTargetAtTime(paused || !Number.isFinite(hd) ? 0 : (mine ? 0.3 * spin : 0.22) * rnear, t, 0.2);
+      rotorLfo.frequency.setTargetAtTime(mine ? 4 + 8 * spin : 11 + Math.max(0, 1 - hd / 200) * 1.5, t, 0.5);
+      // 小飞机的螺旋桨：借发动机那条喷气的嗡嗡声（低一点、随油门）
+      const pd = air?.propDistance ?? Infinity;
+      if (Number.isFinite(pd) && !(jet && jet.d < pd)) {
+        const k = Math.pow(Math.max(0, 1 - pd / 600), 2), thr = air?.propThrottle ?? 0;
+        jetGain.gain.setTargetAtTime(paused ? 0 : 0.32 * k * (0.4 + 0.6 * thr), t, 0.15);
+        jetLp.frequency.setTargetAtTime(220 + 700 * thr, t, 0.2);
+        jetWhineGain.gain.setTargetAtTime(0, t, 0.2);
+      }
     },
   };
   engine.add(api);

@@ -46,9 +46,13 @@ export interface AirportApi extends System {
   airside(x: number, z: number): boolean;
   /** (x, z) 在哪条跑道上（两边各外扩 `pad` 米、两头 60 米）：跑道号（如 `18L/36R`）、从南头量起的米数、跑道长。 */
   runwayAt(x: number, z: number, pad?: number): { ref: string; s: number; len: number } | null;
+  /** 公务机坪上小飞机停的地方（aircraft/）。 */
+  gaSpot(): { x: number; z: number; yaw: number; y: number; taxi: number[][] } | null;
 }
 
 const LOAD_R = 3000;
+/** 公务机坪上小飞机停的地方（`.scratch/fly/ga.mjs` 从上往下看着挑的）。 */
+const GA_SPOT = { x: 16800, z: -15960, yaw: -Math.PI / 2 };
 /** 近档：停着的、在飞的各多远以内用细模型。 */
 const NEAR_PARKED = 420, NEAR_FLIGHT = 700;
 /** 停着的飞机多远以内给碰撞体、最多几架。 */
@@ -260,7 +264,8 @@ export function install(engine: Engine): void {
   const onRunway = (rw: Runway) => {
     const p = playerPos();
     const s = (p.x - rw.sx) * rw.ux + (p.z - rw.sz) * rw.uz, o = Math.abs((p.x - rw.sx) * -rw.uz + (p.z - rw.sz) * rw.ux);
-    return s > -60 && s < rw.len + 60 && o < rw.w / 2 + 12 && p.y < 6;
+    // 直升机、小飞机（aircraft/）在跑道上空 60 米以下也算（落地的复飞、对正的等着）
+    return s > -60 && s < rw.len + 60 && o < rw.w / 2 + 12 && p.y < 60;
   };
 
   /** 停着的飞机：镜头挪了 20 米以上（每 0.5 秒看一次）或钟点变了才重排（近档跟着镜头）。 */
@@ -312,6 +317,11 @@ export function install(engine: Engine): void {
     load,
     seek(t) { clock = t; },
     airside(x, z) { return !!airsideMap?.inside(x, z); },
+    gaSpot() {
+      // 公务机坪上给小飞机留的一块（aircraft/，第三批）：公务机楼东边、机位之间的空地，机头朝东对着去 36R 北头的滑行道
+      const x = GA_SPOT.x, z = GA_SPOT.z;
+      return { x, z, yaw: GA_SPOT.yaw, y: 0, taxi: [] };
+    },
     runwayAt(x, z, pad = 0) { const r = airsideMap?.runwayAt(x, z, pad); return r ? { ref: r.rw.ref, s: r.s, len: r.rw.len } : null; },
     nearestJet(x, y, z) {
       let best: { d: number; thrust: number; closing: number } | null = null;
