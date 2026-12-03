@@ -226,6 +226,12 @@
     },
     "taxidriver": {
       "file": "taxidriver.glb"
+    },
+    "hero": {
+      "file": "hero.glb"
+    },
+    "heroine": {
+      "file": "heroine.glb"
     }
   }
 }
