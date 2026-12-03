@@ -674,11 +674,18 @@ const heightNear = (W, x, z) => { let best = 0, bd = Infinity; for (const d of W
 // it level) and the bridge kept; one it cannot clear in its middle, or all of them, still flattens it.
 const END_SLACK = 35;
 const NEARLY = +(process.env.NEARLY ?? 3.3);
+const END_TIGHT = 6;
+const levelEnds = [];
 const arcNear = (W, x, z) => { let best = 0, bd = Infinity; for (const d of W._dense) { const dd = (d.x - x) ** 2 + (d.z - z) ** 2; if (dd < bd) { bd = dd; best = d.s; } } return best; };
 let demoted = 0, endDropped = 0;
 const demotedWays = [];
+// Bridges left on the ground whatever the rules above say (2026-12-03): 信息路 over 清河 (a river bridge that only also
+// crosses 清河南滨河路 at its north end; kept up by the rules of this date, it held the junction with 小清河路 14 m off its
+// south end at 5 m and that service road's bank stood in its own lanes - flat before, and fine flat).
+const FORCE_FLAT = new Set([127635201, 127635204, 127635198]);
 for (const [W, lf] of [...lifted]) {
   const len = W._dense.at(-1).s;
+  if (FORCE_FLAT.has(W.id)) { lifted.delete(W); demoted++; demotedWays.push(W); continue; }
   const fail = lf.over.filter(({ o, x, z }) => !lifted.has(o) && heightNear(W, x, z) < DECK - 1.2);
   if (!fail.length) continue;
   if (pinWhy && process.env.ELEV_WAY?.split(',').includes(String(W.id))) for (const d of W._dense) if (pinned.has(d.key)) console.log('  PIN', W.id, Math.round(d.s), pinWhy.get(d.key) ?? '?');
@@ -701,9 +708,16 @@ for (const [W, lf] of [...lifted]) {
   // collector lane beside it going down, and the whole cloverleaf went flat for 0.6 m.
   // KEEP_MODE=old: the old rule; A: the old one and "nearly" (the two compared: 121 left flat, 60 walls or steps).
   const nearly = (c) => heightNear(W, c.x, c.z) >= NEARLY;
-  const ok = process.env.KEEP_MODE === 'B' ? (c) => nearly(c) || atEnd(c) : process.env.KEEP_MODE === 'old' ? (c) => overDeck && atEnd(c) : (c) => nearly(c) || (overDeck && atEnd(c));
+  // A crossing at the very end (within END_TIGHT m): OSM ends the bridge right on the road it then meets on the level
+  // (圆明园西路's side road comes down onto 清河北滨河西路, 2026-12-03, 「接着修」). Kept, with that end brought down to
+  // the ground (levelEnds, below).
+  const veryEnd = (c) => { const s = arcNear(W, c.x, c.z); return s < END_TIGHT || len - s < END_TIGHT; };
+  const ok = process.env.KEEP_MODE === 'B' ? (c) => nearly(c) || atEnd(c) : process.env.KEEP_MODE === 'old' ? (c) => overDeck && atEnd(c) : (c) => nearly(c) || veryEnd(c) || (overDeck && atEnd(c));
   // all of them nearly cleared is enough too (光明桥 crosses only 东二环's two carriageways, at 3.4 and 4.6 m)
-  if ((fail.length < lf.over.length || fail.every(nearly)) && fail.every(ok)) { lf.over = lf.over.filter((c) => !fail.includes(c)); endDropped += fail.length; continue; }
+  if ((fail.length < lf.over.length || fail.every(nearly)) && fail.every(ok)) {
+    if (process.env.KEEP_MODE !== 'old') for (const c of fail) if (!nearly(c) && veryEnd(c)) levelEnds.push({ W, o: c.o, x: c.x, z: c.z, s: arcNear(W, c.x, c.z) });
+    lf.over = lf.over.filter((c) => !fail.includes(c)); endDropped += fail.length; continue;
+  }
   lifted.delete(W); demoted++; demotedWays.push(W);
   // DEMOTE_LOG=1: every bridge sent back to the flat, with the crossings it could not clear (2026-12-03)
   if (process.env.DEMOTE_LOG) { const m = W._dense[W._dense.length >> 1]; console.log(`DEMOTED ${W.id} ${W.tags.name ?? W._road.cls} L${layerOf(W.tags)} len${Math.round(len)} @${Math.round(m.x)},${Math.round(m.z)} over${lf.over.length} fail ${fail.map((c) => `${c.o.id}:${c.o.tags.name ?? c.o._road.cls}@s${Math.round(arcNear(W, c.x, c.z))} h${heightNear(W, c.x, c.z).toFixed(1)}`).join(' ')}`); }
@@ -733,6 +747,17 @@ if (demoted) {
   for (const k of deadEnds) pinned.add(k);
   for (const k of extraPinKeys) pinned.add(k);
   hug();
+  deckPts = new Set(LB.keys());
+  HT = solve();
+}
+// The ends kept above for a road met right at them: that end of the deck comes down to the road's level - no lower
+// bound and pinned for END_TIGHT + 4 m, the road pinned for PIN either side - so they meet on the ground.
+if (levelEnds.length) {
+  for (const { W, o, x, z, s } of levelEnds) {
+    for (const d of W._dense) if (Math.abs(d.s - s) < END_TIGHT + 4) { LB.delete(d.key); pinned.add(d.key); }
+    for (const d of o._dense) if (Math.hypot(d.x - x, d.z - z) < PIN) pinned.add(d.key);
+  }
+  console.log(`elevation: ${levelEnds.length} bridge ends brought down onto the road met there`);
   deckPts = new Set(LB.keys());
   HT = solve();
 }
