@@ -119,10 +119,14 @@ const EN = {
   'home.tv.n0': 'More unlicensed cabs and cloned plates in the east', 'home.tv.n1': 'Late-night fight at an east-side garage: police looking into it', 'home.tv.n2': 'Smuggled tuning parts: several shops searched', 'home.tv.n3': 'Black Panther gang lieutenants held? Police will not say',
   'home.tv.n4': 'Overnight sweep in the east: a cloned-plate yard shut down', 'home.tv.n5': 'The Panther gang is finished: order back on the east side',
   'home.tv.f1': 'Airport Expressway flowing freely tonight', 'home.tv.f2': 'Happy Valley stays open late this weekend', 'home.tv.f3': 'Nanluoguxiang limits visitors at peak hours', 'home.tv.f4': 'Tongyan Expressway: smooth through Tongzhou',
-  'home.tv.r1': 'Chen Ye', 'home.tv.r2': 'Xiao Feilong', 'home.tv.r3': 'Lao K', 'home.tv.r4': 'Da Liu', 'home.tv.medals': 'Your medals: {n}', 'home.tv.raceTitle': 'Street Time Trial · this week', 'home.tv.raceSay': 'Street time trial, into the last lap.',
-  'home.guest.laok.hi': 'Back, Yezi? The tea is poured.', 'home.guest.laok.a': 'Nice yard. Quieter than my stall. Sit, have a cup: the east side can wait till tomorrow.', 'home.guest.laok.b': 'Drink your tea. A man who is always in a hurry drives badly.',
+  'home.tv.r1': 'Shen Zheng', 'home.tv.r2': 'Xiao Feilong', 'home.tv.r3': 'Lao K', 'home.tv.r4': 'Da Liu', 'home.tv.medals': 'Your medals: {n}', 'home.tv.raceTitle': 'Street Time Trial · this week', 'home.tv.raceSay': 'Street time trial, into the last lap.',
+  'home.tv.r1_f': 'Lin Yue',
+  'home.guest.laok.hi': 'Back, Zheng? The tea is poured.', 'home.guest.laok.a': 'Nice yard. Quieter than my stall. Sit, have a cup: the east side can wait till tomorrow.', 'home.guest.laok.b': 'Drink your tea. A man who is always in a hurry drives badly.',
+  'home.guest.laok.hi_f': 'Back, Yue? The tea is poured.',
+  'home.guest.laok.b_f': 'Drink your tea. Someone who is always in a hurry drives badly.',
   'home.guest.xiaoyu.hi': 'Perfect timing. I cannot get past this lap.', 'home.guest.xiaoyu.a': 'Lao K has a key, so I let myself in. This console is older than me, and it is still fun. Your Yuanbao sat on my lap for an hour.', 'home.guest.xiaoyu.b': 'If the police are on you again, call me. Not from here: the neighbours.',
   'home.guest.daliu.hi': 'There he is! The skewers are nearly done.', 'home.guest.daliu.a': 'I had a look at the car in your garage. Bring it round to the shop, I will sort that rattle.', 'home.guest.daliu.b': 'Good grill you have up here. The charcoal is rubbish, though. I will bring some proper stuff from the shop.',
+  'home.guest.daliu.hi_f': 'There she is! The skewers are nearly done.',
   'home.cat.pet': 'Stroke Yuanbao', 'home.cat.asleep': 'Yuanbao is fast asleep · a purr, and no more', 'home.cat.purr1': 'Yuanbao rubs against your hand', 'home.cat.purr2': 'Yuanbao purrs and follows you', 'home.cat.purr3': 'Yuanbao rolls over · belly up',
   'home.loading': 'The house is on its way · {p}%', 'home.loadingSoon': 'The house is nearly here…', 'home.furnishing': 'The furniture is being moved in · {p}%',
   'home.fr.sign': 'FRIDGE', 'home.fr.greet': 'Packed full. Help yourself to anything.', 'home.fr.eat': 'Eat',
@@ -341,8 +345,8 @@ const EN = {
   'settings.hi': 'High',
   'title.fsIos': 'Full screen on iPhone: tap Share in the browser, then "Add to Home Screen", and open the game from that icon. Log in first: the save goes with your account.',
   'settings.persona': 'Character',
-  'persona.chenye': 'Male lead',
-  'persona.heroine': 'Female lead',
+  'persona.chenye': 'Shen Zheng',
+  'persona.heroine': 'Lin Yue',
   'persona.cabbie': 'Night cabbie',
   'pick.tag': 'B CITY CHASE',
   'pick.title': 'Who are you in Beijing?',
@@ -977,10 +981,14 @@ const ZH: Record<TKey, string> = {
   'home.tv.n0': '东郊黑车、套牌车增多 交管部门将专项整治', 'home.tv.n1': '东郊一修理厂深夜发生冲突 警方介入调查', 'home.tv.n2': '走私改装件案追踪：多家汽配店被查', 'home.tv.n3': '「黑豹帮」骨干落网？警方未予证实',
   'home.tv.n4': '东郊连夜清查 一处套牌车窝点被端', 'home.tv.n5': '「豹哥」团伙覆灭 东郊出行秩序好转',
   'home.tv.f1': '机场高速今晚车流平稳', 'home.tv.f2': '欢乐谷本周末延长夜场', 'home.tv.f3': '南锣鼓巷高峰时段限流', 'home.tv.f4': '通燕高速通州段通行顺畅',
-  'home.tv.r1': '陈野', 'home.tv.r2': '小飞龙', 'home.tv.r3': '老K', 'home.tv.r4': '大刘', 'home.tv.medals': '你的奖牌：{n} 枚', 'home.tv.raceTitle': '街头计时赛 · 本周战况', 'home.tv.raceSay': '街头计时赛，最后一圈。',
-  'home.guest.laok.hi': '野子，回来啦？茶给你沏上了。', 'home.guest.laok.a': '你这院子不错，比我那茶摊清静。坐下喝一杯，东郊的事明天再说。', 'home.guest.laok.b': '喝茶。老是着急的人，车也开不稳。',
+  'home.tv.r1': '沈铮', 'home.tv.r2': '小飞龙', 'home.tv.r3': '老K', 'home.tv.r4': '大刘', 'home.tv.medals': '你的奖牌：{n} 枚', 'home.tv.raceTitle': '街头计时赛 · 本周战况', 'home.tv.raceSay': '街头计时赛，最后一圈。',
+  'home.tv.r1_f': '林越',
+  'home.guest.laok.hi': '铮子，回来啦？茶给你沏上了。', 'home.guest.laok.a': '你这院子不错，比我那茶摊清静。坐下喝一杯，东郊的事明天再说。', 'home.guest.laok.b': '喝茶。老是着急的人，车也开不稳。',
+  'home.guest.laok.hi_f': '小越，回来啦？茶给你沏上了。',
+  'home.guest.laok.b_f': '喝茶。老是着急的人，车也开不稳。',
   'home.guest.xiaoyu.hi': '来得正好，这关我老过不去。', 'home.guest.xiaoyu.a': '老K有钥匙，我就自己上来了。你这游戏机比我岁数都大，还挺好玩。元宝在我腿上趴了一个钟头。', 'home.guest.xiaoyu.b': '再被警察盯上就给我打电话。别在这儿打，邻居听得见。',
   'home.guest.daliu.hi': '可回来了！串儿马上就好。', 'home.guest.daliu.a': '你车库里那辆我看了一眼，有空开到店里来，那点异响我给你收拾了。', 'home.guest.daliu.b': '你这烤炉不错，就是炭不行。下回我从店里拿点儿好炭来。',
+  'home.guest.daliu.hi_f': '可回来了！串儿马上就好。',
   'home.cat.pet': '摸摸元宝', 'home.cat.asleep': '元宝睡得正香 · 呼噜了两声', 'home.cat.purr1': '元宝蹭了蹭你的手', 'home.cat.purr2': '元宝打着呼噜跟上来了', 'home.cat.purr3': '元宝翻了个身 · 肚皮朝上',
   'home.loading': '房子正在下载 · {p}%', 'home.loadingSoon': '房子马上就好……', 'home.furnishing': '家具正在搬进来 · {p}%',
   'home.fr.sign': '冰箱', 'home.fr.greet': '满满当当，想吃什么拿什么。', 'home.fr.eat': '吃',
@@ -1199,8 +1207,8 @@ const ZH: Record<TKey, string> = {
   'settings.hi': '高',
   'title.fsIos': '想全屏玩：点浏览器的「分享」→「添加到主屏幕」，以后从桌面图标打开就没有地址栏。先登录账号，存档跟着账号走。',
   'settings.persona': '角色',
-  'persona.chenye': '男主',
-  'persona.heroine': '女主',
+  'persona.chenye': '沈铮',
+  'persona.heroine': '林越',
   'persona.cabbie': '夜班司机',
   'pick.tag': 'B城追车',
   'pick.title': '选一个主角',
@@ -1588,7 +1596,7 @@ const ZH: Record<TKey, string> = {
   'play.youAreRunner': "逃犯 · 撑住",
   'play.youAreCop': "警察 · 抓住 {runner}",
   'play.nearestCop': "最近的警车 {d} 米 · 停在警车旁 3 秒就被抓",
-  'play.runnerHere': "逃犯就在附近 · {d} 米，把他逼停！",
+  'play.runnerHere': "逃犯就在附近 · {d} 米，把人逼停！",
   'play.runnerPulse': "地图上闪的是逃犯最后的位置 · {n} 秒后更新",
   'play.pulseTip': "地图和雷达上闪的红点是逃犯最后出现的位置",
   'play.caughtTitle': "{cop} 抓住了 {runner}！",
@@ -1605,7 +1613,7 @@ const ZH: Record<TKey, string> = {
   'play.raceTitle': "联机赛跑",
   'play.raceHelp': "城里的人一起到赛道起点排好，按顺序过检查点，先到终点的赢。",
   'play.chaseTitle': "警匪追逃",
-  'play.chaseHelp': "一人当逃犯，其他人开警车抓他。停在警车旁 3 秒就算被抓，撑满 3 分钟就赢。",
+  'play.chaseHelp': "一人当逃犯，其他人开警车抓人。停在警车旁 3 秒就算被抓，撑满 3 分钟就赢。",
   'play.start': "开始",
   'play.stopBtn': "取消这一局",
   'play.scores': "本房间战绩",
@@ -1775,6 +1783,7 @@ export function lang(): Lang { return current; }
 export function setLang(l: Lang): void {
   if (l === current) return;
   current = l;
+  gatherVariant();
   try { localStorage.setItem(STORE_KEY, l); } catch { /* session only */ }
   if (typeof location !== 'undefined' && typeof history !== 'undefined') {
     const url = new URL(location.href);
@@ -1789,8 +1798,28 @@ export function onLangChange(fn: (l: Lang) => void): () => void {
   return () => { listeners.delete(fn); };
 }
 
+/**
+ * The female lead's wording (2026-12-03, 「改女主的称呼和剧情配音」): a key with a `<key>_f` entry reads that instead
+ * while the player is 林越 (player/Persona.ts sets it). Gathered into one map per language when it changes, so `t`
+ * stays a plain lookup. The recordings follow: audio/VoiceClips.ts reads the `_f` text back to its own key.
+ */
+let variant: 'f' | null = null;
+let overlay: Readonly<Record<string, string>> | null = null;
+function gatherVariant(): void {
+  if (!variant) { overlay = null; return; }
+  const table = (current === 'zh' ? ZH : EN) as Record<string, string>, o: Record<string, string> = {};
+  for (const k in table) if (k.endsWith('_f')) o[k.slice(0, -2)] = table[k];
+  overlay = o;
+}
+export function setTextVariant(v: 'f' | null): void {
+  if (v === variant) return;
+  variant = v;
+  gatherVariant();
+}
+export function textVariant(): 'f' | null { return variant; }
+
 /** Translate. Without params this is a plain table lookup, so it is safe to call every frame. */
 export function t(key: TKey, params?: TParams): string {
-  const s = (current === 'zh' ? ZH : EN)[key];
+  const s = overlay?.[key] ?? (current === 'zh' ? ZH : EN)[key];
   return params ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in params ? String(params[k]) : m)) : s;
 }

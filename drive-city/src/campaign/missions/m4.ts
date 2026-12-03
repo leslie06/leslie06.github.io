@@ -7,6 +7,7 @@ import { randomLook, type Look } from '../../character/Body';
 import { castModel, CAST_ON } from '../../character/Cast';
 import { Banner } from '../../ui/Banner';
 import { ScriptCar } from '../Cars';
+import { heroSpeaker } from '../Hero';
 import { fight } from '../Fight';
 import { call, cutscene, getIn, wait, type Chapter, type Env, type Line, type V3 } from '../Kit';
 import type { Scope } from '../Runner';
@@ -73,12 +74,11 @@ export function chapter4(env: Env): M4 {
   env.cars.add(gcar);
   const zcar = new ScriptCar(env.engine, 'sedan', ZHOU);
   env.cars.add(zcar);
-  const chen: Look = { ...randomLook(r), fem: 0, age: 0.3, top: 'jacket', shirt: new THREE.Color('#1b1d21'), inner: new THREE.Color('#d8d4cc'), sleeve: 0.53, bottom: 'trousers', hem: 0.8, pants: new THREE.Color('#22252b'), hairStyle: 'short', glasses: false, beard: false, cap: null, mask: null, print: false };
   const zhouLook: Look = { ...randomLook(r), fem: 0, age: 0.58, build: 0.6, top: 'jacket', shirt: new THREE.Color('#2f3a4c'), inner: new THREE.Color('#dfe3e8'), sleeve: 0.53, bottom: 'trousers', hem: 0.8, pants: new THREE.Color('#1f2633'), hairStyle: 'short', glasses: false, beard: false, cap: null, mask: null, print: false } as Look;
   const scarLook: Look = { ...randomLook(r), fem: 0, age: 0.4, build: 0.7, top: 'jacket', shirt: new THREE.Color('#141416'), inner: new THREE.Color('#141416'), sleeve: 0.53, bottom: 'trousers', hem: 0.8, pants: new THREE.Color('#121214'), hairStyle: 'buzz', glasses: false, beard: false, cap: null, mask: null, print: false } as Look;
   const thugLook = (): Look => ({ ...randomLook(r), fem: 0, age: 0.25 + r() * 0.3, top: r() < 0.6 ? 'jacket' : 'tee', shirt: new THREE.Color(['#141416', '#1b1c1f', '#2a2d33'][Math.floor(r() * 3)]), inner: new THREE.Color('#141416'), sleeve: 0.53, bottom: 'trousers', hem: 0.8, pants: new THREE.Color('#121214'), hairStyle: r() < 0.6 ? 'buzz' : 'short', glasses: false, cap: null, mask: null, print: false } as Look);
   const who = {
-    chen: (): Speaker => ({ name: t('cmp.who.chenye'), color: '#e8e4da', look: chen, voice: { pitch: 104, rate: 1, bright: 0.85, fem: 0, age: 0.3, character: 'chenye' }, at: null }),
+    chen: heroSpeaker,
     k: (at: { x: number; z: number } | null = null): Speaker => ({ name: t('who.laok'), color: '#f3b50f', look: env.contacts?.appearance('laok'), voice: { pitch: 98, rate: 0.92, bright: 0.8, fem: 0, age: 0.62, character: 'laok' }, at }),
     yu: (): Speaker => ({ name: t('who.xiaoyu'), color: '#5ac8fa', look: env.contacts?.appearance('xiaoyu'), voice: { pitch: 215, rate: 1.05, bright: 1.1, fem: 1, age: 0.18, character: 'xiaoyu' }, at: null }),
     zhou: (at: { x: number; z: number } | null = null): Speaker => ({ name: t('cmp.who.zhou'), color: '#8fb3e0', look: zhouLook, voice: { pitch: 108, rate: 1.05, bright: 0.85, fem: 0, age: 0.58, character: 'laozhou' }, at }),

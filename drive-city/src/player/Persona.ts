@@ -1,5 +1,6 @@
 import type { Wear } from '../game/Contracts';
 import type { HeadFit, SuitBase } from '../character/hero/Wear';
+import { setTextVariant } from '../core/I18n';
 
 /**
  * 选主角（2026-11-29，「我想做一个出租车司机的人物角色，用户进入游戏可以选择这个角色」）：标题画面和暂停菜单的「角色」，
@@ -26,6 +27,8 @@ export interface Persona {
   id: PersonaId;
   /** The cast model (public/models/characters/cast.json). */
   model: string;
+  /** A woman: the text tables' `<key>_f` variants (core/I18n.ts `setTextVariant`) and her own voice in the story. */
+  fem?: boolean;
   /** Measured off the glb (.scratch/chars/headm.mjs) against Chen Ye's: the eyes, the forehead's front, the band. */
   head: HeadFit;
   /** The suit's jacket and jeans as pack.mjs coloured them: the clothes shop's recolour keeps shading against these. */
@@ -44,7 +47,7 @@ export const PERSONA: Record<PersonaId, Persona> = {
     wear: {},
   },
   heroine: {
-    id: 'heroine', model: 'heroine',
+    id: 'heroine', model: 'heroine', fem: true,
     // 1.68 m; the band and the ears are her hair's
     head: { cx: 0, cy: 1.60, cz: 0.027, rx: 0.089, rz: 0.103, eyeY: 1.562, eyeX: 0.032, faceZ: 0.108, earX: 0.101, earZ: 0.025 },
     suit: { jacket: '#5a1a1e', pants: '#33302f' },
@@ -77,6 +80,8 @@ const fromUrl = typeof location === 'undefined' ? null : new URLSearchParams(loc
 if (valid(fromUrl)) { value = fromUrl; chosen = true; }
 // a hidden one stored (夜班司机) goes back to the male lead; still picked, so no pick card
 else try { const s = localStorage.getItem(KEY); if (valid(s)) { value = SHOWN.includes(s) ? s : 'chenye'; chosen = true; } } catch { /* private mode, or Node */ }
+// the female lead's wording in every text table (core/I18n.ts)
+setTextVariant(PERSONA[value].fem ? 'f' : null);
 const listeners: ((p: PersonaId) => void)[] = [];
 
 export const personaPref = {
@@ -84,6 +89,7 @@ export const personaPref = {
   set(p: PersonaId): void {
     if (p === value || !valid(p)) return;
     value = p; chosen = true;
+    setTextVariant(PERSONA[p].fem ? 'f' : null);
     try { localStorage.setItem(KEY, p); } catch { /* private mode */ }
     for (const f of listeners) f(p);
   },

@@ -270,7 +270,7 @@
    ]
   },
   "chenye": {
-   "name": "陈野",
+   "name": "沈铮",
    "voiceHint": "熟人专属音色",
    "voices": [
     "cosyvoice-v3.5-plus-vd-chenye1-7f059d078bd941da9f422e48a2876403"
@@ -281,8 +281,27 @@
      "previewText": "街没变，人变了。你们找错人了，我只管开车。"
     }
    ],
-   "style": "陈野，二十八岁的前地下车手，主角，话少、嘴毒、沉着，北京口音不重。",
-   "styleEn": "Chen Ye, a former street racer of twenty-eight, the hero: few words, dry and sharp, unflappable.",
+   "style": "沈铮，二十八岁的前地下车手，主角，话少、嘴毒、沉着，北京口音不重。",
+   "styleEn": "Shen Zheng, a former street racer of twenty-eight, the hero: few words, dry and sharp, unflappable.",
+   "rateRange": [
+    1,
+    1
+   ]
+  },
+  "linyue": {
+   "name": "林越",
+   "voiceHint": "熟人专属音色",
+   "voices": [
+    "cosyvoice-v3.5-plus-vd-linyue1-51ca9006aca549e0898975da2a450d27"
+   ],
+   "voiceDesign": [
+    {
+     "prompt": "青年女性，26 岁左右，音色偏低、清冷，略带一点沙哑和磁性，语速偏慢，话少、冷静，语气淡淡的带点儿嘲讽，普通话略带北京口音。",
+     "previewText": "街没变，人变了。你们找错人了，我只管开车。"
+    }
+   ],
+   "style": "林越，二十六岁的前地下车手，女主角，话少、嘴毒、沉着，北京口音不重。",
+   "styleEn": "Lin Yue, a former street racer of twenty-six, the heroine: few words, dry and sharp, unflappable.",
    "rateRange": [
     1,
     1
@@ -358,8 +377,28 @@
    "instructEn": "Flat, a touch of self-mockery."
   },
   {
+   "id": "cmp.m1.c1",
+   "archetype": "linyue",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "街没变，人变了。",
+   "instruct": "淡淡地，带点儿自嘲。",
+   "textEn": "The street hasn't changed. The people have.",
+   "instructEn": "Flat, a touch of self-mockery."
+  },
+  {
    "id": "cmp.m1.c2",
    "archetype": "chenye",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "跑什么？",
+   "instruct": "简短，冷静。",
+   "textEn": "Run what?",
+   "instructEn": "Short and calm."
+  },
+  {
+   "id": "cmp.m1.c2",
+   "archetype": "linyue",
    "trigger": "dialogue",
    "emotion": "neutral",
    "text": "跑什么？",
@@ -378,8 +417,28 @@
    "instructEn": "Offhand, unbothered."
   },
   {
+   "id": "cmp.m1.c3",
+   "archetype": "linyue",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "刮了算我的。",
+   "instruct": "随口一句，满不在乎。",
+   "textEn": "Any scratches are on me.",
+   "instructEn": "Offhand, unbothered."
+  },
+  {
    "id": "cmp.m1.c4",
    "archetype": "chenye",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "他夸张了。",
+   "instruct": "淡淡地。",
+   "textEn": "He exaggerates.",
+   "instructEn": "Flat."
+  },
+  {
+   "id": "cmp.m1.c4",
+   "archetype": "linyue",
    "trigger": "dialogue",
    "emotion": "neutral",
    "text": "他夸张了。",
@@ -398,8 +457,28 @@
    "instructEn": "Calm, low, through gritted teeth."
   },
   {
+   "id": "cmp.m1.c5",
+   "archetype": "linyue",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "坐稳了。",
+   "instruct": "冷静，低沉，咬着牙。",
+   "textEn": "Hold on.",
+   "instructEn": "Calm, low, through gritted teeth."
+  },
+  {
    "id": "cmp.m1.c6",
    "archetype": "chenye",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "我就知道没那么简单。",
+   "instruct": "小声嘀咕，无奈又早有预料。",
+   "textEn": "I knew it wouldn't be that simple.",
+   "instructEn": "Muttered, resigned, saw it coming."
+  },
+  {
+   "id": "cmp.m1.c6",
+   "archetype": "linyue",
    "trigger": "dialogue",
    "emotion": "neutral",
    "text": "我就知道没那么简单。",
@@ -472,9 +551,19 @@
    "archetype": "xiaoyu",
    "trigger": "dialogue",
    "emotion": "neutral",
-   "text": "你就是陈野？老K说你开车很野。",
+   "text": "你就是沈铮？老K说你开车很野。",
    "instruct": "上下打量，好奇又带点儿挑衅。",
-   "textEn": "So you are Chen Ye. K says you drive wild.",
+   "textEn": "So you are Shen Zheng. K says you drive wild.",
+   "instructEn": "Sizing him up, curious and a little provocative."
+  },
+  {
+   "id": "cmp.m1.y1_f",
+   "archetype": "xiaoyu",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "你就是林越？老K说你开车很野。",
+   "instruct": "上下打量，好奇又带点儿挑衅。",
+   "textEn": "So you are Lin Yue. K says you drive wild.",
    "instructEn": "Sizing him up, curious and a little provocative."
   },
   {
@@ -548,6 +637,16 @@
    "instructEn": "Relaxed, a little smug, praising him without quite saying so."
   },
   {
+   "id": "cmp.m1.y8_f",
+   "archetype": "xiaoyu",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "K哥，包给你。她这车技，没白长。",
+   "instruct": "轻松，有点儿得意，夸人也不好意思明说。",
+   "textEn": "Your bag, K. And she really can drive.",
+   "instructEn": "Relaxed, a little smug, praising him without quite saying so."
+  },
+  {
    "id": "cmp.m2.b1",
    "archetype": "baoge",
    "trigger": "dialogue",
@@ -588,8 +687,28 @@
    "instructEn": "Flat, straight to the point."
   },
   {
+   "id": "cmp.m2.c1",
+   "archetype": "linyue",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "说正事吧。",
+   "instruct": "淡淡地，不绕弯子。",
+   "textEn": "Let's hear the real work.",
+   "instructEn": "Flat, straight to the point."
+  },
+  {
    "id": "cmp.m2.c2",
    "archetype": "chenye",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "几个人？",
+   "instruct": "简短，冷静。",
+   "textEn": "How many?",
+   "instructEn": "Short and calm."
+  },
+  {
+   "id": "cmp.m2.c2",
+   "archetype": "linyue",
    "trigger": "dialogue",
    "emotion": "neutral",
    "text": "几个人？",
@@ -608,8 +727,28 @@
    "instructEn": "Flat."
   },
   {
+   "id": "cmp.m2.c3",
+   "archetype": "linyue",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "知道了。",
+   "instruct": "淡淡地。",
+   "textEn": "Got it.",
+   "instructEn": "Flat."
+  },
+  {
    "id": "cmp.m2.c4",
    "archetype": "chenye",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "我来提车。老K的。",
+   "instruct": "冷冷地，不紧不慢。",
+   "textEn": "I'm here for a truck. K's.",
+   "instructEn": "Cold and unhurried."
+  },
+  {
+   "id": "cmp.m2.c4",
+   "archetype": "linyue",
    "trigger": "dialogue",
    "emotion": "neutral",
    "text": "我来提车。老K的。",
@@ -628,8 +767,28 @@
    "instructEn": "Calm, final."
   },
   {
+   "id": "cmp.m2.c5",
+   "archetype": "linyue",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "货我拿走了。",
+   "instruct": "平静，不容置疑。",
+   "textEn": "I'm taking the truck.",
+   "instructEn": "Calm, final."
+  },
+  {
    "id": "cmp.m2.c6",
    "archetype": "chenye",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "跑不了。",
+   "instruct": "低沉，笃定。",
+   "textEn": "It won't get far.",
+   "instructEn": "Low and certain."
+  },
+  {
+   "id": "cmp.m2.c6",
+   "archetype": "linyue",
    "trigger": "dialogue",
    "emotion": "neutral",
    "text": "跑不了。",
@@ -648,8 +807,28 @@
    "instructEn": "Wry, through gritted teeth."
   },
   {
+   "id": "cmp.m2.c7",
+   "archetype": "linyue",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "开这玩意儿可甩不掉谁。",
+   "instruct": "无奈地自嘲，咬着牙。",
+   "textEn": "This thing won't shake anyone.",
+   "instructEn": "Wry, through gritted teeth."
+  },
+  {
    "id": "cmp.m2.c8",
    "archetype": "chenye",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "账？",
+   "instruct": "一愣，追问。",
+   "textEn": "A ledger?",
+   "instructEn": "Caught off guard, asking."
+  },
+  {
+   "id": "cmp.m2.c8",
+   "archetype": "linyue",
    "trigger": "dialogue",
    "emotion": "neutral",
    "text": "账？",
@@ -668,11 +847,31 @@
    "instructEn": "A calm warning."
   },
   {
+   "id": "cmp.m2.c9",
+   "archetype": "linyue",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "他会来找的。",
+   "instruct": "冷静地提醒。",
+   "textEn": "He'll come looking.",
+   "instructEn": "A calm warning."
+  },
+  {
    "id": "cmp.m2.d1",
    "archetype": "daliu",
    "trigger": "dialogue",
    "emotion": "neutral",
    "text": "哟，豹记的车？你小子胆儿够肥的。",
+   "instruct": "又惊又乐，嗓门大。",
+   "textEn": "A Panther truck? You've got some nerve, kid.",
+   "instructEn": "Surprised and amused, loud."
+  },
+  {
+   "id": "cmp.m2.d1_f",
+   "archetype": "daliu",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "哟，豹记的车？你这丫头胆儿够肥的。",
    "instruct": "又惊又乐，嗓门大。",
    "textEn": "A Panther truck? You've got some nerve, kid.",
    "instructEn": "Surprised and amused, loud."
@@ -715,6 +914,16 @@
    "text": "老K？哥几个，给他好好洗洗！",
    "instruct": "先一愣，然后恶狠狠地招呼同伙。",
    "textEn": "K? Boys, give him the full wash!",
+   "instructEn": "Taken aback, then nastily rallying his mates."
+  },
+  {
+   "id": "cmp.m2.g2_f",
+   "archetype": "mm",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "老K？哥几个，给她好好洗洗！",
+   "instruct": "先一愣，然后恶狠狠地招呼同伙。",
+   "textEn": "K? Boys, give her the full wash!",
    "instructEn": "Taken aback, then nastily rallying his mates."
   },
   {
@@ -858,8 +1067,28 @@
    "instructEn": "Low and direct."
   },
   {
+   "id": "cmp.m3.c1",
+   "archetype": "linyue",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "账本呢？",
+   "instruct": "沉声，直接。",
+   "textEn": "The ledger?",
+   "instructEn": "Low and direct."
+  },
+  {
    "id": "cmp.m3.c2",
    "archetype": "chenye",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "撞不动，就上他的车。",
+   "instruct": "平静，不容置疑。",
+   "textEn": "Then I'll get in it.",
+   "instructEn": "Calm, final."
+  },
+  {
+   "id": "cmp.m3.c2",
+   "archetype": "linyue",
    "trigger": "dialogue",
    "emotion": "neutral",
    "text": "撞不动，就上他的车。",
@@ -878,8 +1107,28 @@
    "instructEn": "Low and certain."
   },
   {
+   "id": "cmp.m3.c3",
+   "archetype": "linyue",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "盯住他。",
+   "instruct": "低沉，笃定。",
+   "textEn": "Stay on him.",
+   "instructEn": "Low and certain."
+  },
+  {
    "id": "cmp.m3.c4",
    "archetype": "chenye",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "撞不动……得贴上去，跳过去。",
+   "instruct": "咬着牙，自言自语。",
+   "textEn": "Doesn't budge... I'll have to get alongside and jump.",
+   "instructEn": "Through gritted teeth, to himself."
+  },
+  {
+   "id": "cmp.m3.c4",
+   "archetype": "linyue",
    "trigger": "dialogue",
    "emotion": "neutral",
    "text": "撞不动……得贴上去，跳过去。",
@@ -898,6 +1147,16 @@
    "instructEn": "Out of breath, dry humour."
   },
   {
+   "id": "cmp.m3.c5",
+   "archetype": "linyue",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "账本在副驾上。钱会计，下回记得系安全带。",
+   "instruct": "喘着气，带点儿冷幽默。",
+   "textEn": "Ledger's on the passenger seat. Buckle up next time, Qian.",
+   "instructEn": "Out of breath, dry humour."
+  },
+  {
    "id": "cmp.m3.c6",
    "archetype": "chenye",
    "trigger": "dialogue",
@@ -908,8 +1167,28 @@
    "instructEn": "Leafing through the ledger, calm."
   },
   {
+   "id": "cmp.m3.c6",
+   "archetype": "linyue",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "钱会计记得细。每一笔，后头都有个名字。",
+   "instruct": "翻着账本，冷静地。",
+   "textEn": "Qian keeps tidy books. Every entry has a name behind it.",
+   "instructEn": "Leafing through the ledger, calm."
+  },
+  {
    "id": "cmp.m3.c7",
    "archetype": "chenye",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "那就别让他们睡。",
+   "instruct": "淡淡地，带着狠劲儿。",
+   "textEn": "Then let's keep them up.",
+   "instructEn": "Quiet, with an edge."
+  },
+  {
+   "id": "cmp.m3.c7",
+   "archetype": "linyue",
    "trigger": "dialogue",
    "emotion": "neutral",
    "text": "那就别让他们睡。",
@@ -968,6 +1247,16 @@
    "instructEn": "Surprised and delighted."
   },
   {
+   "id": "cmp.m3.d5_f",
+   "archetype": "daliu",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "拿回来了？好丫头。",
+   "instruct": "又惊又喜，拍拍肩膀。",
+   "textEn": "You got it back? Good girl.",
+   "instructEn": "Surprised and delighted."
+  },
+  {
    "id": "cmp.m3.d6",
    "archetype": "daliu",
    "trigger": "dialogue",
@@ -1008,6 +1297,16 @@
    "instructEn": "On the phone, fast, tense from tailing him."
   },
   {
+   "id": "cmp.m3.y1_f",
+   "archetype": "xiaoyu",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "姐，钱会计的车刚上东三环，往北跑了。黑色奔驰，车牌尾号零零一。",
+   "instruct": "电话里，语速快，盯梢的紧张。",
+   "textEn": "Qian's just hit the East 3rd Ring heading north. Black Mercedes, plate ending zero-zero-one.",
+   "instructEn": "On the phone, fast, tense from tailing him."
+  },
+  {
    "id": "cmp.m3.y2",
    "archetype": "xiaoyu",
    "trigger": "dialogue",
@@ -1038,6 +1337,16 @@
    "instructEn": "Shrieking, worried."
   },
   {
+   "id": "cmp.m3.y4_f",
+   "archetype": "xiaoyu",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "姐！没事吧？快找辆车，接着追！",
+   "instruct": "惊叫，担心。",
+   "textEn": "Are you OK?! Grab a car and keep after him!",
+   "instructEn": "Shrieking, worried."
+  },
+  {
    "id": "cmp.m3.y5",
    "archetype": "xiaoyu",
    "trigger": "dialogue",
@@ -1058,8 +1367,28 @@
    "instructEn": "Relieved."
   },
   {
+   "id": "cmp.m3.y6_f",
+   "archetype": "xiaoyu",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "他们掉头了。姐，回大刘那儿。",
+   "instruct": "松了口气。",
+   "textEn": "They're turning back. Get to Big Liu's.",
+   "instructEn": "Relieved."
+  },
+  {
    "id": "cmp.m4.c1",
    "archetype": "chenye",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "交警？",
+   "instruct": "微微一愣，短促地问。",
+   "textEn": "A cop?",
+   "instructEn": "A beat of surprise, short."
+  },
+  {
+   "id": "cmp.m4.c1",
+   "archetype": "linyue",
    "trigger": "dialogue",
    "emotion": "neutral",
    "text": "交警？",
@@ -1078,8 +1407,28 @@
    "instructEn": "Flat, a little confident."
   },
   {
+   "id": "cmp.m4.c2",
+   "archetype": "linyue",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "跟人，我会。",
+   "instruct": "淡淡地，带点儿自信。",
+   "textEn": "Following people I can do.",
+   "instructEn": "Flat, a little confident."
+  },
+  {
    "id": "cmp.m4.c3",
    "archetype": "chenye",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "他在看后视镜……退一点。",
+   "instruct": "低声自语，警觉。",
+   "textEn": "He's watching his mirror... ease off.",
+   "instructEn": "Muttering to himself, alert."
+  },
+  {
+   "id": "cmp.m4.c3",
+   "archetype": "linyue",
    "trigger": "dialogue",
    "emotion": "neutral",
    "text": "他在看后视镜……退一点。",
@@ -1098,8 +1447,28 @@
    "instructEn": "Low, unhurried."
   },
   {
+   "id": "cmp.m4.c4",
+   "archetype": "linyue",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "……被看见了。",
+   "instruct": "低声，不慌不忙。",
+   "textEn": "...Made.",
+   "instructEn": "Low, unhurried."
+  },
+  {
    "id": "cmp.m4.c5",
    "archetype": "chenye",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "老周，交通队的？借一步说话。",
+   "instruct": "平静，带点儿嘲讽。",
+   "textEn": "Zhou. Traffic police, right? A word.",
+   "instructEn": "Calm, a little mocking."
+  },
+  {
+   "id": "cmp.m4.c5",
+   "archetype": "linyue",
    "trigger": "dialogue",
    "emotion": "neutral",
    "text": "老周，交通队的？借一步说话。",
@@ -1118,8 +1487,28 @@
    "instructEn": "Catching his breath, dry humour."
   },
   {
+   "id": "cmp.m4.c6",
+   "archetype": "linyue",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "这车门，够结实。",
+   "instruct": "喘口气，冷幽默。",
+   "textEn": "Solid doors on these.",
+   "instructEn": "Catching his breath, dry humour."
+  },
+  {
    "id": "cmp.m4.c7",
    "archetype": "chenye",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "账本上有你的名字。每一笔，记得清清楚楚。",
+   "instruct": "冷冷地，一字一句。",
+   "textEn": "Your name's in the ledger. Every payment, written down nice and neat.",
+   "instructEn": "Cold, word by word."
+  },
+  {
+   "id": "cmp.m4.c7",
+   "archetype": "linyue",
    "trigger": "dialogue",
    "emotion": "neutral",
    "text": "账本上有你的名字。每一笔，记得清清楚楚。",
@@ -1138,8 +1527,28 @@
    "instructEn": "Quiet, with an edge."
   },
   {
+   "id": "cmp.m4.c8",
+   "archetype": "linyue",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "那就让他走不成。",
+   "instruct": "淡淡地，带着狠劲儿。",
+   "textEn": "Then he's not going anywhere.",
+   "instructEn": "Quiet, with an edge."
+  },
+  {
    "id": "cmp.m4.c9",
    "archetype": "chenye",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "礼拜五晚上，京哈高速，白鹿收费站。",
+   "instruct": "简短，笃定。",
+   "textEn": "Friday night. The Jingha expressway, Bailu toll gate.",
+   "instructEn": "Short and certain."
+  },
+  {
+   "id": "cmp.m4.c9",
+   "archetype": "linyue",
    "trigger": "dialogue",
    "emotion": "neutral",
    "text": "礼拜五晚上，京哈高速，白鹿收费站。",
@@ -1248,6 +1657,16 @@
    "instructEn": "On the phone, hushed, tense from tailing him."
   },
   {
+   "id": "cmp.m4.y1_f",
+   "archetype": "xiaoyu",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "姐，他出来了。银色轿车，车牌尾号七三一。",
+   "instruct": "电话里，压低声音，盯梢的紧张。",
+   "textEn": "He's out. Silver saloon, plate ending seven-three-one.",
+   "instructEn": "On the phone, hushed, tense from tailing him."
+  },
+  {
    "id": "cmp.m4.y2",
    "archetype": "xiaoyu",
    "trigger": "dialogue",
@@ -1298,6 +1717,16 @@
    "instructEn": "On the phone, urgent shouting."
   },
   {
+   "id": "cmp.m4.y6_f",
+   "archetype": "xiaoyu",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "姐，老周跑了，还报了警！别让他跑回支队！",
+   "instruct": "电话里，急促地大喊。",
+   "textEn": "Zhou's running - and he called the police! Stop him before he gets back to his station!",
+   "instructEn": "On the phone, urgent shouting."
+  },
+  {
    "id": "cmp.m4.y7",
    "archetype": "xiaoyu",
    "trigger": "dialogue",
@@ -1313,6 +1742,16 @@
    "trigger": "dialogue",
    "emotion": "neutral",
    "text": "甩掉了。哥，老K找你。",
+   "instruct": "电话里，松了口气。",
+   "textEn": "You're clear. Old K's calling.",
+   "instructEn": "On the phone, relieved."
+  },
+  {
+   "id": "cmp.m4.y8_f",
+   "archetype": "xiaoyu",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "甩掉了。姐，老K找你。",
    "instruct": "电话里，松了口气。",
    "textEn": "You're clear. Old K's calling.",
    "instructEn": "On the phone, relieved."
@@ -1368,6 +1807,16 @@
    "instructEn": "Panicking, blustering shout."
   },
   {
+   "id": "cmp.m4.z5_f",
+   "archetype": "laozhou",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "……给我废了她！",
+   "instruct": "慌了，色厉内荏地大喊。",
+   "textEn": "...Take care of her!",
+   "instructEn": "Panicking, blustering shout."
+  },
+  {
    "id": "cmp.m4.z6",
    "archetype": "laozhou",
    "trigger": "dialogue",
@@ -1402,9 +1851,19 @@
    "archetype": "baoge",
    "trigger": "dialogue",
    "emotion": "neutral",
-   "text": "陈野！三年前那场车祸没要了你的命，今天我亲手送你走！",
+   "text": "沈铮！三年前那场车祸没要了你的命，今天我亲手送你走！",
    "instruct": "对讲机里，暴怒，咬牙切齿。",
-   "textEn": "Chen Ye! Three years ago that crash didn't finish you. Tonight I'll do it myself.",
+   "textEn": "Shen Zheng! Three years ago that crash didn't finish you. Tonight I'll do it myself.",
+   "instructEn": "On the radio, furious, spitting the words."
+  },
+  {
+   "id": "cmp.m5.b1_f",
+   "archetype": "baoge",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "林越！三年前那场车祸没要了你的命，今天我亲手送你走！",
+   "instruct": "对讲机里，暴怒，咬牙切齿。",
+   "textEn": "Lin Yue! Three years ago that crash didn't finish you. Tonight I'll do it myself.",
    "instructEn": "On the radio, furious, spitting the words."
   },
   {
@@ -1422,9 +1881,19 @@
    "archetype": "baoge",
    "trigger": "dialogue",
    "emotion": "neutral",
-   "text": "陈野，三年前你就该躺在那儿，别起来。",
+   "text": "沈铮，三年前你就该躺在那儿，别起来。",
    "instruct": "狠狠地，带着恨。",
-   "textEn": "Chen Ye. Three years ago you should have stayed down.",
+   "textEn": "Shen Zheng. Three years ago you should have stayed down.",
+   "instructEn": "Vicious, full of hate."
+  },
+  {
+   "id": "cmp.m5.b3_f",
+   "archetype": "baoge",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "林越，三年前你就该躺在那儿，别起来。",
+   "instruct": "狠狠地，带着恨。",
+   "textEn": "Lin Yue. Three years ago you should have stayed down.",
    "instructEn": "Vicious, full of hate."
   },
   {
@@ -1435,6 +1904,16 @@
    "text": "……给我上！",
    "instruct": "沉默一瞬，暴喝。",
    "textEn": "...Get him!",
+   "instructEn": "A beat of silence, then a roar."
+  },
+  {
+   "id": "cmp.m5.b4_f",
+   "archetype": "baoge",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "……给我上！",
+   "instruct": "沉默一瞬，暴喝。",
+   "textEn": "...Get her!",
    "instructEn": "A beat of silence, then a roar."
   },
   {
@@ -1458,8 +1937,28 @@
    "instructEn": "Flat, as if it were nothing."
   },
   {
+   "id": "cmp.m5.c1",
+   "archetype": "linyue",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "撞不停，就跳上去。",
+   "instruct": "淡淡地，不当回事。",
+   "textEn": "Can't ram it - then I jump on.",
+   "instructEn": "Flat, as if it were nothing."
+  },
+  {
    "id": "cmp.m5.c2",
    "archetype": "chenye",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "走。",
+   "instruct": "一个字，干脆。",
+   "textEn": "Let's go.",
+   "instructEn": "One word, decisive."
+  },
+  {
+   "id": "cmp.m5.c2",
+   "archetype": "linyue",
    "trigger": "dialogue",
    "emotion": "neutral",
    "text": "走。",
@@ -1478,8 +1977,28 @@
    "instructEn": "After a hit, muttering through his teeth."
   },
   {
+   "id": "cmp.m5.c3",
+   "archetype": "linyue",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "铁皮的……只能跳。",
+   "instruct": "撞了一下，咬牙自语。",
+   "textEn": "Steel... it'll have to be the jump.",
+   "instructEn": "After a hit, muttering through his teeth."
+  },
+  {
    "id": "cmp.m5.c4",
    "archetype": "chenye",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "这车货，我收了。",
+   "instruct": "冷冷地，不慌不忙。",
+   "textEn": "I'll take the load.",
+   "instructEn": "Cold, unhurried."
+  },
+  {
+   "id": "cmp.m5.c4",
+   "archetype": "linyue",
    "trigger": "dialogue",
    "emotion": "neutral",
    "text": "这车货，我收了。",
@@ -1498,6 +2017,16 @@
    "instructEn": "Low, holding his anger, word by word."
   },
   {
+   "id": "cmp.m5.c5",
+   "archetype": "linyue",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "三年前那笔账，今晚一起算。",
+   "instruct": "低沉，压着火，一字一句。",
+   "textEn": "Three years ago. We settle that tonight too.",
+   "instructEn": "Low, holding his anger, word by word."
+  },
+  {
    "id": "cmp.m5.c6",
    "archetype": "chenye",
    "trigger": "dialogue",
@@ -1508,8 +2037,28 @@
    "instructEn": "Calm, matter-of-fact."
   },
   {
+   "id": "cmp.m5.c6",
+   "archetype": "linyue",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "我起来了。",
+   "instruct": "平静，淡淡的。",
+   "textEn": "I got up.",
+   "instructEn": "Calm, matter-of-fact."
+  },
+  {
    "id": "cmp.m5.c7",
    "archetype": "chenye",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "老K，那份人情……算还上了？",
+   "instruct": "迟疑一下，低声问。",
+   "textEn": "Old K. The debt - are we square?",
+   "instructEn": "A moment of hesitation, quietly."
+  },
+  {
+   "id": "cmp.m5.c7",
+   "archetype": "linyue",
    "trigger": "dialogue",
    "emotion": "neutral",
    "text": "老K，那份人情……算还上了？",
@@ -1632,9 +2181,19 @@
    "archetype": "wang",
    "trigger": "dialogue",
    "emotion": "neutral",
-   "text": "陈野，这回算你帮了忙。下回……别让我在高速上追你。",
+   "text": "沈铮，这回算你帮了忙。下回……别让我在高速上追你。",
    "instruct": "半开玩笑，半认真警告。",
-   "textEn": "Chen Ye, you did us a favour this time. Next time... don't make me chase you down an expressway.",
+   "textEn": "Shen Zheng, you did us a favour this time. Next time... don't make me chase you down an expressway.",
+   "instructEn": "Half joking, half a real warning."
+  },
+  {
+   "id": "cmp.m5.w2_f",
+   "archetype": "wang",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "林越，这回算你帮了忙。下回……别让我在高速上追你。",
+   "instruct": "半开玩笑，半认真警告。",
+   "textEn": "Lin Yue, you did us a favour this time. Next time... don't make me chase you down an expressway.",
    "instructEn": "Half joking, half a real warning."
   },
   {
@@ -1645,6 +2204,16 @@
    "text": "哥，车队就在你前面，三辆，往东去了。",
    "instruct": "电话里，紧张又兴奋。",
    "textEn": "Brother, the convoy's right ahead of you. Three cars, heading east.",
+   "instructEn": "On the phone, tense and excited."
+  },
+  {
+   "id": "cmp.m5.y1_f",
+   "archetype": "xiaoyu",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "姐，车队就在你前面，三辆，往东去了。",
+   "instruct": "电话里，紧张又兴奋。",
+   "textEn": "Sis, the convoy's right ahead of you. Three cars, heading east.",
    "instructEn": "On the phone, tense and excited."
   },
   {
@@ -1665,6 +2234,16 @@
    "text": "哥！你没事吧？找辆车接着追！",
    "instruct": "电话里，吓了一跳，着急。",
    "textEn": "Brother! Are you OK? Grab a car and get after them!",
+   "instructEn": "On the phone, startled and worried."
+  },
+  {
+   "id": "cmp.m5.y3_f",
+   "archetype": "xiaoyu",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "姐！你没事吧？找辆车接着追！",
+   "instruct": "电话里，吓了一跳，着急。",
+   "textEn": "Sis! Are you OK? Grab a car and get after them!",
    "instructEn": "On the phone, startled and worried."
   },
   {
@@ -1818,6 +2397,16 @@
    "instructEn": "Unhurried greeting, a streetwise edge."
   },
   {
+   "id": "con.laok.greet_f",
+   "archetype": "laok",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "丫头，来了？坐。",
+   "instruct": "慢悠悠地招呼，带点儿江湖气。",
+   "textEn": "There you are, kid. Sit.",
+   "instructEn": "Unhurried greeting, a streetwise edge."
+  },
+  {
    "id": "con.laozhang.chat1",
    "archetype": "laozhang",
    "trigger": "dialogue",
@@ -1843,6 +2432,16 @@
    "trigger": "dialogue",
    "emotion": "neutral",
    "text": "小伙子，跑出租啦？",
+   "instruct": "和蔼地打招呼。",
+   "textEn": "Driving a cab now, are you?",
+   "instructEn": "Kindly greeting."
+  },
+  {
+   "id": "con.laozhang.greet_f",
+   "archetype": "laozhang",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "姑娘，跑出租啦？",
    "instruct": "和蔼地打招呼。",
    "textEn": "Driving a cab now, are you?",
    "instructEn": "Kindly greeting."
@@ -2158,6 +2757,16 @@
    "instructEn": "Loud, warm greeting, busy at the grill."
   },
   {
+   "id": "home.guest.daliu.hi_f",
+   "archetype": "daliu",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "可回来了！串儿马上就好。",
+   "instruct": "热情地大声招呼，手上忙着烤串。",
+   "textEn": "There she is! The skewers are nearly done.",
+   "instructEn": "Loud, warm greeting, busy at the grill."
+  },
+  {
    "id": "home.guest.laok.a",
    "archetype": "laok",
    "trigger": "dialogue",
@@ -2178,13 +2787,33 @@
    "instructEn": "Gentle advice, with a smile in it."
   },
   {
+   "id": "home.guest.laok.b_f",
+   "archetype": "laok",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "喝茶。老是着急的人，车也开不稳。",
+   "instruct": "慢条斯理地劝，带点儿笑意。",
+   "textEn": "Drink your tea. Someone who is always in a hurry drives badly.",
+   "instructEn": "Gentle advice, with a smile in it."
+  },
+  {
    "id": "home.guest.laok.hi",
    "archetype": "laok",
    "trigger": "dialogue",
    "emotion": "neutral",
-   "text": "野子，回来啦？茶给你沏上了。",
+   "text": "铮子，回来啦？茶给你沏上了。",
    "instruct": "慢悠悠地招呼，透着亲切。",
-   "textEn": "Back, Yezi? The tea is poured.",
+   "textEn": "Back, Zheng? The tea is poured.",
+   "instructEn": "Unhurried, warm greeting."
+  },
+  {
+   "id": "home.guest.laok.hi_f",
+   "archetype": "laok",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "小越，回来啦？茶给你沏上了。",
+   "instruct": "慢悠悠地招呼，透着亲切。",
+   "textEn": "Back, Yue? The tea is poured.",
    "instructEn": "Unhurried, warm greeting."
   },
   {
@@ -2458,6 +3087,66 @@
    "instructEn": "Without looking up, impatient."
   },
   {
+   "id": "life.chess.none_f",
+   "archetype": "my",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "观棋不语真君子，别打扰我们下棋。",
+   "instruct": "头也不抬，不耐烦。",
+   "textEn": "Watch the game in silence - that's the proper way.",
+   "instructEn": "Without looking up, impatient."
+  },
+  {
+   "id": "life.chess.none_f",
+   "archetype": "mm",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "观棋不语真君子，别打扰我们下棋。",
+   "instruct": "头也不抬，不耐烦。",
+   "textEn": "Watch the game in silence - that's the proper way.",
+   "instructEn": "Without looking up, impatient."
+  },
+  {
+   "id": "life.chess.none_f",
+   "archetype": "mo",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "观棋不语真君子，别打扰我们下棋。",
+   "instruct": "头也不抬，不耐烦。",
+   "textEn": "Watch the game in silence - that's the proper way.",
+   "instructEn": "Without looking up, impatient."
+  },
+  {
+   "id": "life.chess.none_f",
+   "archetype": "fy",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "观棋不语真君子，别打扰我们下棋。",
+   "instruct": "头也不抬，不耐烦。",
+   "textEn": "Watch the game in silence - that's the proper way.",
+   "instructEn": "Without looking up, impatient."
+  },
+  {
+   "id": "life.chess.none_f",
+   "archetype": "fm",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "观棋不语真君子，别打扰我们下棋。",
+   "instruct": "头也不抬，不耐烦。",
+   "textEn": "Watch the game in silence - that's the proper way.",
+   "instructEn": "Without looking up, impatient."
+  },
+  {
+   "id": "life.chess.none_f",
+   "archetype": "fo",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "观棋不语真君子，别打扰我们下棋。",
+   "instruct": "头也不抬，不耐烦。",
+   "textEn": "Watch the game in silence - that's the proper way.",
+   "instructEn": "Without looking up, impatient."
+  },
+  {
    "id": "life.dance.bad",
    "archetype": "my",
    "trigger": "dialogue",
@@ -2575,6 +3264,66 @@
    "text": "小伙子跳得不错嘛！",
    "instruct": "开心地夸奖。",
    "textEn": "Not bad at all, young man!",
+   "instructEn": "Happy praise."
+  },
+  {
+   "id": "life.dance.good_f",
+   "archetype": "my",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "姑娘跳得不错嘛！",
+   "instruct": "开心地夸奖。",
+   "textEn": "Not bad at all, young lady!",
+   "instructEn": "Happy praise."
+  },
+  {
+   "id": "life.dance.good_f",
+   "archetype": "mm",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "姑娘跳得不错嘛！",
+   "instruct": "开心地夸奖。",
+   "textEn": "Not bad at all, young lady!",
+   "instructEn": "Happy praise."
+  },
+  {
+   "id": "life.dance.good_f",
+   "archetype": "mo",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "姑娘跳得不错嘛！",
+   "instruct": "开心地夸奖。",
+   "textEn": "Not bad at all, young lady!",
+   "instructEn": "Happy praise."
+  },
+  {
+   "id": "life.dance.good_f",
+   "archetype": "fy",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "姑娘跳得不错嘛！",
+   "instruct": "开心地夸奖。",
+   "textEn": "Not bad at all, young lady!",
+   "instructEn": "Happy praise."
+  },
+  {
+   "id": "life.dance.good_f",
+   "archetype": "fm",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "姑娘跳得不错嘛！",
+   "instruct": "开心地夸奖。",
+   "textEn": "Not bad at all, young lady!",
+   "instructEn": "Happy praise."
+  },
+  {
+   "id": "life.dance.good_f",
+   "archetype": "fo",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "姑娘跳得不错嘛！",
+   "instruct": "开心地夸奖。",
+   "textEn": "Not bad at all, young lady!",
    "instructEn": "Happy praise."
   },
   {
@@ -3475,6 +4224,66 @@
    "text": "就是他！",
    "instruct": "指着大声喊。",
    "textEn": "That's him!",
+   "instructEn": "Pointing and shouting."
+  },
+  {
+   "id": "npc.bark.wanted1_f",
+   "archetype": "my",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "就是她！",
+   "instruct": "指着大声喊。",
+   "textEn": "That's her!",
+   "instructEn": "Pointing and shouting."
+  },
+  {
+   "id": "npc.bark.wanted1_f",
+   "archetype": "mm",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "就是她！",
+   "instruct": "指着大声喊。",
+   "textEn": "That's her!",
+   "instructEn": "Pointing and shouting."
+  },
+  {
+   "id": "npc.bark.wanted1_f",
+   "archetype": "mo",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "就是她！",
+   "instruct": "指着大声喊。",
+   "textEn": "That's her!",
+   "instructEn": "Pointing and shouting."
+  },
+  {
+   "id": "npc.bark.wanted1_f",
+   "archetype": "fy",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "就是她！",
+   "instruct": "指着大声喊。",
+   "textEn": "That's her!",
+   "instructEn": "Pointing and shouting."
+  },
+  {
+   "id": "npc.bark.wanted1_f",
+   "archetype": "fm",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "就是她！",
+   "instruct": "指着大声喊。",
+   "textEn": "That's her!",
+   "instructEn": "Pointing and shouting."
+  },
+  {
+   "id": "npc.bark.wanted1_f",
+   "archetype": "fo",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "就是她！",
+   "instruct": "指着大声喊。",
+   "textEn": "That's her!",
    "instructEn": "Pointing and shouting."
   },
   {
@@ -4195,6 +5004,66 @@
    "text": "哥们儿，我脚扭了……帮我送两单行吗？配送费分你！",
    "instruct": "疼得龇牙，又急又恳切。",
    "textEn": "Mate, I've twisted my ankle... could you do two drops for me? I'll split the fee!",
+   "instructEn": "Wincing in pain, urgent and pleading."
+  },
+  {
+   "id": "npc.courier.ask_f",
+   "archetype": "my",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "美女，我脚扭了……帮我送两单行吗？配送费分你！",
+   "instruct": "疼得龇牙，又急又恳切。",
+   "textEn": "Excuse me, miss - I've twisted my ankle... could you do two drops for me? I'll split the fee!",
+   "instructEn": "Wincing in pain, urgent and pleading."
+  },
+  {
+   "id": "npc.courier.ask_f",
+   "archetype": "mm",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "美女，我脚扭了……帮我送两单行吗？配送费分你！",
+   "instruct": "疼得龇牙，又急又恳切。",
+   "textEn": "Excuse me, miss - I've twisted my ankle... could you do two drops for me? I'll split the fee!",
+   "instructEn": "Wincing in pain, urgent and pleading."
+  },
+  {
+   "id": "npc.courier.ask_f",
+   "archetype": "mo",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "美女，我脚扭了……帮我送两单行吗？配送费分你！",
+   "instruct": "疼得龇牙，又急又恳切。",
+   "textEn": "Excuse me, miss - I've twisted my ankle... could you do two drops for me? I'll split the fee!",
+   "instructEn": "Wincing in pain, urgent and pleading."
+  },
+  {
+   "id": "npc.courier.ask_f",
+   "archetype": "fy",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "美女，我脚扭了……帮我送两单行吗？配送费分你！",
+   "instruct": "疼得龇牙，又急又恳切。",
+   "textEn": "Excuse me, miss - I've twisted my ankle... could you do two drops for me? I'll split the fee!",
+   "instructEn": "Wincing in pain, urgent and pleading."
+  },
+  {
+   "id": "npc.courier.ask_f",
+   "archetype": "fm",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "美女，我脚扭了……帮我送两单行吗？配送费分你！",
+   "instruct": "疼得龇牙，又急又恳切。",
+   "textEn": "Excuse me, miss - I've twisted my ankle... could you do two drops for me? I'll split the fee!",
+   "instructEn": "Wincing in pain, urgent and pleading."
+  },
+  {
+   "id": "npc.courier.ask_f",
+   "archetype": "fo",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "美女，我脚扭了……帮我送两单行吗？配送费分你！",
+   "instruct": "疼得龇牙，又急又恳切。",
+   "textEn": "Excuse me, miss - I've twisted my ankle... could you do two drops for me? I'll split the fee!",
    "instructEn": "Wincing in pain, urgent and pleading."
   },
   {
@@ -4615,6 +5484,66 @@
    "text": "小伙子！会开车不？",
    "instruct": "醉醺醺地招手喊。",
    "textEn": "Young man! Can you drive?",
+   "instructEn": "Drunk, waving and calling out."
+  },
+  {
+   "id": "npc.daijia.wave_f",
+   "archetype": "my",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "姑娘！会开车不？",
+   "instruct": "醉醺醺地招手喊。",
+   "textEn": "Young lady! Can you drive?",
+   "instructEn": "Drunk, waving and calling out."
+  },
+  {
+   "id": "npc.daijia.wave_f",
+   "archetype": "mm",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "姑娘！会开车不？",
+   "instruct": "醉醺醺地招手喊。",
+   "textEn": "Young lady! Can you drive?",
+   "instructEn": "Drunk, waving and calling out."
+  },
+  {
+   "id": "npc.daijia.wave_f",
+   "archetype": "mo",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "姑娘！会开车不？",
+   "instruct": "醉醺醺地招手喊。",
+   "textEn": "Young lady! Can you drive?",
+   "instructEn": "Drunk, waving and calling out."
+  },
+  {
+   "id": "npc.daijia.wave_f",
+   "archetype": "fy",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "姑娘！会开车不？",
+   "instruct": "醉醺醺地招手喊。",
+   "textEn": "Young lady! Can you drive?",
+   "instructEn": "Drunk, waving and calling out."
+  },
+  {
+   "id": "npc.daijia.wave_f",
+   "archetype": "fm",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "姑娘！会开车不？",
+   "instruct": "醉醺醺地招手喊。",
+   "textEn": "Young lady! Can you drive?",
+   "instructEn": "Drunk, waving and calling out."
+  },
+  {
+   "id": "npc.daijia.wave_f",
+   "archetype": "fo",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "姑娘！会开车不？",
+   "instruct": "醉醺醺地招手喊。",
+   "textEn": "Young lady! Can you drive?",
    "instructEn": "Drunk, waving and calling out."
   },
   {
@@ -6348,13 +7277,33 @@
    "instructEn": "Caught and knocked down, panting, begging."
   },
   {
+   "id": "npc.gang.home",
+   "archetype": "mm",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "黑豹的人不敢追进你家，散了",
+   "instruct": "痞里痞气地挑衅，带着狠劲儿。",
+   "textEn": "The Panthers will not follow you home",
+   "instructEn": "Thuggish, taunting, menacing."
+  },
+  {
    "id": "npc.gang.taunt1",
    "archetype": "mm",
    "trigger": "dialogue",
    "emotion": "neutral",
-   "text": "你就是陈野？豹哥让我们来问候问候你。",
+   "text": "你就是沈铮？豹哥让我们来问候问候你。",
    "instruct": "痞里痞气地挑衅，带着狠劲儿。",
-   "textEn": "So you're Chen Ye? Brother Bao says hello.",
+   "textEn": "So you're Shen Zheng? Brother Bao says hello.",
+   "instructEn": "Thuggish, taunting, menacing."
+  },
+  {
+   "id": "npc.gang.taunt1_f",
+   "archetype": "mm",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "你就是林越？豹哥让我们来问候问候你。",
+   "instruct": "痞里痞气地挑衅，带着狠劲儿。",
+   "textEn": "So you're Lin Yue? Brother Bao says hello.",
    "instructEn": "Thuggish, taunting, menacing."
   },
   {
@@ -6378,6 +7327,16 @@
    "instructEn": "Thuggish, taunting, menacing."
   },
   {
+   "id": "npc.gang.taunt3_f",
+   "archetype": "mm",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "老K的跑腿的？让哥几个看看你有几斤几两。",
+   "instruct": "痞里痞气地挑衅，带着狠劲儿。",
+   "textEn": "Lao K's errand girl, is it? Let's see what you've got.",
+   "instructEn": "Thuggish, taunting, menacing."
+  },
+  {
    "id": "npc.preg.air",
    "archetype": "my",
    "trigger": "dialogue",
@@ -8958,6 +9917,66 @@
    "instructEn": "Sincerely pressing money on you."
   },
   {
+   "id": "npc.thief.thanks2_f",
+   "archetype": "my",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "这点钱您拿着，买杯奶茶喝。",
+   "instruct": "诚恳地塞钱。",
+   "textEn": "Please, take this. Buy yourself something nice.",
+   "instructEn": "Sincerely pressing money on you."
+  },
+  {
+   "id": "npc.thief.thanks2_f",
+   "archetype": "mm",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "这点钱您拿着，买杯奶茶喝。",
+   "instruct": "诚恳地塞钱。",
+   "textEn": "Please, take this. Buy yourself something nice.",
+   "instructEn": "Sincerely pressing money on you."
+  },
+  {
+   "id": "npc.thief.thanks2_f",
+   "archetype": "mo",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "这点钱您拿着，买杯奶茶喝。",
+   "instruct": "诚恳地塞钱。",
+   "textEn": "Please, take this. Buy yourself something nice.",
+   "instructEn": "Sincerely pressing money on you."
+  },
+  {
+   "id": "npc.thief.thanks2_f",
+   "archetype": "fy",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "这点钱您拿着，买杯奶茶喝。",
+   "instruct": "诚恳地塞钱。",
+   "textEn": "Please, take this. Buy yourself something nice.",
+   "instructEn": "Sincerely pressing money on you."
+  },
+  {
+   "id": "npc.thief.thanks2_f",
+   "archetype": "fm",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "这点钱您拿着，买杯奶茶喝。",
+   "instruct": "诚恳地塞钱。",
+   "textEn": "Please, take this. Buy yourself something nice.",
+   "instructEn": "Sincerely pressing money on you."
+  },
+  {
+   "id": "npc.thief.thanks2_f",
+   "archetype": "fo",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "这点钱您拿着，买杯奶茶喝。",
+   "instruct": "诚恳地塞钱。",
+   "textEn": "Please, take this. Buy yourself something nice.",
+   "instructEn": "Sincerely pressing money on you."
+  },
+  {
    "id": "npc.way.drive",
    "archetype": "my",
    "trigger": "dialogue",
@@ -10395,6 +11414,66 @@
    "text": "师傅……你就是我亲兄弟……",
    "instruct": "醉醺醺，口齿不清，大舌头。",
    "textEn": "You are my brother, man…",
+   "instructEn": "Very drunk, slurring."
+  },
+  {
+   "id": "pax.drunk.idle1_f",
+   "archetype": "my",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "师傅……你就是我亲姐……",
+   "instruct": "醉醺醺，口齿不清，大舌头。",
+   "textEn": "You're like a sister to me, you are…",
+   "instructEn": "Very drunk, slurring."
+  },
+  {
+   "id": "pax.drunk.idle1_f",
+   "archetype": "mm",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "师傅……你就是我亲姐……",
+   "instruct": "醉醺醺，口齿不清，大舌头。",
+   "textEn": "You're like a sister to me, you are…",
+   "instructEn": "Very drunk, slurring."
+  },
+  {
+   "id": "pax.drunk.idle1_f",
+   "archetype": "mo",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "师傅……你就是我亲姐……",
+   "instruct": "醉醺醺，口齿不清，大舌头。",
+   "textEn": "You're like a sister to me, you are…",
+   "instructEn": "Very drunk, slurring."
+  },
+  {
+   "id": "pax.drunk.idle1_f",
+   "archetype": "fy",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "师傅……你就是我亲姐……",
+   "instruct": "醉醺醺，口齿不清，大舌头。",
+   "textEn": "You're like a sister to me, you are…",
+   "instructEn": "Very drunk, slurring."
+  },
+  {
+   "id": "pax.drunk.idle1_f",
+   "archetype": "fm",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "师傅……你就是我亲姐……",
+   "instruct": "醉醺醺，口齿不清，大舌头。",
+   "textEn": "You're like a sister to me, you are…",
+   "instructEn": "Very drunk, slurring."
+  },
+  {
+   "id": "pax.drunk.idle1_f",
+   "archetype": "fo",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "师傅……你就是我亲姐……",
+   "instruct": "醉醺醺，口齿不清，大舌头。",
+   "textEn": "You're like a sister to me, you are…",
    "instructEn": "Very drunk, slurring."
   },
   {
@@ -13035,6 +14114,66 @@
    "text": "师傅太给力了！家人们点个关注！",
    "instruct": "对着手机直播，兴奋夸张。",
    "textEn": "Best driver ever! Give him a follow!",
+   "instructEn": "Livestreaming to her phone, excited and over the top."
+  },
+  {
+   "id": "pax.streamer.arrive_f",
+   "archetype": "my",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "师傅太给力了！家人们点个关注！",
+   "instruct": "对着手机直播，兴奋夸张。",
+   "textEn": "Best driver ever! Give her a follow!",
+   "instructEn": "Livestreaming to her phone, excited and over the top."
+  },
+  {
+   "id": "pax.streamer.arrive_f",
+   "archetype": "mm",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "师傅太给力了！家人们点个关注！",
+   "instruct": "对着手机直播，兴奋夸张。",
+   "textEn": "Best driver ever! Give her a follow!",
+   "instructEn": "Livestreaming to her phone, excited and over the top."
+  },
+  {
+   "id": "pax.streamer.arrive_f",
+   "archetype": "mo",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "师傅太给力了！家人们点个关注！",
+   "instruct": "对着手机直播，兴奋夸张。",
+   "textEn": "Best driver ever! Give her a follow!",
+   "instructEn": "Livestreaming to her phone, excited and over the top."
+  },
+  {
+   "id": "pax.streamer.arrive_f",
+   "archetype": "fy",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "师傅太给力了！家人们点个关注！",
+   "instruct": "对着手机直播，兴奋夸张。",
+   "textEn": "Best driver ever! Give her a follow!",
+   "instructEn": "Livestreaming to her phone, excited and over the top."
+  },
+  {
+   "id": "pax.streamer.arrive_f",
+   "archetype": "fm",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "师傅太给力了！家人们点个关注！",
+   "instruct": "对着手机直播，兴奋夸张。",
+   "textEn": "Best driver ever! Give her a follow!",
+   "instructEn": "Livestreaming to her phone, excited and over the top."
+  },
+  {
+   "id": "pax.streamer.arrive_f",
+   "archetype": "fo",
+   "trigger": "dialogue",
+   "emotion": "neutral",
+   "text": "师傅太给力了！家人们点个关注！",
+   "instruct": "对着手机直播，兴奋夸张。",
+   "textEn": "Best driver ever! Give her a follow!",
    "instructEn": "Livestreaming to her phone, excited and over the top."
   },
   {

@@ -9,10 +9,10 @@ import { STRINGS, type TKey } from '../../src/core/I18n';
 import { NPC_ZH } from '../../src/core/i18n/npc';
 import { CAMPAIGN_ZH } from '../../src/core/i18n/campaign';
 
-const HUD = /(^|\.)(obj|opt[A-Za-z]*|who|name|role|mapLabel|hearts|unlock|hint[A-Za-z]*|banner|talk|j|wins|met|pickBag|bagGot|legit)(\.|\d|$)|^(map|garage|perk|pax\.obj|life\.(buy|tip|game))\b/;
+const HUD = /(^|\.)(obj|opt[A-Za-z]*|who|name|role|mapLabel|hearts|unlock|hint[A-Za-z]*|banner|talk|j|wins|met|pickBag|bagGot|legit)(\.|\d|_f$|$)|^(map|garage|perk|pax\.obj|life\.(buy|tip|game))\b/;
 const TOAST = /[+-]¥|¥\{|^F |·|：\+|体力 \+/;
 /** HUD text that reads like speech. */
-const SHOWN = /^life\.(dir|thing|noCash|taichi\.done)|^event\.black(?!Shout)|^con\.warning|^npc\.\w+(Late|Gone|Fled|Fail)$|^npc\.gang\.(fled|story)$/;
+const SHOWN = /^life\.(dir|thing|noCash|taichi\.done)|^event\.black(?!Shout)|^con\.warning|^npc\.\w+(Late|Gone|Fled|Fail)(_f)?$|^npc\.gang\.(fled|story)(_f)?$/;
 
 /** What a line with a parameter is recorded as. Lines with parameters not listed here are not recorded. */
 const SPOKEN: Record<string, string> = {
@@ -76,8 +76,9 @@ const SPOKEN_EN: Record<string, string> = {
   'pax.drunk.crash': 'Bang! Ha ha ha!',
 };
 
-// the main story's spoken lines (campaign/: 老K k, Xiaoyu y, Chen Ye c, 大刘 d, 豹哥 b, Panther's thugs g), not its HUD text
-const STORY = /^cmp\.m\d+\.[kycdbgzw]\d+$/;
+// the main story's spoken lines (campaign/: 老K k, Xiaoyu y, the hero c, 大刘 d, 豹哥 b, Panther's thugs g), not its HUD text
+// `_f`: the female lead's wording of a line (2026-12-03), recorded like the line itself
+const STORY = /^cmp\.m\d+\.[kycdbgzw]\d+(_f)?$/;
 // the friends who come round of an evening (home/Guests.ts, 2026-12-02), each in their own voice
 const keys = new Set<string>([...Object.keys(NPC_ZH), ...Object.keys(CAMPAIGN_ZH).filter((k) => STORY.test(k)), ...Object.keys(STRINGS.zh).filter((k) => k.startsWith('shout.') || k.startsWith('home.guest.'))]);
 const out: { key: string; text: string; textEn: string }[] = [];

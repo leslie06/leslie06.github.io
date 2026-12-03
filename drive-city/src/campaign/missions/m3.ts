@@ -6,6 +6,7 @@ import { randomLook, type Look } from '../../character/Body';
 import { project } from '../../city/Geo';
 import { Banner } from '../../ui/Banner';
 import { ScriptCar } from '../Cars';
+import { heroSpeaker } from '../Hero';
 import { Hijack } from '../Hijack';
 import { call, cutscene, drive, Gang, getIn, wait, type Chapter, type Env, type Line, type V3 } from '../Kit';
 import type { Scope } from '../Runner';
@@ -52,10 +53,9 @@ export function chapter3(env: Env): M3 {
   const qian = new ScriptCar(env.engine, 'sedan', QIAN);
   env.cars.add(qian);
   const gang = new Gang(env);
-  const chen: Look = { ...randomLook(r), fem: 0, age: 0.3, top: 'jacket', shirt: new THREE.Color('#1b1d21'), inner: new THREE.Color('#d8d4cc'), sleeve: 0.53, bottom: 'trousers', hem: 0.8, pants: new THREE.Color('#22252b'), hairStyle: 'short', glasses: false, beard: false, cap: null, mask: null, print: false };
   const qianLook: Look = { ...randomLook(r), fem: 0, age: 0.55, build: 0.3, top: 'jacket', shirt: new THREE.Color('#3a3f47'), inner: new THREE.Color('#e8e6df'), sleeve: 0.53, bottom: 'trousers', hem: 0.8, pants: new THREE.Color('#2a2d33'), hairStyle: 'short', glasses: true, beard: false, cap: null, mask: null, print: false } as Look;
   const who = {
-    chen: (): Speaker => ({ name: t('cmp.who.chenye'), color: '#e8e4da', look: chen, voice: { pitch: 104, rate: 1, bright: 0.85, fem: 0, age: 0.3, character: 'chenye' }, at: null }),
+    chen: heroSpeaker,
     k: (): Speaker => ({ name: t('who.laok'), color: '#f3b50f', look: env.contacts?.appearance('laok'), voice: { pitch: 98, rate: 0.92, bright: 0.8, fem: 0, age: 0.62, character: 'laok' }, at: null }),
     yu: (): Speaker => ({ name: t('who.xiaoyu'), color: '#5ac8fa', look: env.contacts?.appearance('xiaoyu'), voice: { pitch: 215, rate: 1.05, bright: 1.1, fem: 1, age: 0.18, character: 'xiaoyu' }, at: null }),
     liu: (at: { x: number; z: number } | null = null): Speaker => ({ name: t('who.daliu'), color: '#ff6b5a', look: env.contacts?.appearance('daliu'), voice: { pitch: 100, rate: 1, bright: 0.9, fem: 0, age: 0.45, character: 'daliu' }, at }),

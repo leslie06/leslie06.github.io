@@ -146,7 +146,7 @@
     { "id": "auntie_greet_01", "archetype": "auntie", "trigger": "greet", "emotion": "happy", "text": "哟，遛弯儿呢？", "instruct": "热络地搭话。", "textEn": "Oh, out for a stroll?", "instructEn": "Strike up a friendly chat." },
     { "id": "auntie_police_01", "archetype": "auntie", "trigger": "police_call", "emotion": "angry", "text": "警察同志！这儿有个疯子开车乱撞！", "instruct": "对着电话激动地喊。", "textEn": "Officer! There's a maniac driving around hitting people!", "instructEn": "Shout excitedly into the phone." },
 
-    { "id": "courier_near_miss_01", "archetype": "courier", "trigger": "near_miss", "emotion": "surprised", "text": "哥们儿让让！我这单要超时了！", "instruct": "急匆匆地喊。", "textEn": "Move it, buddy! This order's gonna be late!", "instructEn": "Shout in a hurry." },
+    { "id": "courier_near_miss_01", "archetype": "courier", "trigger": "near_miss", "emotion": "surprised", "text": "让让让让！我这单要超时了！", "instruct": "急匆匆地喊。", "textEn": "Move it, move it! This order's gonna be late!", "instructEn": "Shout in a hurry." },
     { "id": "courier_near_miss_02", "archetype": "courier", "trigger": "near_miss", "emotion": "neutral", "text": "别挡道儿别挡道儿！", "instruct": "语速飞快。", "textEn": "Out of the way, out of the way!", "instructEn": "Very fast." },
     { "id": "courier_bumped_01", "archetype": "courier", "trigger": "bumped", "emotion": "angry", "text": "哎哟我车！我的餐！", "instruct": "心疼又着急。", "textEn": "Ah, my bike! My food!", "instructEn": "Upset and anxious." },
     { "id": "courier_hit_01", "archetype": "courier", "trigger": "hit", "emotion": "sad", "text": "我的……我的订单……", "instruct": "虚弱地呻吟。", "variants": 4, "textEn": "My... my order...", "instructEn": "Groan weakly." },

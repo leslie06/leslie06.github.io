@@ -41,7 +41,10 @@ const VOICES: Record<string, { name: string; style: string; styleEn?: string; v:
   wang: { name: '王队', style: '王队，五十岁的老刑警队长，声音沉稳威严，说话简短，略带警告。', styleEn: "Captain Wang, a veteran police captain of fifty, calm, stern, few words, a hint of warning.", v: design('中年男性，50 岁左右，音色低沉有力，吐字清晰，语速偏慢，严肃威严，带命令口吻。', '又是你。别给我惹事儿。我盯着你呢，好好开车。') },
   laozhang: { name: '老张', style: '老张，七十岁的老出租车司机，京腔儿化音重，慢悠悠，和蔼爱唠叨。', styleEn: "Old Zhang, a cab driver of seventy, slow, kindly and chatty.", v: design('老年男性，70 岁左右，北京口音很重，儿化音多，音色温和略沙哑，语速缓慢，和蔼爱唠叨。', '小伙子，跑出租啦？开出租就两条：嘴要甜，车要稳。') },
   liujie: { name: '刘姐', style: '刘姐，四十多岁摆煎饼摊的大姐，京腔，热情麻利。', styleEn: "Sister Liu, a jianbing stall owner in her forties, warm and brisk.", v: design('中年女性，45 岁左右，北京口音，嗓门亮，音色明快，语速偏快，热情麻利。', '来啦？今儿吃点儿什么？加个蛋不？薄脆给你多放点儿。') },
-  chenye: { name: '陈野', style: '陈野，二十八岁的前地下车手，主角，话少、嘴毒、沉着，北京口音不重。', styleEn: "Chen Ye, a former street racer of twenty-eight, the hero: few words, dry and sharp, unflappable.", v: design('青年男性，28 岁左右，音色低沉偏冷、略带沙哑，语速偏慢，话少、冷静，语气淡淡的带点儿嘲讽，普通话略带北京口音。', '街没变，人变了。你们找错人了，我只管开车。') },
+  // the male lead, 沈铮 since 2026-12-03 (the voice keeps its id: its recordings are public/voice/<lang>/chenye/)
+  chenye: { name: '沈铮', style: '沈铮，二十八岁的前地下车手，主角，话少、嘴毒、沉着，北京口音不重。', styleEn: "Shen Zheng, a former street racer of twenty-eight, the hero: few words, dry and sharp, unflappable.", v: design('青年男性，28 岁左右，音色低沉偏冷、略带沙哑，语速偏慢，话少、冷静，语气淡淡的带点儿嘲讽，普通话略带北京口音。', '街没变，人变了。你们找错人了，我只管开车。') },
+  // the female lead (2026-12-03, 「改女主的称呼和剧情配音」): says the hero's lines when the player is her
+  linyue: { name: '林越', style: '林越，二十六岁的前地下车手，女主角，话少、嘴毒、沉着，北京口音不重。', styleEn: "Lin Yue, a former street racer of twenty-six, the heroine: few words, dry and sharp, unflappable.", v: design('青年女性，26 岁左右，音色偏低、清冷，略带一点沙哑和磁性，语速偏慢，话少、冷静，语气淡淡的带点儿嘲讽，普通话略带北京口音。', '街没变，人变了。你们找错人了，我只管开车。') },
   baoge: { name: '豹哥', style: '豹哥，四十多岁的东郊黑帮头目，黑豹帮老大，京腔，阴沉狠辣，说话慢、带笑也带威胁。', styleEn: "Panther, the East Side gang boss in his forties: slow, smiling and menacing.", v: design('中年男性，45 岁左右，北京口音，音色低沉粗哑、有压迫感，语速偏慢，说话阴沉带笑，透着狠劲儿。', '身手不错啊。回去告诉老K，东郊这片儿，姓豹。') },
   laozhou: { name: '老周', style: '老周，五十多岁的交警，管拖车场，官腔，圆滑又心虚，急了就慌。', styleEn: "Zhou, a traffic cop in his fifties who runs the tow yard: officious and slippery, panicky when cornered.", v: design('中年男性，55 岁左右，北京口音，音色偏亮略尖，语速中等偏快，说话带官腔、圆滑，透着心虚。', '这车停这儿不行啊。罚款二百，扣三分——你自己说，怎么办？') },
   feilong: { name: '小飞龙', style: '小飞龙，十九岁的飙车小子，嚣张、语速快、爱挑衅。', styleEn: "Little Dragon, a nineteen-year-old street racer, cocky, fast-talking and provocative.", v: design('青年男性，19 岁左右，音色清亮偏高，语速很快，语气嚣张、爱挑衅，带点儿痞气。', '哟，开出租的也敢来找我？三环上我叫小飞龙。') },
@@ -289,8 +292,10 @@ const voicesOf = (key: string) => {
   if (key.startsWith('npc.gang.')) return ['mm'];
   // 弃车跑的司机（events/）是个年轻男的：只录这一种嗓音
   if (key.startsWith('npc.fug.')) return ['my'];
-  const story = /^cmp\.m\d+\.([kycdbgzw])\d+$/.exec(key);
-  if (story) return [{ k: 'laok', y: 'xiaoyu', c: 'chenye', d: 'daliu', b: 'baoge', g: 'mm', z: 'laozhou', w: 'wang' }[story[1]]!];
+  const story = /^cmp\.m\d+\.([kycdbgzw])\d+(_f)?$/.exec(key);
+  // the hero's own lines in both leads' voices (campaign/Hero.ts picks one); a line of the female lead's own wording, hers
+  if (story?.[1] === 'c') return story[2] ? ['linyue'] : ['chenye', 'linyue'];
+  if (story) return [{ k: 'laok', y: 'xiaoyu', d: 'daliu', b: 'baoge', g: 'mm', z: 'laozhou', w: 'wang' }[story[1]]!];
   return GENERAL;
 };
 
@@ -299,7 +304,7 @@ for (const [id, v] of Object.entries(VOICES)) {
   const kept = old?.archetypes?.[id]?.voices as string[] | undefined;
   archetypes[id] = {
     name: v.name,
-    voiceHint: id in { laok: 1, xiaoyu: 1, daliu: 1, wang: 1, laozhang: 1, liujie: 1, feilong: 1, chenye: 1, baoge: 1, laozhou: 1 } ? '熟人专属音色' : v.v.voice ? `复用路人原型的音色` : '新设计',
+    voiceHint: id in { laok: 1, xiaoyu: 1, daliu: 1, wang: 1, laozhang: 1, liujie: 1, feilong: 1, chenye: 1, linyue: 1, baoge: 1, laozhou: 1 } ? '熟人专属音色' : v.v.voice ? `复用路人原型的音色` : '新设计',
     voices: kept?.length ? kept : v.v.voice ? [v.v.voice] : [],
     voiceDesign: [v.v.design],
     style: v.style,
