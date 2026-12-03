@@ -9,7 +9,7 @@ import { lowMem, setLowMem } from '../core/Quality';
 import { HUD_MODES, hudMode } from './HudMode';
 import { NAV_VOICE_PREFS, navVoicePref } from '../audio/NavVoice';
 import { STEER_LEVELS, steerPref, type SteerLevel } from '../vehicle/SteerPref';
-import { PERSONAS, personaPref } from '../player/Persona';
+import { SHOWN, personaPref } from '../player/Persona';
 
 css(`
 .menu{position:fixed;inset:0;z-index:20;font-family:${F.ui};color:${C.paper};display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:32px;
@@ -197,18 +197,18 @@ export class Menu {
     this.feedbackBadge = el('span', 'badge', fb); this.feedbackBadge.hidden = true;
     fb.addEventListener('click', () => this.onFeedback?.());
     const opts = el('div', 'row', left);
-    // 选主角（player/Persona.ts）：陈野或夜班司机，换了当场换模型
+    // 选主角（player/Persona.ts）：男主或女主（夜班司机先隐藏），换了当场换模型
     {
       const pGrp = el('span', 'grp', opts);
       const pLabel = el('span', 'seglabel', pGrp); pLabel.appendChild(L('settings.persona'));
       const pSeg = el('div', 'seg', pGrp);
-      for (const id of PERSONAS) {
+      for (const id of SHOWN) {
         const b = el('button', id === personaPref.value ? 'on' : '', pSeg);
         b.id = `persona-${id}`;
         b.appendChild(L(`persona.${id}` as 'persona.chenye'));
         b.addEventListener('click', () => personaPref.set(id));
       }
-      personaPref.onChange((v) => [...pSeg.children].forEach((x, i) => x.classList.toggle('on', PERSONAS[i] === v)));
+      personaPref.onChange((v) => [...pSeg.children].forEach((x, i) => x.classList.toggle('on', SHOWN[i] === v)));
     }
     const langSeg = el('div', 'seg', opts);
     for (const l of LANGS) {

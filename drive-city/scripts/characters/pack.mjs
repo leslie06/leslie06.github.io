@@ -63,12 +63,27 @@ for (const m of root.listMaterials()) {
   await put(t, im);
 }
 await applyLook(doc, look);
+// `atlas: {color, normal, rest}` (2026-12-03, the leads): one AI-generated PBR texture wraps the whole body, face
+// included - at 512 the face is a few pixels across. Each slot at its own size, set before the defaults below.
+const done = new Set();
+if (look.atlas) {
+  const sized = (sz, slot) => { for (const m of root.listMaterials()) { const t = slot(m); if (t?.getImage()) t.setName(`${slot.name}.${sz}`); } return sz; };
+  const color = (m) => m.getBaseColorTexture(), normal = (m) => m.getNormalTexture();
+  const rest = (m) => m.getMetallicRoughnessTexture() ?? m.getOcclusionTexture() ?? m.getEmissiveTexture();
+  for (const [slot, sz] of [[color, look.atlas.color], [normal, look.atlas.normal], [rest, look.atlas.rest]]) {
+    if (!sz) continue;
+    const name = `${slot.name}.${sized(sz, slot)}`;
+    await doc.transform(textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [sz, sz], pattern: new RegExp(`^${name.replace('.', '\\.')}$`) }));
+    done.add(name);
+  }
+}
+const esc = (set) => [...set].map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') || '$^';
 await doc.transform(
   dedup(), prune({ keepLeaves: false }),
-  textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [1024, 1024], pattern: new RegExp(`^(${[...skinTex].map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') || '$^'})$`) }),
+  textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [1024, 1024], pattern: new RegExp(`^(?!(${esc(done)})$)(${esc(skinTex)})$`) }),
   // `.+`, not `.*`: textureCompress tests the name and the URI, and a glb's URI is '' - which `.*` matched, so until
   // 2026-11-29 the skin went down to 512 here too (every character packed before then has 512 textures)
-  textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [512, 512], pattern: new RegExp(`^(?!(${[...skinTex].map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') || '$^'})$).+`) }),
+  textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [512, 512], pattern: new RegExp(`^(?!(${esc(new Set([...skinTex, ...done]))})$).+`) }),
   meshopt({ encoder: MeshoptEncoder, level: 'medium' }),
 );
 fs.mkdirSync(path.dirname(dst), { recursive: true });

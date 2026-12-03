@@ -32,6 +32,8 @@ import { journalOf } from '../npc/Journal';
 import { lowMemJustOn, steppedDownFrom } from '../core/Quality';
 import { hudTip } from './HudMode';
 import { SEEN_KEY, VERSION, WhatsNewPanel, versionLine } from './WhatsNew';
+import { PersonaPick } from './PersonaPick';
+import { personaPref } from '../player/Persona';
 
 export interface UiApi extends System {
   state: MenuState;
@@ -209,33 +211,14 @@ export async function install(engine: Engine, container: HTMLElement): Promise<v
     },
     skipTitle() {
       if (api.state !== 'title') return;
+      // a new player picks the lead first (ui/PersonaPick.ts): the pick's click starts the game, sound and all
+      if (!personaPref.chosen && engine.get('player')) {
+        menu.set('overlay');
+        (personaPick ??= new PersonaPick(container)).open(() => { if (api.state === 'title') { api.start(); afterSkip(); } });
+        return;
+      }
       api.start();
-      if (!steppedDownFrom && !lowMemJustOn) hud.coach(t(TOUCH ? (touchPrefs.autoGas ? 'title.touchAuto' : 'title.touch') : 'hud.coachKeys'), 14);
-      // the browser lets sound start, and the mouse be captured, only from a click or a key
-      const first = (e: Event) => {
-        removeEventListener('pointerdown', first, true); removeEventListener('keydown', first, true);
-        engine.get<AudioApi>('audio')?.unlock();
-        engine.get<VoiceApi>('voices')?.unlock();
-        if (!TOUCH && e.type === 'pointerdown' && e.target === engine.renderer.domElement && api.state === 'playing') engine.input.requestLock();
-      };
-      addEventListener('pointerdown', first, true); addEventListener('keydown', first, true);
-      // A phone, full screen (ui/Fullscreen.ts): nobody tapped 进入城市, so the first finger lifted does it (the browser
-      // takes a touch's end as the player's say-so, not its start).
-      if (TOUCH && fullscreen.can) {
-        const up = () => { removeEventListener('pointerup', up, true); if (fullscreen.wanted && api.state === 'playing') fullscreen.enter(); };
-        addEventListener('pointerup', up, true);
-      }
-      // An iPhone's browser has no full screen: say once how to get it (the home screen icon), when the first minute's
-      // other hints are over.
-      if (TOUCH && !fullscreen.can && fullscreen.ios && !fullscreen.standalone) {
-        let told = false;
-        try { told = localStorage.getItem('drivecity.fstip') === '1'; } catch { /* private mode */ }
-        if (!told) setTimeout(() => {
-          if (api.state !== 'playing') return;
-          hud.coach(t('title.fsIos'), 12);
-          try { localStorage.setItem('drivecity.fstip', '1'); } catch { /* private mode */ }
-        }, 40000);
-      }
+      afterSkip();
     },
     overlay(on) {
       if (on) {
@@ -289,6 +272,36 @@ export async function install(engine: Engine, container: HTMLElement): Promise<v
       }
     },
   };
+  let personaPick: PersonaPick | null = null;
+  /** What a first visit gets once it is in (the controls' line; the first click's sound and mouse lock; full screen). */
+  function afterSkip(): void {
+    if (!steppedDownFrom && !lowMemJustOn) hud.coach(t(TOUCH ? (touchPrefs.autoGas ? 'title.touchAuto' : 'title.touch') : 'hud.coachKeys'), 14);
+    // the browser lets sound start, and the mouse be captured, only from a click or a key
+    const first = (e: Event) => {
+      removeEventListener('pointerdown', first, true); removeEventListener('keydown', first, true);
+      engine.get<AudioApi>('audio')?.unlock();
+      engine.get<VoiceApi>('voices')?.unlock();
+      if (!TOUCH && e.type === 'pointerdown' && e.target === engine.renderer.domElement && api.state === 'playing') engine.input.requestLock();
+    };
+    addEventListener('pointerdown', first, true); addEventListener('keydown', first, true);
+    // A phone, full screen (ui/Fullscreen.ts): nobody tapped 进入城市, so the first finger lifted does it (the browser
+    // takes a touch's end as the player's say-so, not its start).
+    if (TOUCH && fullscreen.can) {
+      const up = () => { removeEventListener('pointerup', up, true); if (fullscreen.wanted && api.state === 'playing') fullscreen.enter(); };
+      addEventListener('pointerup', up, true);
+    }
+    // An iPhone's browser has no full screen: say once how to get it (the home screen icon), when the first minute's
+    // other hints are over.
+    if (TOUCH && !fullscreen.can && fullscreen.ios && !fullscreen.standalone) {
+      let told = false;
+      try { told = localStorage.getItem('drivecity.fstip') === '1'; } catch { /* private mode */ }
+      if (!told) setTimeout(() => {
+        if (api.state !== 'playing') return;
+        hud.coach(t('title.fsIos'), 12);
+        try { localStorage.setItem('drivecity.fstip', '1'); } catch { /* private mode */ }
+      }, 40000);
+    }
+  }
   menu.onStart = () => api.start();
   if (mapScreen) hudTip(engine, () => api.state === 'playing', (text, secs) => hud.coach(text, secs));
   // Losing pointer lock (Esc, alt-tab) while driving pauses, as in any PC game.

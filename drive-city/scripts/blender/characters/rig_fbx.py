@@ -34,6 +34,11 @@ ap.add_argument("--blend", default="")
 ap.add_argument("--weights", default="heat", choices=["heat", "template"],
                 help="heat: Blender's bone heat on a voxel-remeshed stand-in; template: the posed template body's")
 ap.add_argument("--voxel", type=float, default=0.006, help="the stand-in's voxel size, m")
+ap.add_argument("--arm-join", type=float, default=0.035,
+                help="the model's arm: what past the cut joins the fingertips in steps under this, m (0: all past the cut)")
+ap.add_argument("--arms-only", action="store_true", help="stop once the arms are placed (to check them)")
+ap.add_argument("--decimate", type=int, default=0,
+                help="collapse the model to about this many triangles first (2026-12-03: the leads came at 500k)")
 a = ap.parse_args(argv)
 
 bpy.ops.wm.open_mainfile(filepath=os.path.abspath(a.template))
@@ -83,6 +88,16 @@ bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 bm = bmesh.new(); bm.from_mesh(model.data)
 bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
 bm.to_mesh(model.data); bm.free()
+model.data.calc_loop_triangles()
+if a.decimate and len(model.data.loop_triangles) > a.decimate:
+    n0 = len(model.data.loop_triangles)
+    dm = model.modifiers.new("dec", "DECIMATE")
+    dm.decimate_type = "COLLAPSE"
+    dm.ratio = a.decimate / n0
+    dm.use_collapse_triangulate = True
+    bpy.ops.object.modifier_apply(modifier=dm.name)
+    model.data.calc_loop_triangles()
+    print(f"[rig_fbx] decimated {n0} -> {len(model.data.loop_triangles)} triangles")
 
 M = np.array([v.co[:] for v in model.data.vertices])
 lo, hi = M.min(0), M.max(0)
@@ -164,11 +179,25 @@ def rel_map(p, region, side=0):
     return np.array([xy[0], xy[1], z_m])
 
 
-def arm_axis(P, side, cz, nz):
+def arm_axis(P, side, cz, nz, join=0.0):
     # outside 45% of the reach to the fingertips: the forearm, the hand and the outer upper arm, clear of the chest
     # in both (the same cut on both, so their lengths compare)
     cut = 0.45 * (P[:, 0] * side).max()
     A = P[(P[:, 0] * side > cut) & (P[:, 2] > cz - 0.2)]
+    if join:
+        # the model's: only what joins the fingertips in steps under `join` (2026-12-03, the leads): wide cargo
+        # trousers' side pockets and hanging straps reach past the cut too, and pulled the axis - her wrist came out in
+        # her hip, 20 cm in. Not the template's (its arm and chest join within a step: the cut alone has served it).
+        from scipy.spatial import cKDTree
+        tr = cKDTree(A)
+        seen = np.zeros(len(A), bool)
+        front = [int(np.argmax(A[:, 0] * side))]
+        seen[front] = True
+        while front:
+            front = list({j for js in tr.query_ball_point(A[front], join) for j in js if not seen[j]})
+            seen[front] = True
+        print(f"[rig_fbx] arm {'l' if side > 0 else 'r'}: {int(seen.sum())} of {len(A)} vertices past the cut join the fingertips")
+        A = A[seen]
     c = A.mean(0)
     _, _, vt = np.linalg.svd(A - c, full_matrices=False)
     ax = vt[0]
@@ -228,7 +257,7 @@ def centre(A, p, d, reach=0.09):
 turn = {}
 for side, s in (("l", 1), ("r", -1)):
     _, ct, axt, tmin_t, tmax_t = arm_axis(T, s, cz_t, nz_t)
-    Am, cm, axm, tmin_m, tmax_m = arm_axis(M, s, cz_m, nz_m)
+    Am, cm, axm, tmin_m, tmax_m = arm_axis(M, s, cz_m, nz_m, a.arm_join)
     ka = (tmax_m - tmin_m) / (tmax_t - tmin_t)
     S_t, E_t, W_t = bones["upperarm_" + side][0], bones["lowerarm_" + side][0], bones["hand_" + side][0]
     S_m = full_rel(S_t)
@@ -259,6 +288,9 @@ for side, s in (("l", 1), ("r", -1)):
     placed[cl] = (placed[cl][0] if cl in placed else rel_map(bones[cl][0], "torso"), S_m)
     print(f"[rig_fbx] arm {side}: shoulder {np.round(S_m, 3)}, elbow {np.round(E_m, 3)}, wrist {np.round(W_m, 3)}; "
           f"hand x{ka:.3f} turned {math.degrees(bt):.0f} deg, finger joints {best / (2 * len(fing)) * 100:.1f} cm from the skin")
+
+if a.arms_only:
+    sys.exit(0)
 
 # Skin weights: the template's own (MPFB's, on its body, clothes and hair) carried over. Its body is first posed onto
 # the model - every bone turned and stretched to its new place, the body deforming with it - then each of the model's
@@ -442,6 +474,24 @@ def heat_weights(model, arm, voxel):
 
 if a.weights == "heat":
     names, Wm = heat_weights(model, arm, a.voxel)
+    # Hands hanging by the hips (2026-12-03, the leads): in the voxel stand-in a hand within a voxel of a trouser
+    # pocket or a hanging strap fuses to it, and heat runs from the hand into the hip - the strap swung up with the arm
+    # when she ran (~3300 vertices each). A vertex whose nearest bone is a leg's, the pelvis or the low spine keeps
+    # no forearm, hand or finger weight.
+    import re as _re
+    Mv = np.array([v.co[:] for v in model.data.vertices])
+    Dn = np.empty((len(Mv), len(names)))
+    bl = {b.name: b for b in arm.data.bones}
+    for j, nm in enumerate(names):
+        h, t = np.array(bl[nm].head_local[:]), np.array(bl[nm].tail_local[:])
+        d = t - h
+        u = np.clip(((Mv - h) @ d) / max(d @ d, 1e-12), 0, 1)
+        Dn[:, j] = np.linalg.norm(Mv - (h + u[:, None] * d), axis=1)
+    body = np.array([bool(_re.search(r"(thigh|calf|pelvis|spine_01)", nm)) for nm in names])
+    hand = np.array([bool(_re.search(r"(lowerarm|hand|thumb|index|middle|ring|pinky)", nm)) for nm in names])
+    leak = body[np.argmin(Dn, 1)] & (Wm[:, hand].sum(1) > 1e-3)
+    Wm[np.ix_(leak, hand)] = 0
+    print(f"[rig_fbx] {int(leak.sum())} hip and leg vertices lost their forearm and hand weights")
     for g in list(model.vertex_groups):
         model.vertex_groups.remove(g)
     groups = {nm: model.vertex_groups.new(name=nm) for nm in names}

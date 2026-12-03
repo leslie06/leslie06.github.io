@@ -95,6 +95,13 @@ BLENDER_USER_RESOURCES=$PWD/.cache/mpfb/user .scratch/bpyenv/bin/python3 scripts
 #   需要 scipy：.scratch/bpyenv/bin/python3 -m pip install scipy（自己实现的 bone heat 要用；pip 版 bpy 的自动权重是坏的）
 BLENDER_USER_RESOURCES=$PWD/.cache/mpfb/user .scratch/bpyenv/bin/python3 scripts/blender/characters/rig_fbx.py -- --fbx art/characters/taxi_driver.fbx --template .scratch/chars/tpl.blend --id taxidriver --out .scratch/chars/taxidriver.glb [--height 1.80] [--blend 看骨架用.blend]
 node scripts/characters/pack.mjs .scratch/chars/taxidriver.glb public/models/characters/taxidriver.glb
+# 男女主角（2026-12-03）：原模型 50 万三角形，--decimate 先减到 5 万；只看手臂骨头放得对不对加 --arms-only（几秒，不算权重）
+#   日志里「finger joints x cm from the skin」两只手都应在 1–2 厘米，左右手腕的位置应对称；cast.json 里 look.atlas 给一张图包全身的模型提贴图分辨率
+BLENDER_USER_RESOURCES=$PWD/.cache/mpfb/user .scratch/bpyenv/bin/python3 scripts/blender/characters/rig_fbx.py -- --fbx art/characters/男主.fbx --template .scratch/chars/tpl.blend --id hero --out .scratch/chars/hero.glb --height 1.80 --decimate 50000
+BLENDER_USER_RESOURCES=$PWD/.cache/mpfb/user .scratch/bpyenv/bin/python3 scripts/blender/characters/rig_fbx.py -- --fbx art/characters/女主.fbx --template .scratch/chars/tpl.blend --id heroine --out .scratch/chars/heroine.glb --height 1.68 --decimate 50000
+node scripts/characters/pack.mjs .scratch/chars/hero.glb public/models/characters/hero.glb
+# 选人卡片的照片（原 FBX 用 Eevee 渲半身像）
+.scratch/bpyenv/bin/python3 scripts/hero/portrait.py -- art/characters/女主.fbx .scratch/persona/heroine.png && node scripts/hero/portrait.mjs .scratch/persona/heroine.png
 # 只改了颜色（look）：不用重跑 Blender
 node scripts/characters/pack.mjs .scratch/chars/chenye.glb public/models/characters/chenye.glb
 # 九人对比照（游戏渲染器，脸、四分之三侧、全身正背）

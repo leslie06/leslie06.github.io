@@ -1106,6 +1106,16 @@
           }
         ]
       }
+    },
+    {
+      "id": "hero",
+      "_src": "art/characters/男主.fbx, rigged by scripts/blender/characters/rig_fbx.py (no MPFB spec)",
+      "look": { "atlas": { "color": 2048, "normal": 1024, "rest": 512 } }
+    },
+    {
+      "id": "heroine",
+      "_src": "art/characters/女主.fbx, rigged by scripts/blender/characters/rig_fbx.py (no MPFB spec)",
+      "look": { "atlas": { "color": 2048, "normal": 1024, "rest": 512 } }
     }
   ]
 }
