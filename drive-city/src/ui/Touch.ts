@@ -3,7 +3,7 @@ import { t } from '../core/I18n';
 import type { NavApi, ParkApi, PlayerApi, VehicleApi } from '../game/Contracts';
 import type { UiApi } from '.';
 import { C, F, css, el } from './theme';
-import { KEY_SLOP, LOOK_PITCH, LOOK_TAU, keyScale, lookGain, type Level3 } from './TouchRules';
+import { KEY_SLOP, LOOK_PITCH, LOOK_TAU, driveScale, footScale, keyScale, lookGain, type Level3 } from './TouchRules';
 export type { Level3 } from './TouchRules';
 
 /** A phone or tablet. `?touch=1` forces the controls on for testing, `?touch=0` off. */
@@ -40,9 +40,11 @@ const REVERSE_AFTER = 0.6;
 type Mode = 'drive' | 'foot' | 'both';
 interface Btn { el: HTMLButtonElement; mode: Mode }
 
-/** `n` px at full size, times the keys' scale. */
-const S = (n: number): string => `calc(${n}px * var(--ts,1))`;
-const PAD = `width:${S(64)};height:${S(64)};border-radius:50%;border:1px solid rgba(244,241,232,.32);background:rgba(12,15,17,.3)`;
+/** `n` px at full size, times the driving keys' scale (bigger) or the on-foot keys' (smaller): ui/TouchRules.ts
+ * `driveScale`, `footScale` (`--ts`, `keyScale`, is still set on the body, for both to start from). */
+const SD = (n: number): string => `calc(${n}px * var(--tsd,1))`;
+const SF = (n: number): string => `calc(${n}px * var(--tsf,1))`;
+const PAD = `width:${SF(64)};height:${SF(64)};border-radius:50%;border:1px solid rgba(244,241,232,.32);background:rgba(12,15,17,.3)`;
 
 const SHEET = `
 .touch{position:fixed;inset:0;z-index:20;pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none;font-family:${F.ui}}
@@ -54,13 +56,13 @@ const SHEET = `
 .touch .stick i{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;
   background:rgba(243,181,15,.5);border:1px solid rgba(244,241,232,.5)}
 .touch .pads{position:absolute;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));
-  display:grid;grid-template-columns:repeat(3,${S(64)});gap:${S(10)};justify-items:center;align-items:end;pointer-events:none}
+  display:grid;grid-template-columns:repeat(3,${SF(64)});gap:${SF(10)};justify-items:center;align-items:end;pointer-events:none}
 .touch .pads[hidden]{display:none}
-.touch button{${PAD};color:${C.paper};font:700 max(11px,${S(13)})/1.1 ${F.ui};letter-spacing:.02em;pointer-events:auto;touch-action:none;
+.touch button{${PAD};color:${C.paper};font:700 max(11px,${SF(13)})/1.1 ${F.ui};letter-spacing:.02em;pointer-events:auto;touch-action:none;
   -webkit-tap-highlight-color:transparent;display:grid;place-items:center;padding:0}
 .touch button[hidden]{display:none}
 .touch button.wide{grid-column:span 1}
-.touch button.gas{width:${S(82)};height:${S(82)};background:rgba(243,181,15,.24);border-color:rgba(243,181,15,.6)}
+.touch button.gas{width:${SF(82)};height:${SF(82)};background:rgba(243,181,15,.24);border-color:rgba(243,181,15,.6)}
 .touch button.brake{background:rgba(226,64,47,.2);border-color:rgba(226,64,47,.5)}
 .touch button.nitro{background:rgba(80,170,255,.2);border-color:rgba(120,190,255,.55)}
 .touch button.interact{white-space:pre-line;background:rgba(243,181,15,.24);border-color:${C.yellow};line-height:1.4}
@@ -71,22 +73,22 @@ const SHEET = `
    漂移 bottom right with the brake, the nitro and F around it; the car accelerates by itself. */
 .touch .qq{position:absolute;inset:0;pointer-events:none}
 .touch .qq[hidden]{display:none}
-.touch .qq .arrows{position:absolute;left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;gap:${S(10)}}
-.touch .qq .arrows button{width:var(--arrow-w,92px);height:${S(84)};border-radius:${S(20)};font:700 ${S(34)}/1 ${F.ui};background:rgba(40,120,220,.26);border:1.5px solid rgba(150,205,255,.6)}
+.touch .qq .arrows{position:absolute;left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;gap:10px}
+.touch .qq .arrows button{width:var(--arrow-w,92px);height:84px;border-radius:20px;font:700 34px/1 ${F.ui};background:rgba(40,120,220,.26);border:1.5px solid rgba(150,205,255,.6)}
 .touch .qq .arrows button.down{background:rgba(80,170,255,.55);border-color:#bfe2ff}
-.touch .qq .qbtn{position:absolute;bottom:calc(var(--qb) * var(--ts,1) + env(safe-area-inset-bottom,0px));right:calc(var(--qr) * var(--ts,1) + env(safe-area-inset-right,0px))}
-.touch .qq .drift{--qb:14px;--qr:16px;width:${S(104)};height:${S(104)};font:800 max(14px,${S(22)})/1 ${F.ui};letter-spacing:.06em;background:rgba(243,120,15,.36);border:2px solid rgba(255,190,90,.85)}
+.touch .qq .qbtn{position:absolute;bottom:calc(var(--qb) * var(--tsd,1) + env(safe-area-inset-bottom,0px));right:calc(var(--qr) * var(--tsd,1) + env(safe-area-inset-right,0px))}
+.touch .qq .drift{--qb:14px;--qr:16px;width:${SD(104)};height:${SD(104)};font:800 max(14px,${SD(22)})/1 ${F.ui};letter-spacing:.06em;background:rgba(243,120,15,.36);border:2px solid rgba(255,190,90,.85)}
 .touch .qq .drift.down{background:rgba(255,140,30,.7);border-color:#ffd9a0}
-.touch .qq .qbrake{--qb:14px;--qr:134px;width:${S(62)};height:${S(62)};background:rgba(226,64,47,.22);border-color:rgba(226,64,47,.55)}
-.touch .qq .qnitro{--qb:90px;--qr:140px;width:${S(62)};height:${S(62)};background:rgba(80,170,255,.24);border-color:rgba(120,190,255,.6)}
-.touch .qq .qf{--qb:132px;--qr:38px;width:${S(60)};height:${S(60)};white-space:pre-line;line-height:1.3;background:rgba(243,181,15,.24);border-color:${C.yellow}}
-.touch .qq .qgas{--qb:14px;--qr:16px;width:${S(104)};height:${S(104)};font:800 max(14px,${S(20)})/1 ${F.ui};background:rgba(243,181,15,.28);border:2px solid rgba(243,181,15,.75)}
+.touch .qq .qbrake{--qb:14px;--qr:134px;width:${SD(62)};height:${SD(62)};background:rgba(226,64,47,.22);border-color:rgba(226,64,47,.55)}
+.touch .qq .qnitro{--qb:90px;--qr:140px;width:${SD(62)};height:${SD(62)};background:rgba(80,170,255,.24);border-color:rgba(120,190,255,.6)}
+.touch .qq .qf{--qb:132px;--qr:38px;width:${SD(60)};height:${SD(60)};white-space:pre-line;line-height:1.3;background:rgba(243,181,15,.24);border-color:${C.yellow}}
+.touch .qq .qgas{--qb:14px;--qr:16px;width:${SD(104)};height:${SD(104)};font:800 max(14px,${SD(20)})/1 ${F.ui};background:rgba(243,181,15,.28);border:2px solid rgba(243,181,15,.75)}
 .touch .qq .qgas.down{background:rgba(243,181,15,.6)}
 /* the gas key (auto gas off) takes the drift key's corner; the drift key moves in beside it, the brake above that */
-.touch .qq.manual .drift{--qr:134px;width:${S(86)};height:${S(86)};font-size:max(13px,${S(18)})}
+.touch .qq.manual .drift{--qr:134px;width:${SD(86)};height:${SD(86)};font-size:max(13px,${SD(18)})}
 .touch .qq.manual .qbrake{--qb:112px;--qr:146px}
 .touch .qq.manual .qnitro{--qb:14px;--qr:232px}
-.touch .qq .go{position:absolute;left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(24px + ${S(84)} + env(safe-area-inset-bottom,0px));padding:6px 12px;border-radius:6px;
+.touch .qq .go{position:absolute;left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(24px + 84px + env(safe-area-inset-bottom,0px));padding:6px 12px;border-radius:6px;
   background:${C.inkGlass};border-left:3px solid ${C.yellow};font:700 13px/1.2 ${F.ui};color:${C.paper};white-space:nowrap}
 .touch .qq .go[hidden]{display:none}
 .touch .top{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));top:calc(12px + env(safe-area-inset-top,0px));display:flex;gap:10px}
@@ -100,9 +102,9 @@ const SHEET = `
 body.dc-touch .hud .speedo{left:min(calc(var(--mm-left) + var(--mm-w) + 14px),calc(50% - 170px));right:auto;top:auto;
   bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:scale(.55);transform-origin:bottom left}
 /* the ◀ ▶ keys took the bottom left (2026-10-23): the dial goes right of them, smaller */
-body.dc-touch.dc-qq .hud .speedo{left:calc(var(--arrow-w,92px) * 2 + 24px + ${S(10)} + env(safe-area-inset-left,0px));transform:scale(.46)}
-body.dc-touch{--arrow-w:${S(92)}}
-@media (max-width:700px){body.dc-touch{--arrow-w:${S(78)}}}
+body.dc-touch.dc-qq .hud .speedo{left:calc(var(--arrow-w,92px) * 2 + 34px + env(safe-area-inset-left,0px));transform:scale(.46)}
+body.dc-touch{--arrow-w:92px}
+@media (max-width:700px){body.dc-touch{--arrow-w:78px}}
 body.dc-touch .hud .hint{display:none}
 body.dc-touch .hud .prompt{display:none}
 /* Dialogue choices must receive taps above the full-screen touch surface. Not while the title or the pause menu is up
@@ -342,7 +344,12 @@ export class TouchControls implements System {
     surface.addEventListener('pointerdown', (e) => this.down(e));
     surface.addEventListener('pointermove', (e) => this.move(e));
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave'] as const) surface.addEventListener(ev, (e) => this.up(e));
-    const fit = (): void => { document.body.style.setProperty('--ts', keyScale(window.innerWidth, window.innerHeight, touchPrefs.size).toFixed(3)); };
+    const fit = (): void => {
+      const w = window.innerWidth, h = window.innerHeight, b = document.body.style, pref = touchPrefs.size;
+      b.setProperty('--ts', keyScale(w, h, pref).toFixed(3));
+      b.setProperty('--tsd', driveScale(w, h, pref).toFixed(3));
+      b.setProperty('--tsf', footScale(w, h, pref).toFixed(3));
+    };
     fit();
     window.addEventListener('resize', fit);
     touchPrefs.onSize = fit;

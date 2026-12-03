@@ -11,6 +11,15 @@ export type Level3 = 0 | 1 | 2;
 const SIZE_MUL = [0.86, 1, 1.22];
 export const keyScale = (w: number, h: number, pref: Level3): number => Math.min(1.22, Math.max(0.7, Math.min(1, Math.min(w, h) / 520)) * SIZE_MUL[pref]);
 /**
+ * Driving and on-foot keys apart (2026-12-03, 「右边的油门和漂移按钮在开车的时候可以大点，下车的时侯右边按钮可以小点」):
+ * the drive keys (drift, gas, brake, nitro, F: `--tsd`) a quarter over `keyScale`, never past their drawn size times the
+ * player's choice (0.94 on a 390 px phone); the on-foot keys (`--tsf`) 0.85 of it, never under 0.6 (0.64 on that
+ * phone: 41 px). The ◀ ▶ keys are not scaled at all (「左边的方向按钮太小，还原到以前的大小」: 92 x 84 px, 78 wide on a
+ * narrow screen, as before 2026-12-02).
+ */
+export const driveScale = (w: number, h: number, pref: Level3): number => Math.min(SIZE_MUL[pref], keyScale(w, h, pref) * 1.25);
+export const footScale = (w: number, h: number, pref: Level3): number => Math.max(0.6, keyScale(w, h, pref) * 0.85);
+/**
  * A drag's pixels into the camera's (player/CameraRig.ts turns 0.0032 rad a pixel: a mouse's). A thumb has 300 px to
  * move in, not a desk: at 1 that was 55 degrees a swipe, three swipes to look behind. Now 93 degrees at an easy pace,
  * and up to 1.6 times that for a flick (a quick swipe turns further than a slow one of the same length, as phone
