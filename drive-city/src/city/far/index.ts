@@ -8,7 +8,12 @@ import type { FarGround } from './Ground';
 import type { TileMask } from './Mask';
 
 /** How far round the camera the low-rise blocks stand, by tier (m); 0 none. */
-const BLOCK_RANGE = { high: 2500, medium: 1500, low: 0 };
+const BLOCK_RANGE = { high: 2500, medium: 1500, low: 1000 };
+/**
+ * 省电档（2026-12-04，「远处就像是白模，远处建筑都是长方体」）：低画质和省电档原来没有矮楼，从直升机上看细节分块外面只有 20 米以上
+ * 的盒子立在空地上。一个 1024 米的块三四千个三角形、一次绘制，身边六七块：比一个细节分块便宜得多。
+ */
+const BLOCK_RANGE_LITE = 700;
 
 /**
  * 远景层（2026-12-03，docs/flight-design.md §3）：细节分块以外的城市。地面（Ground.ts）画路、水、绿地和屋顶，矮楼（Blocks.ts）
@@ -19,7 +24,7 @@ export class FarLayer implements System {
   name = 'far';
   readonly blocks: FarBlocks | null;
   constructor(private engine: Engine, readonly mask: TileMask, readonly ground: FarGround, env: EnvUniforms, footprints: number[][]) {
-    const range = engine.lite ? 0 : BLOCK_RANGE[engine.quality.tier];
+    const range = engine.lite ? BLOCK_RANGE_LITE : BLOCK_RANGE[engine.quality.tier];
     const render = () => engine.get<RenderApi & { prepare?: (o: THREE.Object3D) => void }>('render');
     this.blocks = range ? new FarBlocks(range, mask, env, footprints, (o) => render()?.prepare?.(o)) : null;
     if (this.blocks) engine.scene.add(this.blocks.group);

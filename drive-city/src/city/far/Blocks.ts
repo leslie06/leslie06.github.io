@@ -33,7 +33,7 @@ export class FarBlocks {
   constructor(private range: number, private mask: TileMask, env: EnvUniforms, private footprints: number[][], private prepare: (o: THREE.Object3D) => void) {
     this.group.name = 'far-blocks';
     const mat = this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
-    mat.customProgramCacheKey = () => 'far-blocks';
+    mat.customProgramCacheKey = () => 'far-blocks2';
     // rain darkens it, snow settles on the roofs (render/Wet.ts), as on the detailed city round it
     mat.userData.wet = true;
     mat.onBeforeCompile = (sh) => {
@@ -45,7 +45,7 @@ export class FarBlocks {
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvN = normal;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nif (texelFetch(tTileMask, ivec2(aTile), 0).r > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float uNight, uLate;\nvarying vec3 vW;\nvarying vec3 vN;\nfloat fbWin;\nfloat fbHash(vec2 p){return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);}')
+        .replace('#include <common>', '#include <common>\nuniform float uNight, uLate;\nvarying vec3 vW;\nvarying vec3 vN;\nfloat fbWin;\nfloat fbHash(vec2 p){ uvec2 q = uvec2(ivec2(floor(p)) + 32768); uint h = (q.x * 0x9E3779B1u) ^ (q.y * 0x85EBCA77u); h ^= h >> 15; h *= 0x2C1B3C6Du; h ^= h >> 12; return float(h & 0xFFFFu) / 65535.0; }')
         .replace('#include <color_fragment>', `#include <color_fragment>
 {
   float side = 1.0 - abs(vN.y);

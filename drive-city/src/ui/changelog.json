@@ -1,5 +1,19 @@
 [
  {
+  "v": "1.126",
+  "date": "2026-12-04",
+  "zh": [
+   "手机上开直升机更稳了：飞得高或者飞得快时不再一路加载街道细节，内存占用降到和开车差不多，减少飞着飞着重新加载",
+   "手机上从天上往远看不再是空地上立着几个盒子：远处有了屋顶、路和成片的矮楼",
+   "夜里远处的地面不再整片发亮；远处的高楼有了楼层的线条，玻璃楼按楼层亮灯，不再像二维码"
+  ],
+  "en": [
+   "Flying is steadier on phones: high up or at speed the game no longer streams street detail along the way, so memory stays about where it is when driving and the page reloads less",
+   "On phones the far city is no longer a few boxes on bare ground: roofs, roads and blocks of low buildings reach into the distance",
+   "The far ground no longer glows as one sheet at night; distant towers show their floors, and glass towers light up floor by floor instead of looking like a QR code"
+  ]
+ },
+ {
   "v": "1.125",
   "date": "2026-12-04",
   "zh": [

@@ -38,7 +38,7 @@ export class SkylineLod {
     this.kinds = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
     geo.setAttribute('aKind', this.kinds);
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0 });
-    mat.customProgramCacheKey = () => 'skyline2';
+    mat.customProgramCacheKey = () => 'skyline3';
     // 2026-12-03：雨里变深、屋顶积雪（render/Wet.ts），和近处的楼、远景层的矮楼一样（从天上看，白屋顶中间立着一片米色盒子）
     mat.userData.wet = true;
     mat.onBeforeCompile = (sh) => {
@@ -48,7 +48,7 @@ export class SkylineLod {
         .replace('#include <common>', '#include <common>\nattribute float aKind;\nvarying float vKind;\nvarying vec3 vW;\nvarying vec3 vN;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvKind = aKind;\nvW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\nvN = normalize(mat3(modelMatrix * instanceMatrix) * normal);');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float uNight, uLate;\nvarying float vKind;\nvarying vec3 vW;\nvarying vec3 vN;\nfloat skyHash(vec2 p){return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);}\nfloat skyWin; float skyGlass;')
+        .replace('#include <common>', '#include <common>\nuniform float uNight, uLate;\nvarying float vKind;\nvarying vec3 vW;\nvarying vec3 vN;\nfloat skyHash(vec2 p){ uvec2 q = uvec2(ivec2(floor(p)) + 32768); uint h = (q.x * 0x9E3779B1u) ^ (q.y * 0x85EBCA77u); h ^= h >> 15; h *= 0x2C1B3C6Du; h ^= h >> 12; return float(h & 0xFFFFu) / 65535.0; }\nfloat skyWin; float skyGlass;')
         .replace('#include <color_fragment>', `#include <color_fragment>
 {
   float side = 1.0 - abs(vN.y);
@@ -60,6 +60,18 @@ export class SkylineLod {
   float pat = skyGlass > 0.5 ? (step(0.06, f.x) * step(0.25, f.y)) : step(0.2, f.x) * step(f.x, 0.8) * step(0.3, f.y) * step(f.y, 0.85);
   skyWin = mix(pat, skyGlass > 0.5 ? 0.7 : 0.33, smoothstep(0.2, 0.6, fw)) * step(4.0, vW.y) * side;
   diffuseColor.rgb *= skyGlass > 0.5 ? mix(1.25, 0.8, skyWin) : 1.0 - 0.42 * skyWin;
+  // 2026-12-04（手机上从直升机看「远处就像是白模，远处建筑都是长方体」）：窗户远了淡成平均色，整栋楼就是一个纯色盒子。
+  // 淡掉之后换一层粗的：每四层一道腰线、每三开间一道竖线（它们自己也糊了再淡掉），墙脚往下暗一点。
+  {
+    float farK = smoothstep(0.2, 0.6, fw);
+    vec2 g = vec2(u / 9.6, vW.y / 12.6);
+    vec2 gf = fract(g);
+    vec2 gw = fwidth(g);
+    vec2 ln = smoothstep(vec2(0.0), vec2(0.1, 0.14), gf) * (1.0 - smoothstep(vec2(0.9, 0.86), vec2(1.0), gf));
+    ln = mix(ln, vec2(0.8, 0.74), smoothstep(vec2(0.12), vec2(0.5), gw));
+    diffuseColor.rgb *= mix(1.0, (0.87 + 0.13 * ln.x) * (0.78 + 0.22 * ln.y) * 1.1, farK * side);
+    diffuseColor.rgb *= mix(1.0, 0.78 + 0.22 * smoothstep(0.0, 26.0, vW.y), side);
+  }
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.52, 0.52, 0.5), smoothstep(0.5, 0.9, vN.y) * 0.75);
 }`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.12, skyGlass * (1.0 - abs(vN.y)));')
@@ -73,7 +85,17 @@ export class SkylineLod {
   float thr = mix(0.52, 0.9, uLate);
   // far off a pixel covers many windows: their share lit, not one window's coin toss (2026-12-03: from the air the
   // skyline crawled like a carpet), and dimmer: a wall of averaged windows glowed as one beige slab
-  float on = mix(step(thr, skyHash(floor(cell) + floor(vW.xz / 40.0))), (1.0 - thr) * 0.4, smoothstep(0.25, 0.8, max(fwidth(cell.x), fwidth(cell.y))));
+  // 2026-12-04：玻璃楼不再一扇一扇掷硬币（远看是一块二维码），按楼层成条地亮（一条 25 米），亮度有深浅；窗户糊了以后先换成
+  // 「四层 × 25 米」一块的深浅（还看得出哪几层亮着），再远才是平均亮度
+  vec2 site = floor(vW.xz / 40.0);
+  vec2 c0 = skyGlass > 0.5 ? vec2(floor(cell.x / 8.0), floor(cell.y)) : floor(cell);
+  float h0 = skyHash(c0 + site);
+  float on0 = step(thr, h0) * (skyGlass > 0.5 ? mix(0.45, 1.0, skyHash(c0 + site + 71.0)) : 1.0);
+  vec2 c1 = vec2(floor(cell.x / 8.0), floor(cell.y / 4.0));
+  float on1 = smoothstep(thr - 0.3, thr + 0.3, skyHash(c1 + site + 17.0)) * 2.0 * (1.0 - thr);
+  vec2 cw = fwidth(cell);
+  float k0 = smoothstep(0.25, 0.8, max(cw.x, cw.y)), k1 = smoothstep(0.25, 0.8, max(cw.x / 8.0, cw.y / 4.0));
+  float on = mix(on0, mix(on1, 1.0 - thr, k1) * 0.4, k0);
   totalEmissiveRadiance += mix(vec3(1.0, 0.7, 0.4), vec3(0.62, 0.8, 1.0), skyGlass) * skyWin * on * uNight * 0.4;
 }`);
     };

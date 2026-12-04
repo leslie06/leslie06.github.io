@@ -443,11 +443,22 @@ export function installAircraft(engine: Engine): void {
       if (!piloting && Math.hypot(pl.position.x - c.cur.x, pl.position.z - c.cur.z) > ABANDON) { dropCraft(); if (!c.own) toast(t('air.gone')); }
     }
     roofs.prune(pl.position.x, pl.position.z, 400);
+    roofs.trim(craft ? craft.cur.x : pl.position.x, craft ? craft.cur.z : pl.position.z);
     // 飞高了细节半径少一块（§7）：220 米以上少、180 米以下回来
     const st = engine.get<System & { detailCut: number }>('cityStreamer');
     if (st) {
-      const a = piloting && craft ? craft.flight.alt : 0;
-      const cut = a > 220 ? 1 : a < 180 ? 0 : st.detailCut;
+      const fl = piloting && craft ? craft.flight : null;
+      const a = fl ? fl.alt : 0, sp = fl ? Math.hypot(fl.vel.x, fl.vel.z) : 0;
+      let cut = st.detailCut;
+      if (engine.lite) {
+        // 按世界高度算，不按离楼顶的高度：从一栋 70 米的楼上飞过去不算「降下来了」
+        const y = fl && craft ? craft.cur.y : 0;
+        // 省电档的手机（2026-12-04，「玩了一会就重新加载了」）：飞着比开车多出来的内存就是一路装卸的细节地块，手机本来就贴着上限。
+        // 高空（220 米以上）和快速巡航（60 米以上、28 米/秒以上）一块细节都不留，地面、矮楼、高楼全是远景层的；慢下来（18 以下）
+        // 或者降到 45 米以下再加载身边的。量：.scratch/flyphone/flymem.mjs。
+        if (y > 220 || (y > 60 && sp > 28)) cut = 99;
+        else if (y < 45 || (y < 180 && sp < 18)) cut = 0;
+      } else cut = a > 220 ? 1 : a < 180 ? 0 : cut;
       if (cut !== st.detailCut) st.detailCut = cut;
     }
     // 飞行表、镜头切换
@@ -589,6 +600,7 @@ export function installAircraft(engine: Engine): void {
       save: () => save,
       roofAt: (x: number, z: number) => { const b = roofs.at(x, z); return b ? { key: b.key, h: b.h, box: [b.x0, b.z0, b.x1, b.z1] } : null; },
       caps: () => roofs.capCount,
+      roofTiles: () => roofs.indexedCount,
       pads: () => PADS.map((p) => ({ id: p.id, x: p.x, z: p.z, y: padY(p) })),
       ga: () => ga,
       /** 探针用：直接在 (x, y, z) 坐上一架。 */

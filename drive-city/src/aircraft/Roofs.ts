@@ -28,7 +28,8 @@ function inRing(x: number, z: number, r: Float32Array): boolean {
  */
 export class Roofs {
   private cells = new Map<number, Bld[]>();
-  private indexed = new Set<string>();
+  /** Per indexed tile, the cells its buildings went into (to take them out again, `trim`). */
+  private indexed = new Map<string, { ix: number; iz: number; cells: Set<number> }>();
   private caps = new Map<string, { body: RAPIER_NS.RigidBody; y: number; x: number; z: number }>();
 
   constructor(private engine: Engine, private tileMsg: (ix: number, iz: number) => MapTileMsg | null, private tile: number) {}
@@ -38,7 +39,8 @@ export class Roofs {
     if (this.indexed.has(k)) return;
     const m = this.tileMsg(ix, iz);
     if (!m) return;
-    this.indexed.add(k);
+    const mine = new Set<number>();
+    this.indexed.set(k, { ix, iz, cells: mine });
     const h = m.h, bl = m.bld;
     if (!h || !h.length) return;
     let cur: Bld | null = null, n = 0;
@@ -51,6 +53,7 @@ export class Roofs {
         for (let cz = Math.floor(b.z0 / CELL); cz <= Math.floor(b.z1 / CELL); cz++) {
           const c = ck(cx, cz);
           (this.cells.get(c) ?? this.cells.set(c, []).get(c)!).push(b);
+          mine.add(c);
         }
       }
     };
@@ -85,6 +88,29 @@ export class Roofs {
       if (!hole) best = b;
     }
     return best;
+  }
+
+  /** How many tiles are indexed (probes). */
+  get indexedCount(): number { return this.indexed.size; }
+
+  /**
+   * Forget the tiles more than `keep` tiles from (x, z) (2026-12-04): the index only ever grew, and a flight across the
+   * city left every building it passed in memory (a phone's page is killed at its limit). They index again when asked.
+   */
+  trim(x: number, z: number, keep = 4): void {
+    if (this.indexed.size < (2 * keep + 1) * (2 * keep + 1)) return;
+    const ix = Math.floor(x / this.tile), iz = Math.floor(z / this.tile);
+    for (const [k, t] of this.indexed) {
+      if (Math.abs(t.ix - ix) <= keep && Math.abs(t.iz - iz) <= keep) continue;
+      const tag = k + '#';
+      for (const c of t.cells) {
+        const list = this.cells.get(c);
+        if (!list) continue;
+        const left = list.filter((b) => !b.key.startsWith(tag));
+        if (left.length) this.cells.set(c, left); else this.cells.delete(c);
+      }
+      this.indexed.delete(k);
+    }
   }
 
   /** Roof height (metres over the ground) at (x, z); 0 where no building. */

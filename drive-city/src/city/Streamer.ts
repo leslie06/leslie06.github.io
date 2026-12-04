@@ -162,7 +162,8 @@ export class CityStreamer implements System {
    * 远景层接得住，省下的正好抵掉。只管新取和卸掉，物理块照旧。
    */
   detailCut = 0;
-  private get liveRadius(): number { return Math.max(1, this.radius - this.detailCut); }
+  /** -1：一块细节都不要（省电档的手机飞高了，2026-12-04：全交给远景层，见 aircraft/）。 */
+  private get liveRadius(): number { return this.detailCut > this.radius ? -1 : Math.max(1, this.radius - this.detailCut); }
   private vegRadius: number;
   private physRadius = 1;
   private treeLists = new Map<string, { m: Float32Array[]; c: Float32Array[] }>();
@@ -302,6 +303,7 @@ export class CityStreamer implements System {
     const [fx, fz] = tileOf(this.focus.x, this.focus.z);
     const out: { k: string; d: number }[] = [];
     const r = this.liveRadius;
+    if (r < 0) return out.map((o) => o.k);
     for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
       const d = dx * dx + dz * dz;
       if (d > (r + 0.5) * (r + 0.5)) continue;
@@ -676,7 +678,7 @@ export class CityStreamer implements System {
           else if (o.name === 'roofprops') o.visible = ROOF_PROPS && (this.lowTier ? d === 0 : !far);
         }
       }
-      if (d > this.liveRadius + 1) this.unload(t);
+      if (d > this.liveRadius + 1 || this.liveRadius < 0) this.unload(t);
       else if (d <= this.physRadius && !t.body) this.addBody(t);
       else if (d > this.physRadius + 1 && t.body) this.dropBody(t);
     }

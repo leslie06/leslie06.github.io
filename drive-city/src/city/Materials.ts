@@ -484,7 +484,8 @@ export async function createCityMaterials(engine: Engine, env: EnvUniforms, defe
   let far: CityMaterials['far'];
   if (fd) {
     const mask = new TileMask(fd.man.bounds, fd.man.tile);
-    const fg = new FarGround(tier, engine.lite, fd.man.bounds, fd.net, mask, '#' + new THREE.Color('#5f7548').lerp(new THREE.Color('#8f8160'), dry * 0.8).getHexString(), engine.quality.anisotropy);
+    const fg = new FarGround(tier, engine.lite, fd.man.bounds, fd.net, mask, '#' + new THREE.Color('#5f7548').lerp(new THREE.Color('#8f8160'), dry * 0.8).getHexString(), engine.quality.anisotropy,
+      engine.lite || (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches));
     fg.patch(ground, env);
     far = { mask, ground: fg };
   }

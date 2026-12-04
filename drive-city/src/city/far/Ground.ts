@@ -30,6 +30,11 @@ const SPECS: Record<'low' | 'medium' | 'high', [Spec, Spec, Spec]> = {
 /** Painting time a frame, ms. */
 const BUDGET = { high: 2.5, medium: 2, low: 1.2 };
 /** Road cells for stroking: whole polylines filed by their first point's cell, padded by the longest piece when picked. */
+/**
+ * 省电档（弱手机、省内存档，2026-12-04「远处就像是白模」）：原来只有整张图（44 米一像素，屋顶和路全糊成一片底色），直升机上往外看
+ * 细节分块（半径 1，约 400 米）外面就是空地面。加一层 6 公里的（6 米一像素）：一张 1024² 的画布。
+ */
+const LITE: Spec[] = [{ px: 1024, metres: 0, glow: 512, stale: 20 }, { px: 1024, metres: 6144, glow: 256, stale: 10 }];
 const CELL = 1024;
 const ROAD_PAD = 900;
 const ck = (ix: number, iz: number) => (ix + 32768) * 65536 + (iz + 32768);
@@ -87,9 +92,13 @@ export class FarGround {
   private fresh = 0;
   readonly uniforms: Record<string, { value: unknown }>;
 
-  constructor(tier: 'low' | 'medium' | 'high', lite: boolean, bounds: { x0: number; z0: number; x1: number; z1: number }, net: Network, private mask: TileMask, private green: string, anisotropy = 8) {
-    const specs = SPECS[tier];
-    for (let i = 0; i < 3; i++) if (specs[i].px && !(lite && i > 0)) this.layers.push(new Layer(specs[i], anisotropy));
+  /**
+   * `lean`（手机）：每块地图的画图路径（Path2D，全城 50 万栋楼的屋顶）只留最细那层周围的，画完一层就把外面的丢掉——整张图把全城
+   * 画一遍之后这些路径原来一直留着（2026-12-04：手机上常驻多一百多 MB，「玩了一会就重新加载了」）。电脑照旧全留，重画不用再建。
+   */
+  constructor(tier: 'low' | 'medium' | 'high', lite: boolean, bounds: { x0: number; z0: number; x1: number; z1: number }, net: Network, private mask: TileMask, private green: string, anisotropy = 8, private lean = false) {
+    const specs = lite ? LITE : SPECS[tier];
+    for (let i = 0; i < specs.length; i++) if (specs[i].px) this.layers.push(new Layer(specs[i], anisotropy));
     this.budget = lite ? 0.8 : BUDGET[tier];
     const pad = 600, size = Math.max(bounds.x1 - bounds.x0, bounds.z1 - bounds.z0) + 2 * pad;
     this.whole = { x0: bounds.x0 - pad, z0: bounds.z0 - pad, size };
@@ -194,9 +203,13 @@ export class FarGround {
       for (const r of list) {
         g.lineWidth = Math.max(r.w, MIN_PX[r.tier] / k);
         g.stroke(r.path);
-        const v = GLOW[r.tier];
+        // 画得比真路宽的（一像素几十米的层）按比例调暗：整张图上每条小街都是一百米宽的光带，叠起来整片地面发亮
+        // （2026-12-04，省电档只有这一层，夜里远处一片亮黄的沙地）
+        const lw = Math.max(r.w + 14, 1.2 / kg);
+        const v = Math.round(GLOW[r.tier] * (r.w + 14) / lw);
+        if (v < 1) continue;
         gg.strokeStyle = `rgb(${v},${v},${v})`;
-        gg.lineWidth = Math.max(r.w + 14, 1.2 / kg);
+        gg.lineWidth = lw;
         gg.stroke(r.path);
       }
       yield;
@@ -204,6 +217,22 @@ export class FarGround {
     L.done();
     L.bounds.set(x0, z0, 1 / S, 1);
     L.painted = performance.now() / 1000;
+    if (this.lean) this.trim();
+  }
+
+  /** How many tiles hold their built paths (probes). */
+  get artCount(): number { let n = 0; for (const a of this.tiles.values()) if (a.roofs) n++; return n; }
+
+  /** Drop the built paths of the tiles outside the sharpest layer (all of them with only the whole-map layer). */
+  private trim(): void {
+    const near = this.layers[this.layers.length - 1];
+    const keep = near.spec.metres && Number.isFinite(near.cx) ? near.size / 2 + 768 : -1;
+    for (const a of this.tiles.values()) {
+      if (!a.roofs) continue;
+      const x = (a.msg.ix + 0.5) * 256, z = (a.msg.iz + 0.5) * 256;
+      if (keep > 0 && Math.abs(x - near.cx) < keep && Math.abs(z - near.cz) < keep) continue;
+      a.roofs = undefined; a.green = a.plaza = a.water = undefined;
+    }
   }
 
   private drawTile(g: CanvasRenderingContext2D, a: TileArt): void {
