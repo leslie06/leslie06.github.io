@@ -33,8 +33,10 @@ const BUDGET = { high: 2.5, medium: 2, low: 1.2 };
 /**
  * 省电档（弱手机、省内存档，2026-12-04「远处就像是白模」）：原来只有整张图（44 米一像素，屋顶和路全糊成一片底色），直升机上往外看
  * 细节分块（半径 1，约 400 米）外面就是空地面。加一层 6 公里的（6 米一像素）：一张 1024² 的画布。
+ * 再加一层 2 公里的（2 米一像素，同一天「用手机开飞机 一直在不停的重新加载」）：手机飞起来以后一块细节地块都不留（aircraft/），
+ * 飞机正下方的地面就是这一层，6 米一像素从 100 米高看路是一条糊的带子。
  */
-const LITE: Spec[] = [{ px: 1024, metres: 0, glow: 512, stale: 20 }, { px: 1024, metres: 6144, glow: 256, stale: 10 }];
+const LITE: Spec[] = [{ px: 1024, metres: 0, glow: 512, stale: 20 }, { px: 1024, metres: 6144, glow: 256, stale: 10 }, { px: 1024, metres: 2048, glow: 256, stale: 6 }];
 const CELL = 1024;
 const ROAD_PAD = 900;
 const ck = (ix: number, iz: number) => (ix + 32768) * 65536 + (iz + 32768);

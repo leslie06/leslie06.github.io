@@ -658,7 +658,8 @@ export class CityStreamer implements System {
     const cam = this.pin ?? { x: this.engine.camera.position.x, z: this.engine.camera.position.z };
     this.focus.set(cam.x, 0, cam.z);
     const want = this.wanted();
-    for (const k of want) this.request(k);
+    // 省电档一次最多取 3 块（2026-12-04）：飞机降下来时身边 9 块一起回来，9 份 worker 的结果同时压在内存里；开车本来就是一次 3 块
+    for (const k of want) { if (this.engine.lite && this.inflight.size >= 3) break; this.request(k); }
     // Build at most one finished tile per frame, nearest first.
     if (this.done.length) {
       const [fx, fz] = tileOf(this.focus.x, this.focus.z);

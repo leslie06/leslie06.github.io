@@ -1,5 +1,17 @@
 [
  {
+  "v": "1.127",
+  "date": "2026-12-04",
+  "zh": [
+   "修复手机上开飞机反复重新加载：上一版飞机一慢下来就把身边的街道重新装一遍、一加速又全卸掉，飞飞停停时内存反而更高。现在手机上飞到 70 米以上就不再装街道细节，降到 45 米以下准备落地时才装回来",
+   "手机上从天上往下看，飞机下面的路和屋顶更清楚了"
+  ],
+  "en": [
+   "Fixed phones reloading again and again while flying: the last version loaded the streets around the aircraft every time it slowed down and dropped them every time it sped up, which cost more memory than before. On phones the street detail now stays away above 70 m and comes back below 45 m, when you come in to land",
+   "On phones the roads and roofs under the aircraft are sharper from the air"
+  ]
+ },
+ {
   "v": "1.126",
   "date": "2026-12-04",
   "zh": [

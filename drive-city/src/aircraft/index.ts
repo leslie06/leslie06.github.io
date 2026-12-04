@@ -139,6 +139,9 @@ export function installAircraft(engine: Engine): void {
   let holdId: string | null = null, holdT = 0;
   let rotorDistance = Infinity, propDistance = Infinity;
   let warnT = 0;
+  /** 手机上飞起来不留细节地块（见 update 里 detailCut 那段）：省电档，或者低画质的触屏。 */
+  const touchLow = engine.quality.tier === 'low' && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  let landT = 0;
   const log: string[] = [];
   const note = (s: string) => { log.push(`${engine.time.toFixed(1)} ${s}`); if (log.length > 60) log.shift(); };
 
@@ -444,20 +447,22 @@ export function installAircraft(engine: Engine): void {
     }
     roofs.prune(pl.position.x, pl.position.z, 400);
     roofs.trim(craft ? craft.cur.x : pl.position.x, craft ? craft.cur.z : pl.position.z);
-    // 飞高了细节半径少一块（§7）：220 米以上少、180 米以下回来
+    // 飞高了细节半径少一块（§7）：220 米以上少、180 米以下回来；手机上见下
     const st = engine.get<System & { detailCut: number }>('cityStreamer');
     if (st) {
       const fl = piloting && craft ? craft.flight : null;
-      const a = fl ? fl.alt : 0, sp = fl ? Math.hypot(fl.vel.x, fl.vel.z) : 0;
+      const a = fl ? fl.alt : 0;
       let cut = st.detailCut;
-      if (engine.lite) {
-        // 按世界高度算，不按离楼顶的高度：从一栋 70 米的楼上飞过去不算「降下来了」
-        const y = fl && craft ? craft.cur.y : 0;
-        // 省电档的手机（2026-12-04，「玩了一会就重新加载了」）：飞着比开车多出来的内存就是一路装卸的细节地块，手机本来就贴着上限。
-        // 高空（220 米以上）和快速巡航（60 米以上、28 米/秒以上）一块细节都不留，地面、矮楼、高楼全是远景层的；慢下来（18 以下）
-        // 或者降到 45 米以下再加载身边的。量：.scratch/flyphone/flymem.mjs。
-        if (y > 220 || (y > 60 && sp > 28)) cut = 99;
-        else if (y < 45 || (y < 180 && sp < 18)) cut = 0;
+      if (engine.lite || touchLow) {
+        // 手机（省电档，或者低画质的触屏）离地 70 米以上一块细节都不留，地面、矮楼、高楼全交给远景层；降到 45 米以下、或者落稳 2 秒再装身边的。
+        // 2026-12-04「玩了一会就重新加载了」：飞着比开车多出来的内存就是一路装卸的细节地块，手机本来就贴着上限。
+        // 同一天晚些「用手机开飞机 一直在不停的重新加载」：第一版还看速度（慢下来就装回来），飞一会停一会就是每次 9 块装了又卸，
+        // 回收之前一直顶在 2.8 GB（.scratch/flyphone/wk.mjs PAT=flap）。现在只看高度：一次起飞卸一回，一次降落装一回。
+        // 按世界高度算，不按离楼顶的高度：从一栋 70 米的楼上飞过去不算「降下来了」。
+        landT = fl && fl.landed ? landT + dt : 0;
+        const y = fl && craft && landT < 2 ? craft.cur.y : 0;
+        if (y > 70) cut = 99;
+        else if (y < 45) cut = 0;
       } else cut = a > 220 ? 1 : a < 180 ? 0 : cut;
       if (cut !== st.detailCut) st.detailCut = cut;
     }
