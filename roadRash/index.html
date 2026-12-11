@@ -1,0 +1,3908 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>暴力摩托 · ROAD RASH</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<!-- STATS_START 匿名统计，由 stats/apply.mjs 生成，不要手改 -->
+<script>
+(() => {
+  const API = 'https://stats.fishai.asia/e', GAME = 'roadRash';
+  if (API.indexOf('STATS-ENDPOINT') >= 0 || !navigator.sendBeacon) return;
+  try { if (/[?&]nostat/.test(location.search) || localStorage.getItem('nostat')) return; } catch (e) {}
+  const sid = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  let active = 0, last = Date.now();
+  for (const ev of ['pointerdown', 'keydown', 'touchstart', 'wheel'])
+    addEventListener(ev, () => (last = Date.now()), { passive: true, capture: true });
+  setInterval(() => {
+    if (document.visibilityState === 'visible' && Date.now() - last < 30000) active++;
+  }, 1000);
+  const send = () => {
+    try {
+      navigator.sendBeacon(API, new Blob(
+        [JSON.stringify({ g: GAME, s: sid, a: active, w: innerWidth, r: document.referrer })],
+        { type: 'text/plain' }));   // text/plain 不触发跨域预检
+    } catch (e) {}
+  };
+  send();
+  setInterval(send, 15000);
+  addEventListener('pagehide', send);
+  addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && send());
+})();
+</script>
+<!-- STATS_END -->
+</head>
+<body>
+<style>
+  /* 世嘉复古：颜色全部显式声明，不跟随宿主主题 */
+  :root{
+    --black:#07070c; --dark:#12121e; --panel:#1b1b2c;
+    --line:#3a3a58;
+    --white:#f4f0e4; --dim:#8a8aa8;
+    --red:#e03c28; --orange:#f08820; --yellow:#f8d038;
+    --green:#38c058; --cyan:#38c8e0; --blue:#3858d8;
+    --mono:"SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace;
+    --ui:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;margin:0;}
+  body{background:#000;color:var(--white);font-family:var(--ui);
+    overflow:hidden;touch-action:none;overscroll-behavior:none;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;}
+
+  /* ---------- 舞台：像素画布 + 贴在它上面的 HUD ---------- */
+  #stage{position:relative;flex:0 0 auto;background:#000;overflow:hidden;}
+  #px{display:block;width:100%;height:100%;}
+
+  .layer{position:absolute;inset:0;pointer-events:none;overflow:hidden;}
+
+  /* ---------- HUD ---------- */
+  #hud{z-index:6;font-family:var(--mono);}
+  #hud.off{display:none;}
+  #hud .box{position:absolute;}
+
+  /* 名次 */
+  #posBox{left:2.2%;top:3%;}
+  #posNum{font-size:clamp(20px,4.6vmin,44px);font-weight:800;line-height:1;color:var(--yellow);
+    text-shadow:2px 2px 0 #000,0 0 12px rgba(248,208,56,.5);}
+  #posNum small{font-size:.44em;color:var(--dim);text-shadow:1px 1px 0 #000;}
+  #posLbl{margin-top:2px;font-size:clamp(7px,1.5vmin,12px);letter-spacing:.24em;color:var(--dim);}
+
+  /* 剩余距离 */
+  #distBox{left:50%;top:3%;transform:translateX(-50%);text-align:center;}
+  #distNum{font-size:clamp(13px,3vmin,28px);font-weight:800;color:var(--white);
+    text-shadow:2px 2px 0 #000;letter-spacing:.04em;}
+  #distBar{margin:3px auto 0;width:clamp(70px,22vmin,190px);height:clamp(3px,.8vmin,6px);
+    background:rgba(0,0,0,.55);border:1px solid var(--line);}
+  #distFill{height:100%;width:0%;background:var(--cyan);box-shadow:0 0 8px rgba(56,200,224,.7);}
+  #lapLbl{margin-top:3px;font-size:clamp(7px,1.5vmin,12px);letter-spacing:.22em;color:var(--dim);}
+
+  /* 时间 / 赛道名 */
+  #trackBox{right:2.2%;top:3%;text-align:right;}
+  #trackName{font-family:var(--ui);font-size:clamp(9px,2vmin,17px);font-weight:800;
+    letter-spacing:.16em;color:var(--orange);text-shadow:2px 2px 0 #000;}
+  #clock{margin-top:2px;font-size:clamp(11px,2.4vmin,22px);font-weight:800;color:var(--white);
+    text-shadow:2px 2px 0 #000;}
+
+  /* 伤害条 */
+  #dmgBox{left:2.2%;bottom:4%;}
+  #dmgLbl{font-size:clamp(7px,1.5vmin,12px);letter-spacing:.22em;color:var(--dim);margin-bottom:3px;}
+  #dmgBar{width:clamp(74px,24vmin,210px);height:clamp(7px,1.9vmin,15px);
+    background:rgba(0,0,0,.6);border:2px solid var(--line);position:relative;}
+  #dmgFill{position:absolute;inset:0;width:100%;
+    background:linear-gradient(90deg,var(--green),#8ee08a);transition:width .12s linear;}
+  #dmgFill.mid{background:linear-gradient(90deg,var(--yellow),#ffe98a);}
+  #dmgFill.low{background:linear-gradient(90deg,var(--red),#ff8a70);animation:pulse .5s steps(2,start) infinite;}
+  @keyframes pulse{50%{opacity:.35}}
+  #nitroLbl{font-size:clamp(7px,1.5vmin,12px);letter-spacing:.22em;color:var(--dim);margin:5px 0 3px;}
+  #nitroBar{width:clamp(74px,24vmin,210px);height:clamp(6px,1.6vmin,12px);
+    background:rgba(0,0,0,.6);border:2px solid var(--line);position:relative;}
+  #nitroFill{position:absolute;left:0;top:0;bottom:0;width:0%;background:linear-gradient(90deg,#2a8cff,#7ee8ff);}
+  #nitroBar i{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(0,0,0,.7);}
+  #nitroBar.ready{border-color:#7ee8ff;box-shadow:0 0 10px rgba(126,232,255,.6);}
+  #nitroBar.on #nitroFill{animation:pulse .2s steps(2,start) infinite;}
+  #wep{margin-top:5px;font-size:clamp(8px,1.7vmin,13px);letter-spacing:.14em;color:var(--orange);}
+  #wep.none{color:var(--dim);}
+
+  /* 速度表 */
+  #spdBox{right:2.2%;bottom:4%;text-align:right;}
+  #spdNum{font-size:clamp(26px,6.4vmin,60px);font-weight:800;line-height:.9;color:var(--white);
+    text-shadow:3px 3px 0 #000;font-variant-numeric:tabular-nums;}
+  #spdNum.fast{color:var(--yellow);text-shadow:3px 3px 0 #000,0 0 16px rgba(248,208,56,.55);}
+  #spdNum.red{color:var(--red);text-shadow:3px 3px 0 #000,0 0 18px rgba(224,60,40,.6);}
+  #spdUnit{font-size:clamp(7px,1.5vmin,12px);letter-spacing:.3em;color:var(--dim);margin-top:1px;}
+  #gear{margin-top:3px;font-size:clamp(8px,1.8vmin,14px);letter-spacing:.2em;color:var(--orange);}
+
+  /* 屏幕中央提示 */
+  #toast{position:absolute;left:50%;top:26%;transform:translate(-50%,-50%);
+    font-family:var(--ui);font-weight:900;letter-spacing:.14em;text-align:center;
+    font-size:clamp(15px,4vmin,38px);color:var(--yellow);
+    text-shadow:3px 3px 0 #000,0 0 20px rgba(248,208,56,.55);opacity:0;}
+  #toast.show{animation:toastIn 1.5s ease-out forwards;}
+  #toast.warn{color:var(--red);text-shadow:3px 3px 0 #000,0 0 22px rgba(224,60,40,.7);}
+  @keyframes toastIn{
+    0%{opacity:0;transform:translate(-50%,-50%) scale(1.5)}
+    12%{opacity:1;transform:translate(-50%,-50%) scale(1)}
+    70%{opacity:1}
+    100%{opacity:0;transform:translate(-50%,-50%) scale(1)}
+  }
+
+  /* 警察警示条 */
+  #copBar{position:absolute;left:0;right:0;top:0;height:clamp(3px,.9vmin,7px);
+    background:var(--red);opacity:0;box-shadow:0 0 14px rgba(224,60,40,.9);}
+  #copBar.on{animation:copFlash .42s steps(2,start) infinite;}
+  @keyframes copFlash{0%{opacity:.9;background:var(--red)}50%{opacity:.9;background:var(--blue)}}
+
+  /* ---------- 全屏面板 ---------- */
+  .sheet{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
+    background:rgba(7,7,12,.9);padding:3%;}
+  .sheet.off{display:none;}
+  .card{width:min(560px,94%);max-height:94%;overflow:auto;text-align:center;
+    background:var(--dark);border:3px solid var(--line);
+    box-shadow:0 0 0 3px #000,0 18px 50px rgba(0,0,0,.8);padding:clamp(12px,3.2vmin,28px);}
+  .card h1{margin:0 0 2px;font-size:clamp(24px,7vmin,54px);font-weight:900;letter-spacing:.1em;
+    color:var(--red);text-shadow:3px 3px 0 #000,6px 6px 0 rgba(240,136,32,.35);}
+  .card h2{margin:0 0 10px;font-size:clamp(14px,3.4vmin,26px);font-weight:900;letter-spacing:.12em;color:var(--yellow);}
+  .card .sub{font-family:var(--mono);font-size:clamp(8px,1.7vmin,12px);letter-spacing:.34em;color:var(--dim);margin-bottom:14px;}
+  .card p{margin:6px 0;font-size:clamp(11px,2.1vmin,14px);line-height:1.75;color:#c8c8dc;}
+  .card .go{margin-top:16px;font-size:clamp(11px,2.3vmin,16px);font-weight:800;letter-spacing:.24em;
+    color:var(--green);animation:pulse 1.1s steps(2,start) infinite;}
+  .keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:4px 16px;
+    margin:12px 0 4px;text-align:left;}
+  .keys div{font-size:clamp(10px,1.9vmin,13px);color:#c8c8dc;white-space:nowrap;}
+  kbd{display:inline-block;min-width:18px;padding:1px 5px;margin-right:6px;
+    border:1px solid var(--line);border-bottom-width:2px;background:#000;color:var(--white);
+    font-family:var(--mono);font-size:.85em;text-align:center;}
+
+  /* 成绩表 */
+  table.res{width:100%;border-collapse:collapse;margin:8px 0;font-family:var(--mono);
+    font-size:clamp(10px,1.9vmin,14px);}
+  table.res td{padding:3px 5px;border-bottom:1px solid rgba(58,58,88,.5);text-align:left;color:#c8c8dc;}
+  table.res td.n{text-align:right;color:var(--white);}
+  table.res tr.me td{color:var(--yellow);font-weight:800;background:rgba(248,208,56,.08);}
+
+  /* 车行 */
+  .shop{display:grid;gap:7px;margin:10px 0;}
+  /* 车行五台车：卡片放宽、两列排，「上路」不至于被挤到滚动区外面 */
+  .card.wide{width:min(800px,96%);}
+  .card.wide .shop{grid-template-columns:1fr 1fr;}
+  .card.wide .bike canvas{width:clamp(44px,8.5vmin,64px);}
+  .bike .pr{white-space:nowrap;}
+  .bike{display:flex;align-items:center;gap:10px;padding:7px 9px;text-align:left;
+    background:var(--panel);border:2px solid var(--line);cursor:pointer;pointer-events:auto;}
+  .bike.own{border-color:var(--green);}
+  .bike.cant{opacity:.42;}
+  .bike.sel{border-color:var(--yellow);box-shadow:0 0 0 2px rgba(248,208,56,.3);}
+  .bike canvas{width:clamp(52px,12vmin,84px);height:auto;flex:0 0 auto;}
+  .bike .nm{font-weight:800;font-size:clamp(11px,2.1vmin,15px);color:var(--white);letter-spacing:.06em;}
+  .bike .st{font-family:var(--mono);font-size:clamp(8px,1.6vmin,11px);color:var(--dim);margin-top:2px;letter-spacing:.06em;}
+  .bike .pr{margin-left:auto;font-family:var(--mono);font-weight:800;font-size:clamp(10px,2vmin,14px);color:var(--yellow);}
+  .bike .pr.own{color:var(--green);}
+  .money{font-family:var(--mono);font-size:clamp(12px,2.4vmin,18px);font-weight:800;color:var(--green);letter-spacing:.1em;}
+
+  /* 难度：车行里一排小按钮，选难度页是一张张卡片 */
+  .diffRow{display:flex;align-items:center;justify-content:center;gap:5px;margin:8px 0 0;flex-wrap:wrap;}
+  .diffRow .lbl{font-size:clamp(9px,1.8vmin,12px);letter-spacing:.2em;color:var(--dim);margin-right:3px;}
+  .dbtn{pointer-events:auto;cursor:pointer;padding:3px 10px;font-weight:800;font-size:clamp(10px,2vmin,14px);letter-spacing:.1em;
+    background:var(--panel);color:var(--dim);border:2px solid var(--line);user-select:none;}
+  .dbtn.sel{border-color:var(--yellow);color:var(--white);box-shadow:0 0 0 2px rgba(248,208,56,.25);}
+  .dbtn.lock{opacity:.4;cursor:default;}
+  .dpick{display:grid;gap:7px;margin:10px 0;}
+  .dcard{padding:8px 11px;text-align:left;background:var(--panel);border:2px solid var(--line);cursor:pointer;pointer-events:auto;}
+  .dcard.sel{border-color:var(--yellow);box-shadow:0 0 0 2px rgba(248,208,56,.25);}
+  .dcard.lock{opacity:.42;cursor:default;}
+  .dcard .nm{font-weight:900;font-size:clamp(13px,2.6vmin,18px);letter-spacing:.12em;}
+  .dcard .nm small{font-family:var(--mono);font-size:.58em;color:var(--dim);letter-spacing:.2em;margin-left:8px;font-weight:700;}
+  .dcard .st{font-size:clamp(10px,1.9vmin,13px);color:#c8c8dc;margin-top:2px;line-height:1.5;}
+  .d0 .nm,.dbtn.d0.sel{color:var(--green);} .d1 .nm,.dbtn.d1.sel{color:var(--cyan);}
+  .d2 .nm,.dbtn.d2.sel{color:var(--orange);} .d3 .nm,.dbtn.d3.sel{color:var(--red);}
+
+  .btn{display:inline-block;margin:8px 5px 0;padding:8px 20px;pointer-events:auto;cursor:pointer;
+    font-weight:800;letter-spacing:.16em;font-size:clamp(11px,2.2vmin,15px);
+    background:var(--red);color:#fff;border:2px solid #000;
+    box-shadow:0 4px 0 #7a1a10;user-select:none;}
+  .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #7a1a10;}
+  .btn.alt{background:var(--panel);color:var(--white);box-shadow:0 4px 0 #000;border-color:var(--line);}
+
+  /* 横屏手机只有 360~430 像素高：车行四台车竖着排，"上路"按钮被挤到面板外面，
+     还没有任何滚动提示。矮屏幕下车行改两列、结算表收紧，一屏放得下 */
+  @media (max-height: 520px) {
+    .sheet{padding:2% 3%;}
+    .card{width:min(780px,96%);max-height:97%;padding:8px 14px;}
+    .card h1{font-size:clamp(20px,6vmin,40px);}
+    .card h2{margin:0 0 2px;}
+    .card .sub{margin-bottom:4px;}
+    .card p{margin:3px 0;line-height:1.5;}
+    .shop{grid-template-columns:1fr 1fr;gap:5px;margin:5px 0;}
+    .bike{padding:3px 7px;gap:6px;}
+    .bike canvas,.card.wide .bike canvas{width:40px;}
+    .card.wide .shop{grid-template-columns:1fr 1fr 1fr;}
+    .bike .st .more{display:none;}
+    .dpick{grid-template-columns:1fr 1fr;gap:5px;margin:5px 0;}
+    .dcard{padding:4px 8px;}
+    .diffRow{margin:4px 0 0;}
+    .keys{margin:6px 0 2px;}
+    table.res{margin:4px 0;}
+    table.res td{padding:1px 5px;}
+    .btn{margin:5px 5px 0;padding:6px 18px;}
+  }
+
+  /* ---------- 触屏手柄 ---------- */
+  #pad{position:fixed;inset:0;z-index:12;pointer-events:none;display:none;}
+  #pad.on{display:block;}
+  .k{position:absolute;pointer-events:auto;display:flex;align-items:center;justify-content:center;
+    font-family:var(--ui);font-weight:900;letter-spacing:.06em;color:var(--white);
+    background:rgba(27,27,44,.5);border:2px solid rgba(244,240,228,.3);
+    border-radius:50%;user-select:none;text-shadow:1px 1px 0 #000;}
+  .k.sq{border-radius:10px;}
+  .k.hit{background:rgba(224,60,40,.62);border-color:rgba(255,180,160,.7);}
+  .k:active,.k.dn{background:rgba(240,136,32,.75);border-color:#fff;}
+  /* 手柄布局的两条规矩：
+     1. 手机上油门是自动的。左手只管方向，右手管踹人、刹车、氮气 —— 原来油门要一直按着，
+        右踹得松油门、左踹得松方向，两根拇指永远在抢键。
+     2. 按键不能压在「够得着踹的对手」身上。横屏时贴身对手画在屏宽约 29%~39% 和
+        61%~71% 的位置，所以摇杆收在左边 27% 以内，右手一簇收在右边 25% 以内。 */
+  /* 变向：左下一个圆形摇杆。按住圆的哪一侧就往哪边转，手指左右推就能换向，不用抬手。
+     原来是一条横着的细滑块，只有六十来像素高，拇指很容易压到上下沿外面去。
+     #steerZone 是比圆大得多的隐形触控区：落在圆外稍远的地方，摇杆会挪到拇指底下
+     （见 steerGrab），所以左下这一大块按哪儿都算数。触控区是透明的，放宽到 42vw
+     不挡画面；拇指玩久了落点往右漂也照样接得住，画出来的圆仍然不越过 27vw。 */
+  #steerZone{left:0;bottom:0;width:42vw;height:82vh;border:0;border-radius:0;background:none;}
+  #kSteer{--d:34vmin;position:absolute;left:3vw;bottom:5vh;width:var(--d);height:var(--d);border-radius:50%;
+    background:rgba(27,27,44,.5);border:2px solid rgba(244,240,228,.3);pointer-events:none;}
+  #kSteer .arr{position:absolute;top:50%;transform:translateY(-50%);font-size:calc(var(--d) * .15);font-weight:900;
+    color:var(--white);opacity:.5;text-shadow:1px 1px 0 #000;line-height:1;}
+  #kSteer .arr.l{left:calc(var(--d) * .07);}  #kSteer .arr.r{right:calc(var(--d) * .07);}
+  #kSteer .knob{position:absolute;left:50%;top:50%;width:calc(var(--d) * .42);height:calc(var(--d) * .42);
+    margin:calc(var(--d) * -.21) 0 0 calc(var(--d) * -.21);border-radius:50%;
+    background:rgba(244,240,228,.22);border:2px solid rgba(244,240,228,.55);}
+  #steerZone.dn #kSteer{background:rgba(27,27,44,.7);border-color:rgba(244,240,228,.6);}
+  #steerZone.dn .knob{background:rgba(240,136,32,.85);border-color:#fff;}
+  #steerZone.dn .arr.on{opacity:1;color:var(--yellow);}
+  #kAtkR{right:3vw;bottom:5vh;width:18vmin;height:18vmin;font-size:4.2vmin;}
+  #kAtkL{right:calc(3vw + 20vmin);bottom:5vh;width:18vmin;height:18vmin;font-size:4.2vmin;}
+  #kBrk{right:3vw;bottom:calc(5vh + 21vmin);width:15vmin;height:12vmin;font-size:3.4vmin;}
+  #kNitro{right:calc(3vw + 21.5vmin);bottom:calc(5vh + 21vmin);width:15vmin;height:15vmin;font-size:3.4vmin;
+    background:rgba(20,50,90,.55);border-color:rgba(126,232,255,.3);color:#bfefff;}
+  #kNitro.ready{background:rgba(40,140,255,.72);border-color:#7ee8ff;box-shadow:0 0 14px rgba(126,232,255,.7);color:#fff;}
+  #kPause{right:2.2vw;top:3vh;width:10vmin;height:10vmin;font-size:3.6vmin;letter-spacing:0;}
+
+  /* 竖屏：画面在上、手柄在下。按键尺寸改按屏宽算 */
+  body.portrait #pad .k{background:rgba(27,27,44,.85);}
+  body.portrait #pad #steerZone{background:none;width:52vw;height:calc(6vh + 38vw + 16vw);}
+  body.portrait #pad #kSteer{--d:38vw;background:rgba(27,27,44,.85);left:6vw;bottom:6vh;}
+  body.portrait #pad #kAtkR{right:4vw;bottom:6vh;width:19vw;height:19vw;font-size:4.4vw;background:rgba(224,60,40,.8);}
+  body.portrait #pad #kAtkL{right:calc(4vw + 21vw);bottom:6vh;width:19vw;height:19vw;font-size:4.4vw;background:rgba(224,60,40,.8);}
+  body.portrait #pad #kBrk{right:4vw;bottom:calc(6vh + 22vw);width:15vw;height:12vw;font-size:3.6vw;}
+  body.portrait #pad #kNitro{right:calc(4vw + 23vw);bottom:calc(6vh + 22vw);width:15vw;height:15vw;font-size:3.6vw;}
+  body.portrait #pad #kNitro.ready{background:rgba(40,140,255,.85);}
+  /* 触屏：右上角让给暂停键；左下、右下两个 HUD 框挪到按键上方 */
+  body.touch #trackBox{right:calc(2.2vw + 12vmin);}
+  body.touch:not(.portrait) #dmgBox{bottom:calc(5vh + 34vmin + 4vmin);}
+  body.touch:not(.portrait) #spdBox{bottom:calc(5vh + 36vmin + 5vmin);}
+  body.portrait #stage{margin-top:env(safe-area-inset-top,0px);}
+  /* 竖屏的画面只有屏幕上半截那么高，菜单塞在里面得来回滚；菜单时手柄用不上，直接铺满整屏 */
+  body.portrait .sheet{position:fixed;}
+  body.portrait .card.wide .shop{grid-template-columns:1fr;}
+  /* 竖屏画面左右被裁窄了，底部两角正好是贴身对手的位置，HUD 框挪到上方两侧 */
+  body.portrait #dmgBox{top:18%;bottom:auto;}
+  body.portrait #spdBox{top:18%;bottom:auto;}
+</style>
+
+<div id="stage">
+  <canvas id="px"></canvas>
+
+  <div id="hud" class="layer off">
+    <div id="copBar"></div>
+    <div class="box" id="posBox"><div id="posNum">1<small>/8</small></div><div id="posLbl">POS</div></div>
+    <div class="box" id="distBox"><div id="distNum">0.0 KM</div><div id="distBar"><div id="distFill"></div></div><div id="lapLbl">TO FINISH</div></div>
+    <div class="box" id="trackBox"><div id="trackName">市中心</div><div id="clock">0:00</div></div>
+    <div class="box" id="dmgBox"><div id="dmgLbl">DAMAGE</div><div id="dmgBar"><div id="dmgFill"></div></div>
+      <div id="nitroLbl">NITRO</div><div id="nitroBar"><div id="nitroFill"></div><i style="left:33%"></i><i style="left:66%"></i></div>
+      <div id="wep" class="none">徒手</div></div>
+    <div class="box" id="spdBox"><div id="spdNum">0</div><div id="spdUnit">KM/H</div><div id="gear">GEAR 1</div></div>
+    <div id="toast"></div>
+  </div>
+
+  <div id="sheet" class="sheet"><div class="card" id="cardBody"></div></div>
+</div>
+
+<div id="pad">
+  <div class="k" id="steerZone"><div id="kSteer">
+    <span class="arr l">◀</span><span class="arr r">▶</span><span class="knob"></span>
+  </div></div>
+  <div class="k sq" id="kBrk">刹车</div>
+  <div class="k" id="kNitro">氮气</div>
+  <div class="k hit" id="kAtkL">◀踹</div>
+  <div class="k hit" id="kAtkR">踹▶</div>
+  <div class="k sq" id="kPause">❚❚</div>
+</div>
+
+<script>
+'use strict';
+/* ==========================================================================
+   0. 工具
+   ========================================================================== */
+const PI = Math.PI, TAU = PI * 2;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp  = (a, b, t) => a + (b - a) * t;
+const sign  = v => v < 0 ? -1 : v > 0 ? 1 : 0;
+const easeIn  = (a, b, p) => a + (b - a) * p * p;
+const easeOut = (a, b, p) => a + (b - a) * (1 - (1 - p) * (1 - p));
+const easeInOut = (a, b, p) => a + (b - a) * (-Math.cos(p * PI) / 2 + .5);
+// 指数趋近：跟帧率无关的平滑
+const approach = (a, b, rate, dt) => lerp(a, b, 1 - Math.exp(-rate * dt));
+
+function makeRng(seed) {
+  let s = (seed >>> 0) || 1;
+  return function () {
+    s ^= s << 13; s >>>= 0;
+    s ^= s >> 17;
+    s ^= s << 5;  s >>>= 0;
+    return s / 4294967296;
+  };
+}
+const pick = (rng, arr) => arr[(rng() * arr.length) | 0];
+const rint = (rng, a, b) => a + ((rng() * (b - a + 1)) | 0);
+
+/* ==========================================================================
+   1. 调色板 —— 世嘉 9bit 味道，每档都手挑过
+   ========================================================================== */
+const C = {
+  // 天空 / 大气
+  skyHi:'#2a3f7a', skyLo:'#7d6ab0', skyDusk:'#f08850', skyNight:'#0a0d22',
+  sun:'#ffd870', smog:'#8a7fa8',
+  // 路面
+  road1:'#4a4a52', road2:'#42424a',
+  rumble1:'#e8e4d8', rumble2:'#d03828',
+  lane:'#e8e4d8',
+  grass1:'#2e5030', grass2:'#28462a',
+  dirt1:'#6a5840', dirt2:'#5e4e38',
+  sand1:'#b09868', sand2:'#a08c60',
+  water1:'#204878', water2:'#1c4068',
+  cement1:'#565660', cement2:'#4e4e58',
+  // 通用
+  black:'#07070c', shadow:'rgba(0,0,0,.42)',
+  white:'#f4f0e4', dimw:'#b8b4a8',
+  red:'#e03c28', dred:'#8a1c14', orange:'#f08820', yellow:'#f8d038',
+  green:'#38c058', cyan:'#38c8e0', blue:'#3858d8', dblue:'#1c2c78',
+  purple:'#8038c0', pink:'#e068a8',
+  steel:'#9098a8', dsteel:'#586070', chrome:'#d8dce4',
+  skin:'#e0a878', skin2:'#c08858', dskin:'#a06840',
+  tire:'#181820',
+};
+
+/* 车手配色：外套 / 内衬 / 头盔 / 车壳 —— 八个对手一人一套 */
+const RIDER_PAL = [
+  { j:'#e03c28', j2:'#8a1c14', h:'#f8d038', b:'#e03c28', nm:'红隼', say:['红隼到此！', '跟得上吗？'] },
+  { j:'#38c8e0', j2:'#1c6888', h:'#f4f0e4', b:'#2878b8', nm:'冷刃', say:['太慢了', '冷静点，你输了'] },
+  { j:'#38c058', j2:'#1c7038', h:'#204020', b:'#38a048', nm:'毒藤', say:['缠上你了', '别想甩掉我'] },
+  { j:'#f08820', j2:'#a05010', h:'#181820', b:'#f08820', nm:'火头', say:['烧起来！', '冲啊！！'] },
+  { j:'#8038c0', j2:'#4a1c78', h:'#e068a8', b:'#7028b0', nm:'夜枭', say:['夜里我最快', '看不见我吧'] },
+  { j:'#e8e4d8', j2:'#9c9890', h:'#e03c28', b:'#c0bcb0', nm:'白骨', say:['骨头给你拆了', '嘿嘿嘿'] },
+  { j:'#f8d038', j2:'#a08018', h:'#181820', b:'#d0a820', nm:'黄蜂', say:['嗡——蛰你一下', '让道！'] },
+  { j:'#586070', j2:'#2c3038', h:'#38c8e0', b:'#48505c', nm:'铁砧', say:['铁打的', '撞不动我'] },
+];
+/* 谁都能喊的：超过你、把你打下车、被你打下车 */
+const SAY_PASS = ['让开！', '慢死了', '回家吧', '拜拜～', '就这？'];
+const SAY_KO   = ['躺着吧！', '下车走两步', '这就是差距'];
+const SAY_HURT = ['啊——！', '你等着！', '算你狠', '我的车！'];
+// 玩家的夹克要亮一档：深色车架配深蓝夹克会糊成一坨，自己都找不到自己
+const PLAYER_PAL = { j:'#2c4cd0', j2:'#18265e', h:'#e03c28', b:'#3a68f0', nm:'你' };
+const COP_PAL    = { j:'#101828', j2:'#080c14', h:'#f4f0e4', b:'#f4f0e4', nm:'警察' };
+
+/* ==========================================================================
+   2. 像素画布
+   ========================================================================== */
+const stage = document.getElementById('stage');
+const cvs   = document.getElementById('px');
+const ctx   = cvs.getContext('2d', { alpha: false });
+ctx.imageSmoothingEnabled = true;
+
+/* 画布按设备像素跑满，不再有低分辨率缓冲。
+   PX 是「设计单位」：这份代码里所有以像素为单位的常数都是按 H=360 调的，
+   乘上 PX 就跟着分辨率走 —— 描边粗细、火花大小、震屏幅度都靠它。 */
+let W = 1280, H = 720, PX = 2;
+let portrait = false;
+const MAX_H = 1080;                    // 4K 屏上别真去铺 2160 行
+
+function layout() {
+  const vw = Math.max(1, window.innerWidth), vh = Math.max(1, window.innerHeight);
+  const aspect = vw / vh;
+  portrait = aspect < 1.15;
+  document.body.classList.toggle('portrait', portrait);
+
+  let sw, sh, cw;
+  if (portrait) {
+    /* 竖屏：画面顶在上方，下面留给手柄。
+       原来是一条 16:9 的窄条，只占屏幕高度四分之一。现在把画面拉到比正方形略高，
+       画布仍按 16:9 渲染、左右各裁掉一截 —— 投影不用改，贴身的对手也还在画面里。 */
+    sw = vw; sh = Math.round(Math.min(vw * 1.1, vh * .6));
+    cw = Math.round(sh * 16 / 9);
+    document.body.style.justifyContent = 'flex-start';
+  } else {
+    sw = vw; sh = vh; cw = vw;
+    document.body.style.justifyContent = '';
+  }
+  stage.style.width = sw + 'px';
+  stage.style.height = sh + 'px';
+  stage.style.marginBottom = '0px';
+  cvs.style.width = cw + 'px';
+  cvs.style.marginLeft = Math.round((sw - cw) / 2) + 'px';
+
+  let dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (sh * dpr > MAX_H) dpr = MAX_H / sh;
+  const nw = Math.max(320, Math.round(cw * dpr)), nh = Math.max(180, Math.round(sh * dpr));
+  if (cvs.width !== nw || cvs.height !== nh) { cvs.width = nw; cvs.height = nh; }
+  W = cvs.width; H = cvs.height;
+  PX = H / 360;
+  ctx.imageSmoothingEnabled = true;
+  if (typeof onResized === 'function') onResized();
+}
+window.addEventListener('resize', layout);
+window.addEventListener('orientationchange', () => setTimeout(layout, 120));
+
+/* 触屏检测 */
+const TOUCH = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+
+/* ==========================================================================
+   3. 输入
+   ========================================================================== */
+const Input = {
+  left:0, right:0, gas:0, brake:0,       // 模拟量 0..1
+  atkL:false, atkR:false, nitro:false,   // 边沿触发
+  atkLHeld:false, atkRHeld:false,
+  _keys:Object.create(null),
+};
+function keyDown(e) {
+  const k = e.key.toLowerCase();
+  if (Input._keys[k]) return;            // 忽略自动重复
+  Input._keys[k] = true;
+  if (['arrowup','arrowdown','arrowleft','arrowright','w','s'].includes(k)) touchMode = false;
+  if (k === 'a' || k === 'j' || k === 'z') Input.atkL = true;
+  if (k === 'd' || k === 'k' || k === 'x') Input.atkR = true;
+  if (k === 'n' || k === 'shift' || (k === ' ' && Game.state === 'race')) Input.nitro = true;
+  if (k === 'p' || k === 'escape') togglePause();
+  if (k === 'r' && (Game.state === 'race' || Game.state === 'down')) restartRace();
+  if (k === 'm') toggleMute();
+  if (k === 'enter' || k === ' ') sheetConfirm();
+  // 别让方向键滚页面
+  if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)) e.preventDefault();
+  audioUnlock();
+}
+function keyUp(e) { Input._keys[e.key.toLowerCase()] = false; }
+window.addEventListener('keydown', keyDown);
+window.addEventListener('keyup', keyUp);
+window.addEventListener('blur', () => { Input._keys = Object.create(null); });
+
+const K = k => !!Input._keys[k];
+
+/* 触屏按钮：按住式 */
+const padEl = document.getElementById('pad');
+const touchState = { steer:0, brk:false };   // steer 是模拟量 -1..1
+/* 自动油门：手机上默认一直给油，按刹车才松。用键盘方向键就切回手动 ——
+   有触屏的笔记本也会被判成 TOUCH，不能让键盘玩家的车自己往前冲。 */
+let touchMode = TOUCH;
+window.addEventListener('touchstart', () => { touchMode = true; }, { passive:true });
+/* 按键记住是哪几根手指按着的，全抬起来才算松开（刹车这种按住式的键靠它） */
+const holds = [];
+function bindPad(id, on, off) {
+  const el = document.getElementById(id), h = { ids: new Set(), mouse: false };
+  h.release = () => { el.classList.remove('dn'); if (off) off(); };
+  holds.push(h);
+  el.addEventListener('touchstart', e => {
+    e.preventDefault();
+    for (const t of e.changedTouches) h.ids.add(t.identifier);
+    el.classList.add('dn'); on(); audioUnlock();
+  }, { passive:false });
+  const end = e => {
+    e.preventDefault();
+    for (const t of e.changedTouches) h.ids.delete(t.identifier);
+    if (!h.ids.size && !h.mouse) h.release();
+  };
+  el.addEventListener('touchend', end, { passive:false });
+  el.addEventListener('touchcancel', end, { passive:false });
+  el.addEventListener('mousedown', e => { e.preventDefault(); h.mouse = true; el.classList.add('dn'); on(); audioUnlock(); });
+  window.addEventListener('mouseup', () => { if (h.mouse) { h.mouse = false; if (!h.ids.size) h.release(); } });
+}
+
+/* 手指的抬起可能被系统吞掉：划出屏幕边、iOS 的三指手势和底部横条、来电、通知栏……
+   原来摇杆只认「按下时记住的那根手指」，它的 touchend 没来，steerId 就一直占着 ——
+   之后怎么按都被挡在外面，舵量还停在最后那个值；刹车键同理，会一直踩着。
+   现在每来一次触摸事件（捕获阶段，比按键自己的处理先跑）都拿 e.touches —— 屏幕上
+   真实还按着的手指 —— 对一遍账，对不上的就当它已经抬起了。 */
+const touchAlive = (e, id) => { for (const t of e.touches) if (t.identifier === id) return true; return false; };
+function pruneTouches(e) {
+  if (typeof steerId === 'number' && !touchAlive(e, steerId)) steerRelease();
+  for (const h of holds) {
+    if (!h.ids.size) continue;
+    for (const id of h.ids) if (!touchAlive(e, id)) h.ids.delete(id);
+    if (!h.ids.size && !h.mouse) h.release();
+  }
+}
+for (const type of ['touchstart', 'touchend', 'touchcancel'])
+  document.addEventListener(type, pruneTouches, { capture:true, passive:true });
+function releaseAllTouch() {
+  steerRelease();
+  for (const h of holds) { h.ids.clear(); h.mouse = false; h.release(); }
+}
+
+/* 变向摇杆：一根手指按住，横向偏离圆心多少就转多少，左右推动连续变化；上下不管。
+   中间 STEER_DEAD 以内不转，推到半径的 STEER_FULL 就是满舵 —— 不用推到圆边上，
+   只在中间留一点比例区做微调。用 touch identifier 认手指，右手按别的键不会串。 */
+const STEER_DEAD = .1, STEER_FULL = .6;
+const STEER_FLOAT = 1.2;         // 拇指落点离圆心超过这么多个半径，就把摇杆挪过去
+const STEER_VIS = .27;           // 横屏时画出来的圆不越过屏宽的这个比例：再往右就压到够得着的对手了
+const steerZone = document.getElementById('steerZone'), steerEl = document.getElementById('kSteer');
+const steerKnob = steerEl.querySelector('.knob');
+const steerArrL = steerEl.querySelector('.arr.l'), steerArrR = steerEl.querySelector('.arr.r');
+let steerId = null;
+let steerCx = 0;                 // 算舵量用的圆心（屏幕横坐标）
+/* 按下的那一下：落在圆里（或者圆边附近）就按落点算，按右半边立刻往右转；
+   落在圆外更远的地方，说明拇指没对准 —— 把摇杆挪到拇指底下，从回中开始推。
+   触控区比圆能去的地方宽：拇指落得太靠右时，圆只挪到 STEER_VIS 为止，
+   舵量照样按拇指落点当圆心算，画出来的旋钮只表示往哪边、推了多少 */
+function steerGrab(x, y) {
+  const r = steerEl.getBoundingClientRect(), R = r.width / 2;
+  steerCx = r.left + R;
+  if (Math.hypot(x - steerCx, y - (r.top + R)) > R * STEER_FLOAT) {
+    const z = steerZone.getBoundingClientRect();
+    const right = portrait ? z.width : Math.min(z.width, window.innerWidth * STEER_VIS - z.left);
+    steerEl.style.left = clamp(x - z.left - R, 0, Math.max(0, right - 2 * R)).toFixed(0) + 'px';
+    steerEl.style.top = clamp(y - z.top - R, 0, Math.max(0, z.height - 2 * R)).toFixed(0) + 'px';
+    steerEl.style.bottom = 'auto';
+    steerCx = x;
+  }
+  steerAt(x, y);
+}
+function steerAt(x, y) {
+  const r = steerEl.getBoundingClientRect(), R = Math.max(1, r.width / 2);
+  const dx = x - steerCx, dy = y - (r.top + R);
+  const v = clamp(dx / R, -1, 1), a = Math.abs(v);
+  touchState.steer = a < STEER_DEAD ? 0 : sign(v) * Math.min(1, (a - STEER_DEAD) / (STEER_FULL - STEER_DEAD));
+  if (steerKnob) {                                   // 旋钮跟着拇指走，但不出圆
+    const lim = Math.max(0, R - steerKnob.offsetWidth / 2 - 2), d = Math.hypot(dx, dy), k = d > lim ? lim / d : 1;
+    steerKnob.style.transform = 'translate(' + (dx * k).toFixed(1) + 'px,' + (dy * k).toFixed(1) + 'px)';
+  }
+  if (steerArrL) steerArrL.classList.toggle('on', touchState.steer < 0);
+  if (steerArrR) steerArrR.classList.toggle('on', touchState.steer > 0);
+}
+function steerRelease() {
+  steerId = null; touchState.steer = 0;
+  steerZone.classList.remove('dn');
+  steerEl.style.left = steerEl.style.top = steerEl.style.bottom = '';   // 摇杆回到原位
+  if (steerKnob) steerKnob.style.transform = '';
+  if (steerArrL) steerArrL.classList.remove('on');
+  if (steerArrR) steerArrR.classList.remove('on');
+}
+steerZone.addEventListener('touchstart', e => {
+  e.preventDefault();
+  // 安卓会复用手指编号：记着的那个编号又「按下」了一次，说明上一次的抬起丢了
+  for (const c of e.changedTouches) if (c.identifier === steerId) steerRelease();
+  if (steerId !== null) return;                       // 已经有一根手指在上面了
+  const t = e.changedTouches[0];
+  steerId = t.identifier; steerZone.classList.add('dn'); steerGrab(t.clientX, t.clientY); audioUnlock();
+}, { passive:false });
+steerZone.addEventListener('touchmove', e => {
+  e.preventDefault();
+  for (const t of e.changedTouches) if (t.identifier === steerId) steerAt(t.clientX, t.clientY);
+}, { passive:false });
+const steerEnd = e => {
+  e.preventDefault();
+  for (const t of e.changedTouches) if (t.identifier === steerId) steerRelease();
+};
+steerZone.addEventListener('touchend', steerEnd, { passive:false });
+steerZone.addEventListener('touchcancel', steerEnd, { passive:false });
+steerZone.addEventListener('mousedown', e => { e.preventDefault(); steerId = 'mouse'; steerZone.classList.add('dn'); steerGrab(e.clientX, e.clientY); audioUnlock(); });
+window.addEventListener('mousemove', e => { if (steerId === 'mouse') steerAt(e.clientX, e.clientY); });
+window.addEventListener('mouseup', () => { if (steerId === 'mouse') steerRelease(); });
+window.addEventListener('blur', releaseAllTouch);
+document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAllTouch(); });
+bindPad('kBrk', () => touchState.brk = true, () => touchState.brk = false);
+bindPad('kAtkL',() => Input.atkL = true);
+bindPad('kAtkR',() => Input.atkR = true);
+bindPad('kNitro',() => Input.nitro = true);
+bindPad('kPause',() => togglePause());
+
+function readInput() {
+  Input.left  = K('arrowleft')  ? 1 : Math.max(0, -touchState.steer);
+  Input.right = K('arrowright') ? 1 : Math.max(0,  touchState.steer);
+  Input.gas   = (K('arrowup')    || K('w') || (touchMode && !touchState.brk)) ? 1 : 0;
+  Input.brake = (K('arrowdown')  || K('s') || touchState.brk) ? 1 : 0;
+  Input.atkLHeld = K('a') || K('j') || K('z');
+  Input.atkRHeld = K('d') || K('k') || K('x');
+}
+function clearEdges() { Input.atkL = false; Input.atkR = false; Input.nitro = false; }
+/* ==========================================================================
+   4. 像素绘制原语
+   所有形状都按「整行填充」画出来，天然没有抗锯齿 —— 硬边缘就是这么来的
+   ========================================================================== */
+/* 逐级面积平均，开局烤好几档缩图。
+   为什么要这个：最近邻缩到 3px 时，是从源图 52 列里挑 3 列画出来 —— 挑中哪几列
+   全看四舍五入，一辆橙色巴士可能整个采成挡风玻璃的深蓝色，而且距离每帧在变，
+   远处的车会一路闪烁变色。有了 mip，颜色是平均出来的，稳。 */
+function mipify(sp) {
+  sp.mips = [{ c: sp.c, w: sp.w, h: sp.h }];
+  let cur = sp.mips[0];
+  while (cur.w > 8 && cur.h > 8) {
+    const w = Math.max(1, cur.w >> 1), h = Math.max(1, cur.h >> 1);
+    const src = cur.c.getContext('2d').getImageData(0, 0, cur.w, cur.h).data;
+    const nx = cur.w / w, ny = cur.h / h;
+    const out = mkCanvas(w, h);
+    const img = out.g.createImageData(w, h), d = img.data;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let r = 0, g2 = 0, b = 0, a = 0, n = 0;
+      const x0 = Math.floor(x * nx), x1 = Math.min(cur.w, Math.max(x0 + 1, Math.floor((x + 1) * nx)));
+      const y0 = Math.floor(y * ny), y1 = Math.min(cur.h, Math.max(y0 + 1, Math.floor((y + 1) * ny)));
+      for (let v = y0; v < y1; v++) for (let u = x0; u < x1; u++) {
+        const i = (v * cur.w + u) * 4, al = src[i + 3] / 255;
+        r += src[i] * al; g2 += src[i + 1] * al; b += src[i + 2] * al; a += al; n++;
+      }
+      const o = (y * w + x) * 4;
+      if (n && a > 0) { d[o] = r / a; d[o + 1] = g2 / a; d[o + 2] = b / a; d[o + 3] = (a / n) * 255; }
+    }
+    out.g.putImageData(img, 0, 0);
+    cur = { c: out.c, w, h };
+    sp.mips.push(cur);
+  }
+  return sp;
+}
+
+function mkCanvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, w | 0); c.height = Math.max(1, h | 0);
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  return { c, g, w: c.width, h: c.height };
+}
+function box(g, x, y, w, h, col) {
+  if (w <= 0 || h <= 0) return;
+  g.fillStyle = col; g.fillRect(x | 0, y | 0, Math.max(1, w | 0), Math.max(1, h | 0));
+}
+/* 上下两条边宽度不同的梯形，逐行填 */
+function trap(g, y0, y1, l0, r0, l1, r1, col) {
+  y0 = Math.round(y0); y1 = Math.round(y1);
+  if (y1 <= y0) return;
+  g.fillStyle = col;
+  for (let y = y0; y < y1; y++) {
+    const t = (y - y0) / (y1 - y0);
+    const a = Math.round(lerp(l0, l1, t)), b = Math.round(lerp(r0, r1, t));
+    if (b > a) g.fillRect(a, y, b - a, 1);
+  }
+}
+function ellipse(g, cx, cy, rx, ry, col) {
+  g.fillStyle = col;
+  for (let y = Math.round(cy - ry); y <= Math.round(cy + ry); y++) {
+    const dy = (y - cy) / ry;
+    const k = 1 - dy * dy; if (k <= 0) continue;
+    const hw = Math.round(rx * Math.sqrt(k));
+    if (hw > 0) g.fillRect(Math.round(cx - hw), y, hw * 2, 1);
+  }
+}
+/* 同一个颜色调亮/调暗一档：受光面、转折面、阴影都从底色推出来 */
+function shade(hex, amt) {
+  const [r, g, b] = hex2rgb(hex);
+  const f = amt < 0 ? 1 + amt : 1, t = amt > 0 ? amt : 0;
+  const m = v => Math.round(v * f + (255 - v * f) * t);
+  return 'rgb(' + m(r) + ',' + m(g) + ',' + m(b) + ')';
+}
+
+/* 粗线段（用于电线、链条、栏杆斜撑） */
+function line(g, x0, y0, x1, y1, t, col) {
+  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) | 0;
+  g.fillStyle = col;
+  for (let i = 0; i <= n; i++) {
+    const p = n ? i / n : 0;
+    g.fillRect(Math.round(lerp(x0, x1, p)), Math.round(lerp(y0, y1, p)), t, t);
+  }
+}
+
+/* ==========================================================================
+   5. 车手 · 摩托 · 车辆：矢量现画
+   不再烤贴图。所有形状在一个「宽 100、脚踩 y=0、头朝 -y」的单位空间里描出来，
+   贴到画面上时只是一次 scale —— 所以任意距离都是现算的：
+   没有 mipmap、没有采样丢失、不需要最小尺寸下限那种作弊，
+   一辆车缩到 6px 也还是一辆车的轮廓，而不是 6 列被挑剩的像素。
+   ========================================================================== */
+const INK = '#141420';                         // 统一的深色描边
+const RIDER_WW = 350;                          // 车加人在世界里有多宽（路面全宽 4000）
+
+/* 圆角矩形 */
+function rr(g, x, y, w, h, r) {
+  r = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.lineTo(x + w - r, y);       g.quadraticCurveTo(x + w, y, x + w, y + r);
+  g.lineTo(x + w, y + h - r);   g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  g.lineTo(x + r, y + h);       g.quadraticCurveTo(x, y + h, x, y + h - r);
+  g.lineTo(x, y + r);           g.quadraticCurveTo(x, y, x + r, y);
+  g.closePath();
+}
+/* 一条闭合折线 */
+function poly(g, pts) {
+  g.beginPath();
+  for (let i = 0; i < pts.length; i += 2) i ? g.lineTo(pts[i], pts[i+1]) : g.moveTo(pts[i], pts[i+1]);
+  g.closePath();
+}
+/* 填一次，再按需描一圈。ink<=0 表示这东西已经小到不该有描边了 */
+function paint(g, col, ink, noStroke) {
+  g.fillStyle = col; g.fill();
+  if (ink > 0 && !noStroke) { g.lineWidth = ink; g.strokeStyle = INK; g.stroke(); }
+}
+function oval(g, cx, cy, rx, ry) { g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, TAU); }
+
+/* ---------- 车手 + 摩托（后视） ----------
+   单位空间：宽 100、脚踩 y=0、头朝 -y，整体高约 105。
+   排布的要点是躯干只占上半截（-80..-43），底下留给车：整流罩、尾灯、
+   排气、后轮都得露出来，否则后视图就成了「一个人站在一堵墙后面」。
+   o: { tilt -1..1, atk -1|0|1, wind -1|0|1（蓄力朝哪边）, wep 0拳脚/1棍/2链, brake, hit, cop, flash, nitro } */
+function drawRider(g, pal, o, ink) {
+  o = o || {};
+  const tilt = o.tilt || 0, atk = o.atk || 0, wep = o.wep || 0, hit = !!o.hit;
+  const jk = pal.j, jd = pal.j2, hl = pal.h;
+  const jkL = shade(jk, .24);
+  /* 车架一律深色炭灰，车主的颜色只做一块面板 —— 车壳跟夹克同色的话，
+     人和车会糊成一整块，后视图就分不出哪是人哪是车了 */
+  const bd = '#262632', bdD = '#191922', bdL = '#3a3a4a', accent = pal.b;
+
+  g.save();
+  g.rotate(tilt * .16);                        // 压车：绕轮胎触地点转
+
+  /* 排气：从整流罩底下往两边斜出去 */
+  for (const s of [-1, 1]) {
+    g.save(); g.scale(s, 1);
+    poly(g, [12, -26, 26, -21, 26, -9, 13, -12]);  paint(g, '#9aa2ac', ink);
+    poly(g, [12, -26, 18, -24, 18, -11, 13, -12]); paint(g, '#6c747e', 0);
+    rr(g, 22, -20, 5, 10, 2.5);                    paint(g, '#33333e', ink * .6);
+    g.restore();
+  }
+  if (o.nitro) {                                 // 氮气尾焰：从两根排气口喷出来
+    const f = (frameCount & 3) * .12;
+    for (const s of [-1, 1]) {
+      oval(g, 25 * s, -12, 8 + f * 10, 10 + f * 12); g.fillStyle = 'rgba(90,190,255,.55)'; g.fill();
+      oval(g, 25 * s, -13, 4.5 + f * 5, 6 + f * 6);  g.fillStyle = 'rgba(235,250,255,.95)'; g.fill();
+    }
+  }
+  /* 后轮 */
+  rr(g, -11, -30, 22, 30, 9);   paint(g, '#1b1b25', ink);
+  rr(g, -6.5, -26, 13, 21, 6);  paint(g, '#30303c', 0);
+  for (let i = 0; i < 3; i++) { rr(g, -6.5, -24 + i * 7, 13, 2.4, 1); paint(g, '#131319', 0); }
+  /* 车尾整流罩：深色车架 + 一块车主配色的面板 */
+  poly(g, [-13, -47, 13, -47, 9, -13, -9, -13]);   paint(g, bd, ink);
+  poly(g, [-13, -47, -5, -47, -3.5, -13, -9, -13]); paint(g, bdD, 0);
+  poly(g, [-10, -45, 10, -45, 7.5, -26, -7.5, -26]); paint(g, accent, ink * .6);
+  poly(g, [4, -44, 9, -44, 7, -28, 3.5, -28]);      paint(g, shade(accent, .3), 0);
+  /* 尾灯：坐垫下面那一道，躯干够不着，所以永远看得见 */
+  rr(g, -8, -36, 16, 9, 3.5);
+  paint(g, o.brake ? '#ff6a55' : '#d8281c', ink * .8);
+  rr(g, -5, -34, 10, 5, 2.2);  paint(g, o.brake ? '#ffe4d8' : '#ff9484', 0);
+  rr(g, -11, -50, 22, 8, 3.5); paint(g, '#17171f', ink * .7);      // 座垫
+  if (o.cop) {                                   // 警灯：红蓝轮闪
+    rr(g, -16, -58, 14, 8, 3); paint(g, o.flash ? '#4a68ff' : '#242038', ink * .6);
+    rr(g, 2, -58, 14, 8, 3);   paint(g, o.flash ? '#3a1620' : '#ff3020', ink * .6);
+  }
+
+  /* 腿：跨在油箱两侧，膝盖朝外 */
+  const kick = (atk && wep === 0) ? atk : 0;
+  const cock = (!atk && o.wind && wep === 0) ? o.wind : 0;   // 蓄力：腿收起来，膝盖顶高
+  for (const s of [-1, 1]) {
+    g.save(); g.scale(s, 1);
+    if (cock === s) {
+      poly(g, [7, -50, 24, -62, 30, -52, 10, -40]);  paint(g, jd, ink);
+      rr(g, 22, -64, 13, 12, 4.5);                   paint(g, '#191922', ink);
+    } else if (kick === s) {                     // 踹出去的那条
+      poly(g, [7, -48, 34, -36, 37, -25, 9, -31]);   paint(g, jd, ink);
+      poly(g, [11, -44, 31, -34, 32, -29, 12, -35]); paint(g, shade(jd, .2), 0);
+      rr(g, 31, -37, 14, 12, 4.5);                   paint(g, '#191922', ink);
+    } else {
+      poly(g, [7, -50, 22, -45, 20, -18, 9, -16]);   paint(g, jd, ink);
+      poly(g, [12, -43, 21, -40, 19.5, -22, 13, -21]); paint(g, shade(jd, .22), 0);
+      rr(g, 7, -18, 15, 16, 5);                      paint(g, '#191922', ink);
+    }
+    g.restore();
+  }
+
+  /* 躯干：只到 -43，底下让给车 */
+  const slump = hit ? 5 : 0;
+  poly(g, [-14.5, -80 + slump, 14.5, -80 + slump, 8.5, -44, -8.5, -44]);  paint(g, jk, ink);
+  poly(g, [-14.5, -80 + slump, -5.5, -80 + slump, -3.5, -44, -8.5, -44]); paint(g, jd, 0);
+  poly(g, [6.5, -77 + slump, 13.5, -77 + slump, 8.5, -53, 4.5, -53]);     paint(g, jkL, 0);
+  rr(g, -12.5, -76 + slump, 25, 3.5, 1.6); paint(g, shade(jk, -.32), 0);   // 肩缝
+  rr(g, -9, -60, 18, 5.5, 2.5);          paint(g, hl, 0);                // 背后那道横条
+
+  /* 手臂 */
+  const sh = -74 + slump;
+  if (!atk && o.wind && wep > 0) {                // 蓄力：家伙举过头顶
+    const s = o.wind;
+    g.save(); g.scale(s, 1);
+    poly(g, [11, sh, 20, sh - 22, 28, sh - 20, 16, sh + 8]);  paint(g, jk, ink);
+    if (wep === 1) { g.save(); g.translate(24, sh - 22); g.rotate(-.5);
+                     rr(g, -4.5, -30, 9, 32, 3.5); paint(g, '#a8763c', ink); g.restore(); }
+    else if (wep === 3) {                          // 双节棍：一节握在手里举起来，另一节垂着晃
+      g.save(); g.translate(24, sh - 22); g.rotate(-.35); rr(g, -3.5, -24, 7, 24, 3); paint(g, '#26262e', ink); g.restore();
+      for (let i = 0; i < 3; i++) { oval(g, 21 + i * 3.5, sh - 47 + i * 4.5, 2.2, 2.2); paint(g, '#b8bcc4', 0); }
+      g.save(); g.translate(33, sh - 36); g.rotate(.55); rr(g, -3.5, 0, 7, 24, 3); paint(g, '#26262e', ink); g.restore();
+    }
+    else if (wep === 4) {                          // 撬棍：抡过头顶，弯钩朝后
+      g.save(); g.translate(24, sh - 22); g.rotate(-.7);
+      rr(g, -3, -34, 6, 38, 2.5); paint(g, '#4a525c', ink);
+      poly(g, [-3, -34, -12, -42, -9, -46, 3, -36]); paint(g, '#c02820', ink);
+      g.restore();
+    }
+    else { for (let i = 0; i < 6; i++) { oval(g, 26 - i * 2.5, sh - 26 - i * 6.5, 3.6, 3.6);
+                                        paint(g, i === 5 ? '#d8dce4' : '#98a0aa', 0); } }
+    rr(g, 18, sh - 28, 12, 10, 3.5); paint(g, '#191922', ink);
+    g.restore();
+    g.save(); g.scale(-s, 1);
+    poly(g, [11, sh, 26, sh + 8, 29, sh + 18, 13, sh + 13]);   paint(g, jk, ink);
+    rr(g, 21, sh + 15, 14, 9, 3.5); paint(g, '#191922', ink);
+    g.restore();
+  } else if (atk && wep > 0) {
+    const s = atk;
+    g.save(); g.scale(s, 1);
+    poly(g, [11, sh, 35, sh + 3, 37, sh + 13, 12, sh + 12]);  paint(g, jk, ink);
+    if (wep === 1) { rr(g, 34, sh, 24, 9, 3.5);  paint(g, '#a8763c', ink);
+                     rr(g, 52, sh - 2, 9, 13, 3.5); paint(g, '#6a4620', ink); }
+    else if (wep === 3) {
+      rr(g, 33, sh + 2, 17, 7, 3); paint(g, '#26262e', ink);
+      for (let i = 0; i < 3; i++) { oval(g, 52 + i * 4, sh + 5 + i * 2, 2.2, 2.2); paint(g, '#b8bcc4', 0); }
+      g.save(); g.translate(63, sh + 10); g.rotate(.8); rr(g, -3, -3.5, 19, 7, 3); paint(g, '#26262e', ink); g.restore();
+    }
+    else if (wep === 4) {
+      rr(g, 33, sh + 3, 36, 6, 2.5); paint(g, '#4a525c', ink);
+      poly(g, [67, sh + 3, 74, sh - 7, 78, sh - 4, 71, sh + 9]); paint(g, '#c02820', ink);
+    }
+    else { for (let i = 0; i < 6; i++) { oval(g, 36 + i * 7, sh + 6 + (i & 1) * 5, 3.6, 3.6);
+                                        paint(g, i === 5 ? '#d8dce4' : '#98a0aa', 0); } }
+    g.restore();
+    g.save(); g.scale(-s, 1);
+    poly(g, [11, sh, 25, sh + 8, 28, sh + 18, 13, sh + 13]);  paint(g, jk, ink);
+    rr(g, 21, sh + 14, 13, 9, 3.5);  paint(g, '#191922', ink);
+    g.restore();
+  } else if (hit) {
+    for (const s of [-1, 1]) { g.save(); g.scale(s, 1);
+      poly(g, [11, sh - 2, 33, sh - 10, 35, sh, 12, sh + 9]);  paint(g, jk, ink);
+      g.restore(); }
+  } else {
+    for (const s of [-1, 1]) {
+      g.save(); g.scale(s, 1);
+      poly(g, [11, sh, 26, sh + 8, 29, sh + 18, 13, sh + 13]);   paint(g, jk, ink);
+      poly(g, [14, sh + 3, 24, sh + 9, 25, sh + 14, 16, sh + 11]); paint(g, jkL, 0);
+      rr(g, 27, sh + 10, 8, 4, 2);   paint(g, '#6a7280', ink * .6);   // 把手末端
+      rr(g, 21, sh + 15, 14, 9, 3.5); paint(g, '#191922', ink);       // 手套
+      g.restore();
+    }
+  }
+
+  /* 头盔 */
+  const hx = hit ? (tilt > 0 ? -8 : 8) : 0, hy = -92 + slump;
+  oval(g, hx, hy, 12.5, 13);     paint(g, hl, ink);
+  g.beginPath(); g.ellipse(hx, hy, 12.5, 13, 0, PI * .04, PI * .96); g.closePath();
+  paint(g, shade(hl, -.36), 0);
+  oval(g, hx - 3.5, hy - 4.5, 6, 4.6);  paint(g, shade(hl, .36), 0);
+  rr(g, hx - 10.5, hy + 1, 21, 8, 3);   paint(g, o.cop ? '#c02020' : '#15151f', 0);  // 镜片带
+  rr(g, hx - 5, hy + 11.5, 10, 6, 2.5); paint(g, '#c89870', 0);                      // 露出的脖子
+  g.restore();
+}
+
+/* ---------- 摔出去的人 ---------- */
+function drawTumble(g, pal, t, ink) {
+  const jk = pal.j, jd = pal.j2, hl = pal.h;
+  g.save();
+  g.translate(0, -30);
+  g.rotate(t * TAU);
+  const curl = .55 + .45 * Math.abs(Math.cos(t * TAU));
+  for (const s of [-1, 1]) { g.save(); g.scale(s, 1);
+    poly(g, [4, 6 * curl, 24, 14 * curl, 26, 24 * curl, 6, 20 * curl]); paint(g, jd, ink);  // 腿
+    rr(g, 21, 18 * curl, 12, 9, 4); paint(g, '#1a1a24', ink);
+    poly(g, [5, -12, 26, -20 * curl, 28, -10 * curl, 7, -3]); paint(g, jk, ink);            // 臂
+    g.restore(); }
+  oval(g, 0, 0, 16, 21);       paint(g, jk, ink);
+  oval(g, -5, -5, 8, 10);      paint(g, shade(jk, .2), 0);
+  rr(g, -14, 6, 28, 6, 3);     paint(g, jd, 0);
+  oval(g, -1, -26, 12.5, 12.5); paint(g, hl, ink);
+  oval(g, -4, -30, 6, 4.5);    paint(g, shade(hl, .32), 0);
+  g.restore();
+}
+
+/* ---------- 侧滑停下的车 ---------- */
+function drawWreck(g, pal, ink) {
+  const bd = pal.b;
+  poly(g, [-46, -30, 30, -34, 46, -14, -44, -8]);  paint(g, bd, ink);
+  poly(g, [-46, -30, -6, -32, -4, -10, -44, -8]);  paint(g, shade(bd, -.3), 0);
+  rr(g, -44, -26, 12, 8, 3);   paint(g, '#d8281c', ink * .7);
+  for (const x of [-24, 22]) { oval(g, x, -14, 15, 15); paint(g, '#1c1c26', ink);
+                               oval(g, x, -14, 6, 6);   paint(g, '#9aa2ac', 0); }
+  rr(g, 30, -36, 16, 5, 2.5);  paint(g, '#9aa2ac', ink * .7);
+}
+
+/* ---------- 徒步跑回车边的自己 ---------- */
+function drawRunner(g, pal, f, ink) {
+  const jk = pal.j, jd = pal.j2, hl = pal.h;
+  const sw = f === 1 ? 1 : (f === 2 ? -1 : 0);
+  for (const s of [-1, 1]) {
+    const st = sw * s;
+    g.save(); g.scale(s, 1);
+    poly(g, [3, -30, 15, -30, 13 + st * 8, -6, 3 + st * 8, -6]);  paint(g, jd, ink);   // 腿：左右错开
+    rr(g, 1 + st * 8, -9, 15, 8, 3.5);  paint(g, '#191922', ink);
+    poly(g, [3, -54 + st * 5, 16, -52 + st * 8, 15, -34 + st * 8, 5, -34]); paint(g, jk, ink);  // 臂
+    g.restore();
+  }
+  poly(g, [-16, -58, 16, -58, 12, -28, -12, -28]);  paint(g, jk, ink);
+  poly(g, [-16, -58, -6, -58, -5, -28, -12, -28]);  paint(g, jd, 0);
+  oval(g, 0, -68, 11.5, 12);   paint(g, hl, ink);
+  oval(g, -3, -72, 5.5, 4);    paint(g, shade(hl, .34), 0);
+  rr(g, -9, -65, 18, 7, 3);    paint(g, '#15151f', 0);
+}
+
+/* ---------- 掉在地上的武器 ---------- */
+function drawPickup(g, wep, ink) {
+  if (wep === 1) { rr(g, -34, -16, 54, 12, 5); paint(g, '#a8763c', ink);
+                   rr(g, 12, -19, 18, 18, 6);  paint(g, '#6a4620', ink); }
+  else if (wep === 3) { rr(g, -34, -15, 26, 10, 4); paint(g, '#26262e', ink); rr(g, 8, -13, 26, 10, 4); paint(g, '#26262e', ink);
+                        for (let i = 0; i < 3; i++) { oval(g, -4 + i * 4.5, -10 + (i & 1) * 2, 2.6, 2.6); paint(g, '#c8ccd4', 0); } }
+  else if (wep === 4) { rr(g, -36, -13, 58, 9, 3.5); paint(g, '#4a525c', ink);
+                        poly(g, [20, -13, 30, -25, 36, -21, 25, -4]); paint(g, '#c02820', ink); }
+  else { for (let i = 0; i < 7; i++) { oval(g, -30 + i * 10, -10 + (i & 1) * 6, 6.5, 6.5);
+                                       paint(g, i === 6 ? '#d8dce4' : '#98a0aa', ink * .6); } }
+}
+
+/* ---------- 车辆 ----------
+   在宽 100、脚踩 y=0 的空间里画；spec.hh 是车高（同一单位） */
+/* 集装箱卡车：从后面看就是一整面箱门，从前面看是车头顶着高出一截的箱子 */
+function drawRig(g, spec, front, ink, night) {
+  const H2 = spec.hh, col = spec.col, dk = shade(col, -.36), lt = shade(col, .22);
+  for (const x of [-46, -30, 16, 32]) { rr(g, x, -15, 14, 15, 5); paint(g, '#1a1a24', ink); }
+  if (front) {
+    rr(g, -44, -H2, 88, H2 * .34, 3); paint(g, col, ink);                        // 车头上面露出来的箱顶
+    for (let x = -38; x < 40; x += 8) { rr(g, x, -H2 + 4, 2, H2 * .26, 1); paint(g, dk, 0); }
+    rr(g, -47, -H2 * .68, 94, H2 * .62, 8); paint(g, '#d8d4c8', ink);          // 驾驶室
+    rr(g, -47, -H2 * .68, 14, H2 * .62, 8); paint(g, '#a8a498', 0);
+    rr(g, -40, -H2 * .62, 80, H2 * .22, 4); paint(g, '#1b2436', ink * .7);     // 挡风玻璃
+    rr(g, -36, -H2 * .60, 40, H2 * .06, 2); paint(g, '#40608a', 0);
+    rr(g, -20, -H2 * .34, 40, H2 * .18, 3); paint(g, '#3a3e48', ink * .7);     // 格栅
+    for (const s of [-1, 1]) { rr(g, s > 0 ? 26 : -44, -H2 * .30, 18, 11, 4); paint(g, '#fff6cc', ink * .8); }
+  } else {
+    rr(g, -50, -H2, 100, H2 - 12, 3); paint(g, col, ink);                        // 箱门
+    for (let x = -44; x < 46; x += 7) { rr(g, x, -H2 + 5, 2, H2 - 22, 1); paint(g, dk, 0); }
+    rr(g, -50, -H2, 100, 4, 2); paint(g, lt, 0);
+    rr(g, -1.5, -H2 + 3, 3, H2 - 18, 1); paint(g, shade(col, -.55), 0);        // 两扇门的缝
+    for (const x of [-22, -12, 10, 20]) { rr(g, x, -H2 + 6, 3, H2 - 24, 1.5); paint(g, '#b8bcc4', 0); }   // 锁杆
+    rr(g, -48, -16, 96, 5, 2); paint(g, '#5a616c', 0);                          // 防钻撞杠
+    for (const s of [-1, 1]) { rr(g, s > 0 ? 34 : -46, -24, 12, 7, 3); paint(g, '#d8281c', ink * .8); }
+  }
+  if (night) {
+    g.globalAlpha = .3;
+    for (const s of [-1, 1]) { oval(g, s * 36, front ? -H2 * .25 : -21, 24, 16); paint(g, front ? '#ffe8a0' : '#ff3020', 0); }
+    g.globalAlpha = 1;
+  }
+}
+function drawCar(g, spec, front, ink, night) {
+  if (spec.type === 'rig') { drawRig(g, spec, front, ink, night); return; }
+  const H2 = spec.hh, bodyY = -H2 * spec.body, roofY = -H2;
+  const col = spec.col, dk = shade(col, -.34), lt = shade(col, .2);
+  const glass = '#1b2436', glassL = '#40608a';
+  const rw = spec.type === 'car' ? 40 : 47;
+
+  for (const x of [-38, 24]) { rr(g, x, -15, 14, 15, 5); paint(g, '#1a1a24', ink); }   // 轮子
+  // 车厢
+  poly(g, [-rw + 4, roofY, rw - 4, roofY, rw, bodyY, -rw, bodyY]);  paint(g, col, ink);
+  poly(g, [-rw + 4, roofY, -rw + 14, roofY, -rw + 10, bodyY, -rw, bodyY]); paint(g, dk, 0);
+  // 玻璃
+  const gw = rw - 9;
+  poly(g, [-gw + 3, roofY + H2 * .09, gw - 3, roofY + H2 * .09, gw - 1, bodyY - H2 * .07, -gw + 1, bodyY - H2 * .07]);
+  paint(g, glass, ink * .7);
+  poly(g, [-gw + 5, roofY + H2 * .11, gw - 8, roofY + H2 * .11, gw - 7, roofY + H2 * .2, -gw + 4, roofY + H2 * .2]);
+  paint(g, glassL, 0);
+  if (spec.type === 'bus') for (let i = 0; i < 4; i++) {
+    rr(g, -rw + 5 + i * (rw * 2 - 10) / 4, roofY + H2 * .1, (rw * 2 - 10) / 4 - 3, H2 * .3, 2);
+    paint(g, glass, 0);
+  }
+  // 车身
+  rr(g, -50, bodyY, 100, -bodyY - 2, 7);  paint(g, col, ink);
+  rr(g, -50, bodyY, 16, -bodyY - 2, 7);   paint(g, dk, 0);
+  rr(g, -46, bodyY + 3, 92, 4, 2);        paint(g, lt, 0);
+  // 灯
+  const ly = bodyY + Math.abs(bodyY) * .28;
+  for (const s of [-1, 1]) {
+    g.save(); g.scale(s, 1);
+    rr(g, 22, ly - 7, 22, 14, 5);
+    paint(g, front ? '#fff6cc' : '#d8281c', ink * .8);
+    rr(g, 26, ly - 4, 14, 8, 3);
+    paint(g, front ? '#ffffff' : '#ff9484', 0);
+    g.restore();
+  }
+  if (front) { rr(g, -16, ly - 6, 32, 12, 3); paint(g, '#1a1a24', ink * .7); }
+  else { rr(g, -15, ly - 5, 30, 10, 2); paint(g, '#c8c4b8', ink * .7); }
+  rr(g, -44, -10, 88, 5, 2);  paint(g, '#5a616c', 0);                 // 保险杠
+  if (spec.taxi) { rr(g, -14, roofY - 11, 28, 11, 4); paint(g, '#f0b820', ink);
+                   rr(g, -10, roofY - 8, 20, 5, 2);   paint(g, '#f4ecc0', 0); }
+  if (night) {                                                        // 夜里灯有一圈晕
+    g.globalAlpha = .3;
+    for (const s of [-1, 1]) { oval(g, s * 33, ly, 26, 18);
+      paint(g, front ? '#ffe8a0' : '#ff3020', 0); }
+    g.globalAlpha = 1;
+  }
+}
+
+const RIG_SPECS = ['#b83a28', '#2a58a0', '#2e7a5a', '#d88a18', '#8a2a4a'].map(col => ({ hh:118, body:1, type:'rig', col, ww:940 }));
+/* 这条街的车流按主题配：港口一半是集装箱卡车 */
+function pickCarSpec(rnd) {
+  const t = Road.theme;
+  if (t && t.rigs && rnd() < t.rigs) return RIG_SPECS[(rnd() * RIG_SPECS.length) | 0];
+  return CAR_SPECS[(rnd() * CAR_SPECS.length) | 0];
+}
+/* hh = 车高（跟宽度同一单位，宽恒为 100）；body = 车身顶面在车高里的比例 */
+const CAR_SPECS = [
+  { hh:78, body:.45, type:'car',   col:'#c03828', ww:660 },
+  { hh:78, body:.45, type:'car',   col:'#2858a8', ww:660 },
+  { hh:78, body:.45, type:'car',   col:'#d8d4c8', ww:660 },
+  { hh:78, body:.45, type:'car',   col:'#f0b820', ww:660, taxi:true },
+  { hh:84, body:.42, type:'van',   col:'#e8e4d8', ww:730 },
+  { hh:84, body:.42, type:'van',   col:'#38806a', ww:730 },
+  { hh:94, body:.33, type:'truck', col:'#4858a0', ww:900 },
+  { hh:94, body:.33, type:'truck', col:'#a04028', ww:900 },
+  { hh:96, body:.30, type:'bus',   col:'#d05828', ww:980 },
+];
+
+/* ==========================================================================
+   7. 街景 —— 每条赛道开赛时按主题现烤一批
+   每个精灵自带 ww（在世界里有多宽），跟源图尺寸解耦：
+   源图重画得再细，物件在路边还是那么大
+   ========================================================================== */
+function winGrid(g, x0, y0, x1, y1, cw, ch, gap, rng, night, lit, dk) {
+  for (let y = y0; y + ch <= y1; y += ch + gap)
+    for (let x = x0; x + cw <= x1; x += cw + gap) {
+      const on = night ? rng() < .45 : rng() < .12;
+      box(g, x, y, cw, ch, on ? lit : dk);
+      if (on) box(g, x, y, cw, 1, night ? '#ffffff99' : '#ffffff44');
+      if (!on) box(g, x, y + ch - 1, cw, 1, 'rgba(255,255,255,.10)');
+    }
+}
+function bakeTower(rng, night) {
+  const w = rint(rng, 66, 108), h = rint(rng, 165, 300);
+  const { c, g } = mkCanvas(w, h);
+  const base = pick(rng, night
+    ? ['#1a1e34','#221c30','#181c28','#241e2c']
+    : ['#6a6a7a','#7a7284','#5e6472','#82786e','#6e7a82']);
+  trap(g, 0, h, 0, w, 0, w, base);
+  box(g, 0, 0, Math.round(w * .22), h, shade(base, -.3));      // 侧面阴影
+  box(g, Math.round(w * .22), 0, 2, h, shade(base, -.5));      // 转折棱
+  box(g, 0, 0, w, 5, shade(base, night ? -.4 : .2));           // 楼顶压边
+  const lit = night ? pick(rng, ['#ffd870','#ffe8a8','#a8d8ff','#ffc060']) : '#8ea8c0';
+  const dk  = night ? '#0a0c16' : shade(base, -.34);
+  winGrid(g, 7, 12, w - 6, h - 6, rint(rng, 5, 8), rint(rng, 6, 9), 4, rng, night, lit, dk);
+  if (rng() < .5) box(g, (w >> 1) - 3, 0, 6, 6, shade(base, -.2));
+  if (night && rng() < .4) box(g, (w >> 1) - 2, 0, 4, 3, '#ff3020');   // 航空障碍灯
+  return { c, w, h, ww: w * 37 };
+}
+function bakeShop(rng, night) {
+  const w = rint(rng, 64, 94), h = rint(rng, 82, 132);
+  const { c, g } = mkCanvas(w, h);
+  const base = pick(rng, night ? ['#241c22','#1e2028','#2a2018'] : ['#a89078','#98806a','#b09880','#8a7a6c']);
+  trap(g, 0, h, 0, w, 0, w, base);
+  box(g, 0, 0, w, 6, shade(base, night ? -.4 : -.25));
+  box(g, 0, 0, Math.round(w * .16), h, 'rgba(0,0,0,.25)');
+  const lit = night ? '#ffc860' : '#7e94ac', dk = night ? '#100c14' : shade(base, -.4);
+  winGrid(g, 8, 14, w - 6, h - 40, 9, 11, 6, rng, night, lit, dk);
+  // 雨棚 + 卷帘门
+  const ay = h - 36;
+  const awn = pick(rng, ['#c03828','#286a9a','#2a7a4a','#b07818']);
+  for (let i = 0; i * 9 < w; i++) box(g, i * 9, ay, 8, 9, i & 1 ? awn : '#e8e4d8');
+  box(g, 0, ay + 9, w, 2, shade(awn, -.4));
+  box(g, 3, ay + 11, w - 6, 25, night ? '#0c0c14' : '#3a3a44');
+  for (let i = 0; i < 8; i++) box(g, 4, ay + 13 + i * 3, w - 8, 1, night ? '#181820' : '#4a4a56');
+  if (night && rng() < .7) {
+    const nc = pick(rng, ['#ff8030','#40d0e0','#ffd038','#ff3860']);
+    box(g, 6, ay + 13, w - 12, 13, nc); box(g, 8, ay + 15, w - 16, 4, '#ffffffaa');
+  }
+  return { c, w, h, ww: w * 32 };
+}
+function bakeNeon(rng) {
+  const w = rint(rng, 18, 27), h = rint(rng, 60, 114);
+  const { c, g } = mkCanvas(w, h);
+  const col = pick(rng, ['#ff3860','#38e0ff','#ffd038','#7a38ff','#38ff90','#ff8030']);
+  box(g, w / 2 - 2, 0, 4, h, '#2a2a34');                        // 支架
+  box(g, 2, 3, w - 4, h - 6, '#0e0e18');
+  box(g, 2, 3, w - 4, 2, '#2a2a34');
+  for (let i = 4; i < h - 10; i += 12) {
+    box(g, 5, i, w - 10, 8, col);
+    box(g, 6, i + 1, w - 12, 3, '#ffffffcc');
+    box(g, 5, i + 7, w - 10, 1, shade(col, -.4));
+  }
+  return { c, w, h, ww: w * 21, glow: col };
+}
+function bakeLamp(side, night) {
+  const w = 54, h = 140, { c, g } = mkCanvas(w, h);
+  const px0 = side < 0 ? w - 8 : 2;                             // 杆在外侧，灯臂伸向路面
+  box(g, px0, 9, 6, h - 9, C.dsteel);
+  box(g, px0 + (side < 0 ? -1 : 4), 6, 2, h - 6, '#6a7280');
+  box(g, px0 - 2, h - 6, 10, 6, '#4a5058');                     // 底座
+  const ax = side < 0 ? 3 : w - 4;
+  line(g, px0 + 3, 12, ax, 21, 4, C.dsteel);
+  box(g, ax - 6, 19, 13, 6, night ? '#ffe8a8' : '#b8bcc4');
+  box(g, ax - 5, 24, 11, 2, night ? '#fff4d0' : '#98a0a8');
+  if (night) { ellipse(g, ax, 28, 14, 11, 'rgba(255,220,140,.20)'); ellipse(g, ax, 25, 8, 6, 'rgba(255,232,176,.38)'); }
+  return { c, w, h, ww: w * 20 };
+}
+function bakeTraffic(night) {
+  const { c, g } = mkCanvas(24, 110);
+  box(g, 9, 16, 6, 94, C.dsteel);
+  box(g, 6, 106, 12, 4, '#4a5058');
+  box(g, 4, 4, 16, 34, '#282830');
+  box(g, 4, 4, 16, 2, '#4a4a56');
+  box(g, 7, 7, 10, 8, '#ff3020');  box(g, 8, 8, 8, 3, '#ff8878');
+  box(g, 7, 17, 10, 8, '#403018');
+  box(g, 7, 27, 10, 8, '#183018');
+  if (night) ellipse(g, 12, 11, 12, 9, 'rgba(255,60,40,.18)');
+  return { c, w: 24, h: 110, ww: 24 * 17 };
+}
+function bakePole(rng, night) {
+  const w = 40, h = rint(rng, 114, 150), { c, g } = mkCanvas(w, h);
+  box(g, w / 2 - 3, 6, 6, h - 6, '#6a5840');
+  box(g, w / 2 - 3, 6, 2, h - 6, '#4a3c28');
+  for (const y of [12, 22, 32]) {
+    box(g, 4, y, w - 8, 3, '#5a4a34');
+    box(g, 3, y - 2, 3, 6, '#4a3c28'); box(g, w - 6, y - 2, 3, 6, '#4a3c28');
+  }
+  if (rng() < .5) box(g, w / 2 - 8, 44, 16, 10, '#4a4a56');     // 变压器
+  return { c, w, h, ww: w * 23 };
+}
+function bakeTree(rng) {
+  const w = rint(rng, 40, 64), h = rint(rng, 60, 110), { c, g } = mkCanvas(w, h);
+  box(g, w / 2 - 3, h * .55, 6, h * .45, '#4a3820');
+  box(g, w / 2 - 3, h * .55, 2, h * .45, '#332510');
+  const gr = pick(rng, ['#2e6030','#28522c','#356a34','#22482a']);
+  ellipse(g, w / 2, h * .34, w * .48, h * .34, shade(gr, -.25));
+  ellipse(g, w * .46, h * .32, w * .42, h * .3, gr);
+  ellipse(g, w * .36, h * .24, w * .28, h * .19, shade(gr, .3));
+  return { c, w, h, ww: w * 25 };
+}
+function bakePalm(rng) {
+  const w = 60, h = rint(rng, 92, 138), { c, g } = mkCanvas(w, h);
+  const bend = rng() < .5 ? -1 : 1;
+  for (let i = 0; i < h - 24; i++) {
+    const x = w / 2 + bend * (i * i) / (h * 6);
+    box(g, x - 3, h - 1 - i, 6, 1, '#7a6038');
+    if (i % 7 < 2) box(g, x - 3, h - 1 - i, 6, 1, '#5e4828');   // 树干环
+  }
+  const tx = w / 2 + bend * ((h - 24) * (h - 24)) / (h * 6);
+  for (let a = 0; a < 9; a++) {
+    const ang = -PI * .08 - a * PI * .1, L = rint(rng, 18, 28);
+    line(g, tx, 24, tx + Math.cos(ang) * L, 24 - Math.sin(ang) * L * .7, 4, a & 1 ? '#2e7a44' : '#256838');
+  }
+  ellipse(g, tx, 23, 6, 5, '#5a4a28');
+  return { c, w, h, ww: w * 27 };
+}
+function bakeBillboard(rng, night) {
+  const w = rint(rng, 78, 114), h = rint(rng, 60, 80), { c, g } = mkCanvas(w, h);
+  box(g, 12, h - 28, 6, 28, C.dsteel); box(g, w - 18, h - 28, 6, 28, C.dsteel);
+  box(g, 0, 0, w, h - 26, '#2a2a34');
+  const bg = pick(rng, ['#d03828','#2858a8','#f0b820','#38806a','#8038c0','#e8e4d8']);
+  box(g, 3, 3, w - 6, h - 32, bg);
+  const fg = pick(rng, ['#f4f0e4','#101018','#ffd038']);
+  for (let i = 0; i < 3; i++) box(g, 9, 9 + i * 9, rint(rng, 18, w - 22), 5, fg);
+  box(g, w - 28, h - 44, 18, 13, fg);
+  if (night) { box(g, 3, 0, w - 6, 3, '#fff0c0'); box(g, 3, 3, w - 6, 2, 'rgba(255,240,192,.4)'); }
+  return { c, w, h, ww: w * 31 };
+}
+function bakeChimney(rng) {
+  const w = 40, h = rint(rng, 150, 255), { c, g } = mkCanvas(w, h);
+  trap(g, 0, h, 12, 27, 6, 34, '#8a6a58');
+  trap(g, 0, h, 12, 17, 6, 14, '#6a4e40');                      // 侧影
+  for (let y = 9; y < h; y += 24) box(g, 4, y, w - 8, 5, '#e8e4d8');
+  box(g, 10, 0, 20, 4, '#5a4a40');
+  return { c, w, h, ww: w * 40 };
+}
+function bakeTank(rng) {
+  const w = rint(rng, 70, 100), h = rint(rng, 52, 76), { c, g } = mkCanvas(w, h);
+  ellipse(g, w / 2, h * .5, w * .48, h * .46, '#98a0a8');
+  box(g, 2, h * .5, w - 4, h * .5, '#98a0a8');
+  box(g, 2, h * .5, w - 4, 3, '#6a7078');
+  box(g, 2, h * .5, w * .2, h * .5, '#7e868e');                 // 侧影
+  ellipse(g, w * .34, h * .36, w * .2, h * .2, '#c0c8d0');
+  box(g, 6, h - 9, w - 12, 9, '#5a6068');
+  for (let i = 0; i < 4; i++) box(g, 8 + i * (w - 16) / 4, 6, 3, h - 15, '#7a828a');
+  box(g, w * .5 - 4, 2, 8, 5, '#6a7078');                       // 顶上的检修口
+  return { c, w, h, ww: w * 35 };
+}
+function bakeCrane(rng) {
+  const w = 105, h = rint(rng, 135, 195), { c, g } = mkCanvas(w, h);
+  box(g, 45, 15, 9, h - 15, '#d07820');
+  for (let y = 18; y < h; y += 14) line(g, 45, y, 54, y + 14, 3, '#a05a10');
+  box(g, 6, 12, w - 12, 7, '#d07820');
+  for (let x = 9; x < w - 12; x += 13) line(g, x, 12, x + 13, 19, 3, '#a05a10');
+  line(g, 78, 19, 78, 52, 3, '#3a3a44');
+  box(g, 72, 52, 13, 9, '#5a5a66');
+  box(g, 40, h - 8, 20, 8, '#4a4a56');
+  return { c, w, h, ww: w * 36 };
+}
+function bakeBarrier(rng) {
+  const { c, g } = mkCanvas(62, 42);
+  ellipse(g, 31, 39, 25, 3.5, 'rgba(0,0,0,.32)');
+  box(g, 3, 7, 56, 18, '#f4f0e4');
+  for (let i = 0; i < 4; i++) box(g, 6 + i * 14, 7, 7, 18, C.red);
+  box(g, 3, 7, 56, 3, '#ffffff');
+  box(g, 3, 22, 56, 3, shade('#f4f0e4', -.35));
+  box(g, 10, 25, 7, 16, C.dsteel); box(g, 45, 25, 7, 16, C.dsteel);
+  box(g, 26, 0, 9, 7, C.orange); box(g, 28, 1, 5, 4, '#fff0b0');   // 顶上那盏黄灯
+  return { c, w: 62, h: 42, ww: 760 };
+}
+function bakeCone() {
+  const { c, g } = mkCanvas(36, 48);
+  ellipse(g, 18, 45, 17, 3.5, 'rgba(0,0,0,.3)');
+  trap(g, 4, 41, 14, 22, 3, 33, C.orange);
+  trap(g, 4, 41, 14, 17, 3, 12, '#ff9c40');                     // 受光面
+  box(g, 7, 20, 22, 9, '#f4f0e4');
+  box(g, 8, 29, 20, 3, shade(C.orange, -.3));
+  box(g, 0, 39, 36, 7, '#d06810');
+  box(g, 0, 39, 36, 3, '#ff8830');
+  return { c, w: 36, h: 48, ww: 340 };
+}
+function bakeCrowd(rng) {
+  const w = 60, h = 40, { c, g } = mkCanvas(w, h);
+  for (let i = 0; i < 5; i++) {
+    const x = 4 + i * 11 + rint(rng, -2, 2), y = h - rint(rng, 25, 32);
+    const j = pick(rng, ['#e03c28','#38c8e0','#f8d038','#38c058','#e8e4d8','#8038c0']);
+    ellipse(g, x + 3, y, 3.6, 4, C.skin);
+    ellipse(g, x + 3, y - 1, 3.6, 2.4, pick(rng, ['#2a2a34','#6a5840','#8a2020']));
+    trap(g, y + 4, h - 7, x, x + 8, x - 1, x + 9, j);
+    box(g, x + 1, h - 7, 3, 7, '#2a2a34'); box(g, x + 5, h - 7, 3, 7, '#2a2a34');
+  }
+  return { c, w, h, ww: w * 15 };
+}
+function bakeGuard(rng) {
+  const { c, g } = mkCanvas(64, 30);
+  box(g, 0, 4, 64, 10, '#b8bcc4');
+  box(g, 0, 4, 64, 3, '#e4e8ee');
+  box(g, 0, 11, 64, 3, '#8a9098');
+  box(g, 8, 14, 6, 16, C.dsteel); box(g, 50, 14, 6, 16, C.dsteel);
+  return { c, w: 64, h: 30, ww: 782 };
+}
+
+/* ---------- 盘山公路 ---------- */
+function bakePine(rng) {
+  const w = rint(rng, 44, 62), h = rint(rng, 96, 150), { c, g } = mkCanvas(w, h);
+  box(g, w / 2 - 3, h - 24, 6, 24, '#4a3420');
+  const gr = pick(rng, ['#1e4a2e', '#244f30', '#1a4028', '#2a5634']);
+  const tiers = 4, crown = h - 18;
+  for (let k = tiers - 1; k >= 0; k--) {                        // 从下往上叠，上一层压住下一层的肩
+    const y0 = crown * k / tiers * .8, y1 = y0 + crown * .38;
+    const hw = w * (.16 + .34 * (k + 1) / tiers);
+    trap(g, y0, y1, w / 2 - 1, w / 2 + 1, w / 2 - hw, w / 2 + hw, shade(gr, -.12));
+    trap(g, y0 + 2, y1 - 1, w / 2 - 1, w / 2, w / 2 - hw * .92, w / 2 - hw * .1, shade(gr, .18));   // 受光面
+    box(g, w / 2 - hw, y1 - 2, hw * 2, 2, shade(gr, -.4));
+  }
+  return { c, w, h, ww: w * 27 };
+}
+function bakeCrag(rng) {
+  const w = rint(rng, 84, 132), h = rint(rng, 70, 140), { c, g } = mkCanvas(w, h);
+  const base = pick(rng, ['#7a6c5c', '#6e665e', '#84786a', '#6a5e52']);
+  const n = rint(rng, 3, 5);
+  for (let k = 0; k < n; k++) {                                 // 几块岩体叠在一起，底宽顶窄、高低参差
+    const bw = w * (.35 + rng() * .45), bx = rng() * (w - bw), top = h * (.08 + rng() * .5);
+    const col = mixHex(base, rng() < .5 ? '#000000' : '#ffffff', rng() * .15);   // 要十六进制：下面还要再 shade 一次
+    trap(g, top, h, bx + bw * .3, bx + bw * .7, bx, bx + bw, col);
+    trap(g, top, h, bx + bw * .3, bx + bw * .42, bx, bx + bw * .22, shade(col, -.25));
+    trap(g, top, top + 4, bx + bw * .3, bx + bw * .7, bx + bw * .28, bx + bw * .72, shade(col, .22));
+    if (rng() < .6) ellipse(g, bx + bw * .5, top + 1, bw * .16, 3, '#4a6a34');           // 顶上一丛草
+  }
+  for (let k = 0; k < 5; k++) { const x = rng() * w; line(g, x, h * (.45 + rng() * .4), x + (rng() - .5) * 10, h, 1, 'rgba(0,0,0,.22)'); }
+  return { c, w, h, ww: w * 30 };
+}
+function bakeBoulder(rng) {
+  const { c, g } = mkCanvas(56, 40);
+  ellipse(g, 28, 37, 25, 3.5, 'rgba(0,0,0,.34)');
+  ellipse(g, 28, 22, 24, 16, '#6e665c');
+  ellipse(g, 24, 18, 17, 10, '#8a8074');
+  ellipse(g, 19, 14, 8, 4.5, '#aaa092');
+  ellipse(g, 46, 31, 9, 6, '#5e574e');                          // 旁边滚下来的碎石
+  ellipse(g, 44, 29, 5, 3, '#7a7266');
+  return { c, w: 56, h: 40, ww: 700 };
+}
+/* 弯道提示牌：黄底黑箭头，立在弯的外侧，箭头指向弯往哪边拐 */
+function bakeChevron(dir) {
+  const w = 44, h = 76, { c, g } = mkCanvas(w, h);
+  box(g, w / 2 - 2, 30, 4, h - 30, C.dsteel);
+  box(g, 1, 1, w - 2, 32, '#141420');
+  box(g, 3, 3, w - 6, 28, '#f8d038');
+  for (const x of [15, 27]) for (let y = 0; y < 19; y++) {
+    const tip = (9 - Math.abs(y - 9)) * .75;                   // 中间一行最尖
+    box(g, dir > 0 ? x - 5 + tip : x + 1 - tip, 7 + y, 5, 1, '#141420');
+  }
+  return { c, w, h, ww: w * 15 };
+}
+/* ---------- 集装箱港 ---------- */
+function bakeBoxes(rng) {
+  const cols = rint(rng, 2, 3), cw = rint(rng, 40, 52), ch = 22;
+  const tall = []; for (let k = 0; k < cols; k++) tall.push(rint(rng, 1, 5));
+  const w = cols * cw + (cols - 1) * 2, h = Math.max(...tall) * (ch + 1) + 1;
+  const { c, g } = mkCanvas(w, h);
+  for (let k = 0; k < cols; k++) {
+    const x = k * (cw + 2);
+    for (let j = 0; j < tall[k]; j++) {
+      const y = h - (j + 1) * (ch + 1);
+      const col = pick(rng, ['#b83a28', '#2a58a0', '#2e7a5a', '#d88a18', '#6a7280', '#8a2a4a', '#c8c0b0']);
+      box(g, x, y, cw, ch, col);
+      for (let r = x + 4; r < x + cw - 3; r += 4) box(g, r, y + 3, 1, ch - 6, shade(col, -.22));   // 波纹板
+      box(g, x, y, cw, 2, shade(col, .25));
+      box(g, x, y + ch - 2, cw, 2, shade(col, -.38));
+      box(g, x, y, 2, ch, shade(col, -.42));
+    }
+  }
+  return { c, w, h, ww: w * 36 };
+}
+function bakePortCrane(rng) {
+  const w = 130, h = rint(rng, 190, 240), { c, g } = mkCanvas(w, h);
+  const col = pick(rng, ['#c83a2a', '#e0dcd0', '#2a68b0']), dk = shade(col, -.38);
+  const legY = Math.round(h * .42);
+  box(g, 30, legY, 7, h - legY, col); box(g, 92, legY, 7, h - legY, col);   // 两条腿
+  box(g, 30, Math.round(h * .7), 69, 5, dk);
+  line(g, 33, legY, 94, h * .7, 3, dk); line(g, 94, legY, 33, h * .7, 3, dk);
+  box(g, 0, legY - 10, w, 9, col);                                            // 伸出去的大梁
+  for (let x = 3; x < w - 8; x += 10) line(g, x, legY - 10, x + 9, legY - 2, 2, dk);
+  box(g, 44, legY - 36, 40, 26, col);                                         // 机房
+  box(g, 48, legY - 30, 12, 8, '#8ea8c0'); box(g, 64, legY - 30, 12, 8, '#8ea8c0');
+  box(g, 62, legY - 52, 4, 16, dk);
+  line(g, 64, legY - 52, 8, legY - 10, 1, C.dsteel); line(g, 64, legY - 52, 122, legY - 10, 1, C.dsteel);   // 拉索
+  line(g, 18, legY - 1, 18, legY + 26, 1, '#3a3a44'); box(g, 10, legY + 26, 17, 7, '#5a5a66');             // 吊具
+  return { c, w, h, ww: w * 42 };
+}
+function bakeFence(rng) {
+  const w = 72, h = 40, { c, g } = mkCanvas(w, h);
+  for (let x = -h; x < w; x += 7) {
+    line(g, x, 6, x + h - 6, h, 1, 'rgba(150,158,168,.5)');
+    line(g, x + h - 6, 6, x, h, 1, 'rgba(150,158,168,.5)');
+  }
+  for (let x = 2; x < w; x += 23) box(g, x, 2, 3, h - 2, '#6a7078');
+  box(g, 0, 4, w, 2, '#8a9098');
+  return { c, w, h, ww: w * 12 };
+}
+function bakeFlood(night) {
+  const w = 44, h = 180, { c, g } = mkCanvas(w, h);
+  box(g, w / 2 - 2, 20, 4, h - 20, C.dsteel);
+  box(g, w / 2 - 5, h - 6, 10, 6, '#4a5058');
+  box(g, 4, 8, w - 8, 14, '#2a2a34');
+  for (let k = 0; k < 4; k++) box(g, 7 + k * 8, 10, 6, 10, night ? '#fff4d0' : '#c8ccd4');
+  if (night) ellipse(g, w / 2, 16, 22, 14, 'rgba(255,240,200,.25)');
+  return { c, w, h, ww: w * 24 };
+}
+/* 路面上的油污、积水：扁的，压过去不摔但会打滑 */
+function bakeOil() {
+  const { c, g } = mkCanvas(72, 16);
+  ellipse(g, 36, 10, 34, 5.5, '#0c0c12');
+  ellipse(g, 31, 9, 21, 3, '#1c1a28');
+  ellipse(g, 26, 9, 9, 1.6, 'rgba(140,90,220,.6)');             // 油膜反光：紫、绿、金三道
+  ellipse(g, 42, 11, 8, 1.4, 'rgba(60,210,150,.5)');
+  ellipse(g, 51, 9, 5, 1.2, 'rgba(240,200,80,.45)');
+  return { c, w: 72, h: 16, ww: 980 };
+}
+function bakePuddle() {
+  const { c, g } = mkCanvas(72, 14);
+  ellipse(g, 36, 8, 34, 5, '#2c3444');
+  ellipse(g, 33, 7, 23, 3, '#44526a');
+  ellipse(g, 26, 6, 11, 1.4, 'rgba(210,225,255,.7)');
+  ellipse(g, 46, 9, 6, 1, 'rgba(210,225,255,.45)');
+  return { c, w: 72, h: 14, ww: 1100 };
+}
+/* ---------- 暴雨高架 ---------- */
+/* 横跨路面的龙门架路牌：两根柱子落在护墙外面，牌子比镜头高，人从底下钻过去 */
+function bakeGantry(night) {
+  const w = 240, h = 110, { c, g } = mkCanvas(w, h);
+  const post = night ? '#30343e' : C.dsteel;
+  box(g, 8, 26, 7, h - 26, post); box(g, w - 15, 26, 7, h - 26, post);
+  box(g, 4, h - 5, 15, 5, '#3a3e48'); box(g, w - 19, h - 5, 15, 5, '#3a3e48');
+  box(g, 8, 24, w - 16, 5, post); box(g, 8, 44, w - 16, 3, post);
+  for (let x = 12; x < w - 20; x += 12) line(g, x, 28, x + 12, 44, 2, post);
+  for (const x0 of [40, 126]) {
+    const sw = 74;
+    box(g, x0, 2, sw, 40, '#e8e4d8'); box(g, x0 + 2, 4, sw - 4, 36, '#1e6a3a');
+    box(g, x0 + 8, 10, Math.round(sw * .55), 5, '#e8e4d8'); box(g, x0 + 8, 20, Math.round(sw * .35), 4, '#e8e4d8');
+    box(g, x0 + sw - 22, 24, 12, 12, '#e8e4d8'); box(g, x0 + sw - 19, 27, 6, 6, '#1e6a3a');
+    if (night) box(g, x0 + 2, 4, sw - 4, 2, 'rgba(255,255,255,.35)');
+  }
+  return { c, w, h, ww: ROAD_W * 2.9 };
+}
+
+/* ==========================================================================
+   8. 赛道主题
+   feat：车行里「下一场」底下那一行；wall：两侧护墙（x 墙在哪、h 多高、kind 画法）；
+   haz：路面障碍的配比；grip：路面抓地；rain：下雨打雷；bpm/prog：这条街的背景乐
+   ========================================================================== */
+const THEMES = {
+  city: {
+    name:'市中心', sub:'DOWNTOWN', night:false,
+    sky:['#3a6ab0','#9ab8d8'], sun:null, fog:'#9ab8d8', fogN:5,
+    off:[ '#5a5e66','#52565e' ], rumble:['#e8e4d8','#d03828'],
+    road:['#4a4a52','#44444c'], lane:'#e8e4d8',
+    mix:{ tower:.5, shop:.16, neon:.06, lamp:.12, traffic:.06, billboard:.05, crowd:.05 },
+    bg:'city', cars:1.0, onc:1.0, hazard:.10, cops:false, feat:'宽缓的高楼峡谷，用来认路',
+  },
+  old: {
+    name:'旧城区', sub:'OLD QUARTER', night:false,
+    sky:['#c88a58','#f0c088'], sun:'#ffd870', fog:'#e8bc90', fogN:4.2,
+    off:[ '#7a6a52','#70604a' ], rumble:['#e8e4d8','#a8a090'],
+    road:['#525258','#4c4c52'], lane:'#d8d4c4',
+    mix:{ shop:.46, pole:.18, tree:.08, neon:.08, lamp:.08, crowd:.09, billboard:.03 },
+    bg:'old', cars:1.15, onc:1.25, hazard:.16, cops:false, feat:'窄弯一个接一个 · 颠',
+  },
+  river: {
+    name:'滨江大道', sub:'RIVERSIDE', night:false,
+    sky:['#2a78c0','#a8d8f0'], sun:'#fff0b0', fog:'#a8d8f0', fogN:3.2,
+    off:[ '#b09868','#a48c60' ], rumble:['#e8e4d8','#3868b8'],
+    road:['#4e4e56','#484850'], lane:'#e8e4d8',
+    mix:{ palm:.36, guard:.2, billboard:.1, lamp:.12, tower:.08, crowd:.08, tree:.06 },
+    bg:'river', cars:.8, onc:1.0, hazard:.08, cops:false, feat:'长弯大坡，最能飙的一条',
+  },
+  indu: {
+    name:'工业区', sub:'IRONWORKS', night:false,
+    sky:['#6a5a5a','#b0a090'], sun:null, fog:'#a89888', fogN:5.6,
+    off:[ '#6a6258','#605a50' ], rumble:['#f0b820','#282830'],
+    road:['#46464e','#404048'], lane:'#c8c4b0',
+    mix:{ tank:.2, chimney:.16, crane:.12, tower:.1, barrier:.12, cone:.12, pole:.1, guard:.08 },
+    bg:'indu', cars:1.1, onc:1.2, hazard:.19, cops:true, feat:'颠、急、脏，路障最多',
+  },
+  night: {
+    name:'夜战', sub:'NIGHT RUN', night:true,
+    sky:['#070a1a','#141230'], sun:null, fog:'#0c0a1c', fogN:5.4,
+    off:[ '#1a1a22','#16161e' ], rumble:['#d8d4c8','#c03020'],
+    road:['#2a2a33','#26262e'], lane:'#e0dcd0',
+    mix:{ tower:.36, neon:.24, shop:.14, lamp:.16, traffic:.04, billboard:.06 },
+    bg:'night', cars:1.25, onc:1.4, hazard:.14, cops:true, feat:'霓虹和车灯，前面的花样来一遍',
+  },
+  mount: {
+    name:'盘山公路', sub:'MOUNTAIN PASS', night:false,
+    sky:['#4a3c78','#f0a070'], sun:'#ffc860', fog:'#d8a080', fogN:4.0,
+    off:[ '#5e5a48','#565240' ], rumble:['#e8e4d8','#d03828'],
+    road:['#4c4c52','#46464c'], lane:'#f0d040',
+    mix:{ pine:.44, crag:.28, tree:.08, pole:.05 }, far:['pine', 'crag'],
+    bg:'mount', cars:.75, onc:1.15, hazard:.11, cops:false, chevron:true,
+    wall:{ x:1.22, h:150, kind:'rail', col:'#b8bcc4', top:'#eef0f4', dk:'#4a5058' },
+    haz:['rock', 'cone'], feat:'两侧护栏 · 发夹弯 · 落石',
+    bpm:144, prog:[0, 5, 3, -2],
+  },
+  port: {
+    name:'集装箱港', sub:'CONTAINER PORT', night:false,
+    sky:['#56687a','#aab6ba'], sun:null, fog:'#9ca8ac', fogN:5.0,
+    off:[ '#5a5c60','#525458' ], rumble:['#f0b820','#282830'],
+    road:['#48484e','#424248'], lane:'#d8d4c4',
+    mix:{ box:.42, portcrane:.14, fence:.14, flood:.10, barrier:.05, cone:.05, tank:.04 },
+    bg:'port', cars:1.1, onc:1.1, rigs:.5, hazard:.17, cops:true,
+    haz:['oil', 'oil', 'barrier', 'cone'], feat:'油污打滑 · 集装箱卡车',
+    bpm:148, prog:[0, -2, -4, -5],
+  },
+  storm: {
+    name:'暴雨高架', sub:'STORM EXPRESSWAY', night:true,
+    sky:['#05070e','#161c2c'], sun:null, fog:'#121622', fogN:5.0,
+    off:[ '#1c1c24','#18181f' ], rumble:['#c8c4b8','#303038'],
+    road:['#24242c','#212128'], lane:'#d8d4c8',
+    mix:{ tower:.46, neon:.22, billboard:.14 }, lampEvery:22,
+    bg:'night', cars:1.3, onc:1.3, rigs:.15, hazard:.12, cops:true, copAt:.28, gantry:true,
+    wall:{ x:1.26, h:230, kind:'jersey', col:'#62626c', top:'#9a9aa4', dk:'#34343c' },
+    rain:true, grip:.86, haz:['puddle', 'puddle', 'cone', 'barrier'], feat:'暴雨路滑 · 高架护墙 · 打雷',
+    bpm:166, prog:[0, 1, -4, -2],
+  },
+};
+
+/* 远景天际线：一张宽图，按视角横向滚动 */
+function bakeSkyline(theme, seed) {
+  const rng = makeRng(seed);
+  const w = 768, h = 144, { c, g } = mkCanvas(w, h);
+  const night = theme.night;
+  if (theme.bg === 'river') {
+    for (let i = 0; i < 7; i++) {                              // 远山
+      const cx = rng() * w, hh = rint(rng, 40, 88), ww = rint(rng, 90, 195);
+      const col = i & 1 ? '#6a86a8' : '#5c7898';
+      for (let x = -ww; x <= ww; x++) {
+        const y = h - hh * (1 - Math.abs(x) / ww);
+        const xx = ((cx + x) % w + w) % w;
+        g.fillStyle = col; g.fillRect(xx | 0, y | 0, 1, h - y);
+      }
+    }
+  } else if (theme.bg === 'mount') {
+    // 三层山脊由远及近，最远那层顶上一点残雪
+    for (const [n, lo, hi, col, snow] of [[5, 74, 136, '#7a6a9a', true], [7, 44, 96, '#5a4c78', false], [9, 18, 54, '#3e3558', false]]) {
+      for (let i = 0; i < n; i++) {
+        const cx = rng() * w, hh = rint(rng, lo, hi), ww = rint(rng, 60, 150);
+        for (let x = -ww; x <= ww; x++) {
+          const jag = Math.sin((cx + x) * .21) * 2.5 + Math.sin((cx + x) * .057) * 4.5;
+          const y = Math.max(0, h - hh * (1 - Math.abs(x) / ww) + jag);
+          const xx = ((cx + x) % w + w) % w;
+          g.fillStyle = col; g.fillRect(xx | 0, y | 0, 1, h - y);
+          const line2 = h - hh * .74;
+          if (snow && y < line2) { g.fillStyle = '#e4d8e8'; g.fillRect(xx | 0, y | 0, 1, Math.min(line2 - y, 9)); }
+        }
+      }
+    }
+  } else if (theme.bg === 'port') {
+    box(g, 0, h - 10, w, 10, '#6a7a86');                         // 海平线
+    for (let i = 0; i < 6; i++) {                                 // 远处的货轮
+      const x = rng() * w, sw = rint(rng, 70, 130), sh = rint(rng, 10, 16);
+      box(g, x, h - 10 - sh, sw, sh, '#56626e');
+      const k = rint(rng, 3, 6);
+      for (let j = 0; j < k; j++) box(g, x + 6 + j * 13, h - 10 - sh - 7, 11, 7, pick(rng, ['#8a5a50', '#5a7088', '#6a8070']));
+      box(g, x + sw - 20, h - 10 - sh - 22, 14, 22, '#66727c');
+    }
+    for (let i = 0; i < 9; i++) {                                 // 岸桥剪影
+      const x = rng() * w, ch = rint(rng, 60, 110);
+      box(g, x, h - ch, 3, ch, '#54606c'); box(g, x + 24, h - ch, 3, ch, '#54606c');
+      box(g, x - 22, h - ch - 4, 70, 4, '#54606c');
+      line(g, x + 12, h - ch - 18, x - 20, h - ch - 4, 1, '#54606c'); line(g, x + 12, h - ch - 18, x + 46, h - ch - 4, 1, '#54606c');
+    }
+  } else if (theme.bg === 'indu') {
+    for (let i = 0; i < 34; i++) {
+      const x = rng() * w, ww = rint(rng, 21, 60), hh = rint(rng, 30, 93);
+      box(g, x, h - hh, ww, hh, rng() < .5 ? '#4a4450' : '#544c56');
+      if (rng() < .4) box(g, x + ww * .4, h - hh - 21, 7, 21, '#5a5058');
+    }
+  } else {
+    for (let i = 0; i < 46; i++) {                             // 城市剪影
+      const x = rng() * w, ww = rint(rng, 24, 69), hh = rint(rng, 36, 132);
+      const col = night ? (rng() < .5 ? '#161a30' : '#1c1c34') : (rng() < .5 ? '#7a86a0' : '#8a94ac');
+      box(g, x, h - hh, ww, hh, col);
+      if (night) for (let k = 0; k < 18; k++)
+        if (rng() < .5) box(g, x + 3 + rint(rng, 0, ww - 7), h - hh + 4 + rint(rng, 0, hh - 12), 3, 3,
+                            pick(rng, ['#ffd870','#a8d8ff','#ffb040']));
+      if (rng() < .18) box(g, x + ww / 2 - 2, h - hh - 18, 3, 18, col);
+    }
+  }
+  return { c, w, h };
+}
+
+/* 按主题现烤一批街景，返回带权重的候选池 */
+function buildScenery(theme, seed) {
+  const rng = makeRng(seed), night = theme.night, pool = [];
+  const add = (sp, wgt, tag) => { sp.tag = tag; for (let i = 0; i < wgt; i++) pool.push(sp); };
+  const m = theme.mix, N = 100;
+  const mk = {
+    tower:   () => bakeTower(rng, night),
+    shop:    () => bakeShop(rng, night),
+    neon:    () => bakeNeon(rng),
+    lamp:    () => null,                                    // 路灯按侧生成，单独处理
+    traffic: () => bakeTraffic(night),
+    pole:    () => bakePole(rng, night),
+    tree:    () => bakeTree(rng),
+    palm:    () => bakePalm(rng),
+    billboard:() => bakeBillboard(rng, night),
+    chimney: () => bakeChimney(rng),
+    tank:    () => bakeTank(rng),
+    crane:   () => bakeCrane(rng),
+    crowd:   () => bakeCrowd(rng),
+    guard:   () => bakeGuard(rng),
+    barrier: () => bakeBarrier(rng),
+    cone:    () => bakeCone(),
+    pine:    () => bakePine(rng),
+    crag:    () => bakeCrag(rng),
+    box:     () => bakeBoxes(rng),
+    portcrane:() => bakePortCrane(rng),
+    fence:   () => bakeFence(rng),
+    flood:   () => bakeFlood(night),
+  };
+  for (const k in m) {
+    if (k === 'lamp') continue;
+    const n = Math.max(1, Math.round(m[k] * N / 8));         // 每类烤几个变体
+    for (let i = 0; i < n; i++) { const sp = mk[k](); if (sp) add(sp, Math.round(m[k] * N), k); }
+  }
+  for (const sp of pool) if (!sp.mips) mipify(sp);
+  const lampL = mipify(bakeLamp(-1, night)), lampR = mipify(bakeLamp(1, night));
+  const HB = { barrier: () => bakeBarrier(rng), cone: () => bakeCone(), rock: () => bakeBoulder(rng),
+               oil: () => bakeOil(), puddle: () => bakePuddle() };
+  const tagged = (sp, tag) => { sp.tag = tag; return mipify(sp); };
+  return {
+    pool,
+    lampL, lampR,
+    lampRate: m.lamp || (theme.lampEvery ? 1 : 0),
+    skyline: bakeSkyline(theme, seed ^ 0x9e37),
+    hazards: (theme.haz || ['barrier', 'cone', 'cone', 'barrier']).map(tag => tagged(HB[tag](), tag)),
+    chevL: theme.chevron ? tagged(bakeChevron(-1), 'sign') : null,
+    chevR: theme.chevron ? tagged(bakeChevron(1), 'sign') : null,
+    gantry: theme.gantry ? tagged(bakeGantry(night), 'gantry') : null,
+  };
+}
+
+/* ==========================================================================
+   9. 赛道几何
+   ========================================================================== */
+const SEG_LEN = 200, RUMBLE_LEN = 3, ROAD_W = 2000, DRAW_DIST = 560;
+/* 视距是两件事的乘积：几何上画多少段，以及雾在多远处把它糊掉。
+   原来 340 段 = 4.7 秒，但雾在 2.5 秒处就已经不透了 —— 后面那 2 秒白画。
+   段数拉到 560（7.7 秒），同时把雾整体调稀，让"看得清"的那一段真正变长。
+   代价由远处的合并色带补回来（见 drawRun），段数涨了但填充量没涨。 */
+const FOG_SCALE = .72;
+const MERGE_PX = 2.4;                  // 明暗带窄到这个像素数以下就不再交替（见 drawRun）
+const UNITS_PER_KM = 216000;                                  // 12000 u/s = 200 km/h
+
+const Road = {
+  segs: [], length: 0, theme: null, scenery: null, name: '', idx: 0,
+};
+const CURVE = { none:0, easy:2, med:4, hard:6, evil:8 };
+const HILL  = { none:0, low:20, med:42, high:70, huge:100 };
+
+function lastY() { const s = Road.segs; return s.length ? s[s.length - 1].p2.y : 0; }
+function addSegment(curve, y) {
+  const n = Road.segs.length;
+  Road.segs.push({
+    i: n, curve,
+    p1: { y: lastY(), z: n * SEG_LEN, cx:0, cy:0, cz:0, sx:0, sy:0, sw:0, scale:0 },
+    p2: { y,          z: (n + 1) * SEG_LEN, cx:0, cy:0, cz:0, sx:0, sy:0, sw:0, scale:0 },
+    dark: Math.floor(n / RUMBLE_LEN) % 2 === 0,
+    sprites: [], actors: [], tunnel: false, clip: 0,
+  });
+}
+function addRoad(enter, hold, leave, curve, y) {
+  const startY = lastY(), endY = startY + (y || 0) * SEG_LEN;
+  const total = enter + hold + leave;
+  for (let n = 0; n < enter; n++) addSegment(easeIn(0, curve, n / enter),     easeInOut(startY, endY, n / total));
+  for (let n = 0; n < hold;  n++) addSegment(curve,                          easeInOut(startY, endY, (enter + n) / total));
+  for (let n = 0; n < leave; n++) addSegment(easeInOut(curve, 0, n / leave),  easeInOut(startY, endY, (enter + hold + n) / total));
+}
+const ROAD_S = 25, ROAD_M = 50, ROAD_L = 100;
+const straight = n => addRoad(n, n, n, 0, 0);
+const curve    = (n, c, h) => addRoad(n, n, n, c, h || 0);
+const hill     = (n, h) => addRoad(n, n, n, 0, h);
+const sCurve   = n => { addRoad(n, n, n, -CURVE.easy, HILL.none); addRoad(n, n, n, CURVE.med, HILL.med);
+                        addRoad(n, n, n, CURVE.easy, -HILL.low); addRoad(n, n, n, -CURVE.med, HILL.med); };
+const bumps    = () => { for (const h of [3,-1,-3,5,3,-4,3,-1]) addRoad(10, 10, 10, 0, h); };
+/* 跳台：26 段之内拉起来又立刻放平，路面掉得比重力快，人就飞出去了 */
+const ramp     = (h) => { addRoad(12, 6, 8, 0, h == null ? 6 : h); addRoad(8, 8, 14, 0, -(h == null ? 6 : h) * .5); };
+
+/* 八条赛道的路形，各有性格 */
+function buildTrackGeometry(idx, rng) {
+  Road.segs.length = 0;
+  addRoad(30, 30, 30, 0, 0);                                   // 起跑直道
+  const L = ROAD_L, M = ROAD_M, S = ROAD_S;
+  if (idx === 0) {                                             // 市中心：宽缓，认路用
+    straight(L); curve(M, CURVE.med); straight(S); curve(M, -CURVE.med, HILL.low);
+    hill(M, HILL.med); straight(M); ramp(5); curve(L, CURVE.easy, -HILL.low);
+    sCurve(S); straight(M); curve(M, -CURVE.hard); hill(M, -HILL.med);
+    straight(L); curve(M, CURVE.med, HILL.med); sCurve(M); ramp(6); straight(M);
+    curve(L, -CURVE.easy); hill(L, HILL.low); straight(L);
+  } else if (idx === 1) {                                      // 旧城：窄弯连着来
+    curve(S, CURVE.hard); curve(S, -CURVE.hard); straight(S);
+    sCurve(S); curve(M, CURVE.evil, HILL.low); straight(S); ramp(5);
+    curve(S, -CURVE.evil); hill(S, HILL.high); curve(M, CURVE.hard, -HILL.med);
+    sCurve(S); straight(M); curve(S, -CURVE.hard, HILL.med); bumps();
+    curve(M, CURVE.med); sCurve(S); curve(S, -CURVE.evil); straight(M); ramp(7);
+    curve(M, CURVE.hard, -HILL.low); sCurve(S); straight(M);
+    curve(M, -CURVE.med, HILL.low); sCurve(S); bumps(); curve(S, CURVE.evil);
+    straight(M); curve(M, -CURVE.hard); sCurve(S); straight(L);
+  } else if (idx === 2) {                                      // 滨江：长弯大坡，飙速
+    straight(L); curve(L, CURVE.easy, HILL.med); straight(L);
+    curve(L, -CURVE.med, -HILL.med); hill(L, HILL.high); ramp(7); straight(M);
+    curve(L, CURVE.med, HILL.low); straight(L); curve(M, -CURVE.hard);
+    hill(L, -HILL.high); straight(L); curve(L, CURVE.easy, HILL.med);
+    sCurve(M); straight(L); curve(L, -CURVE.easy, -HILL.low); straight(L);
+  } else if (idx === 3) {                                      // 工业：颠、急、脏
+    bumps(); curve(S, CURVE.evil); straight(S); curve(S, -CURVE.evil, HILL.med);
+    bumps(); sCurve(S); curve(M, CURVE.hard, -HILL.med); straight(S); ramp(8);
+    curve(S, -CURVE.hard, HILL.high); bumps(); curve(M, CURVE.evil);
+    straight(M); sCurve(S); curve(S, -CURVE.evil, -HILL.med); bumps();
+    curve(M, CURVE.med, HILL.low); straight(M); curve(S, -CURVE.hard); ramp(6);
+    straight(M); curve(M, CURVE.hard, HILL.med); sCurve(S);
+    curve(S, -CURVE.evil); straight(M); bumps(); curve(M, CURVE.med); straight(L);
+  } else if (idx === 4) {                                      // 夜战：全都来一遍
+    straight(M); curve(M, CURVE.hard, HILL.med); sCurve(S);
+    curve(L, -CURVE.med, -HILL.med); straight(L); curve(S, CURVE.evil);
+    hill(M, HILL.high); curve(M, -CURVE.hard, -HILL.low); bumps();
+    straight(L); sCurve(S); curve(L, CURVE.med, HILL.med); straight(M);
+    curve(S, -CURVE.evil); hill(M, -HILL.high); ramp(7); curve(M, CURVE.hard); straight(M);
+    sCurve(M); curve(L, -CURVE.easy, HILL.low); straight(L);
+  } else if (idx === 5) {                                      // 盘山：一路爬上去、发夹弯、再一路冲下来
+    straight(M); curve(M, CURVE.hard, HILL.high); straight(S); curve(S, -CURVE.evil, HILL.med);
+    straight(S); curve(M, CURVE.evil, HILL.high); hill(S, -HILL.low); curve(M, -CURVE.evil, HILL.med);
+    straight(M); ramp(6); curve(L, CURVE.med, -HILL.high); sCurve(S);
+    curve(M, -CURVE.hard, HILL.huge); straight(S); curve(S, CURVE.evil); curve(S, -CURVE.evil, -HILL.med);
+    straight(M); curve(L, CURVE.hard, -HILL.huge); bumps(); straight(M);
+    curve(M, -CURVE.med, HILL.high); curve(S, CURVE.evil, HILL.low); sCurve(S); curve(M, -CURVE.evil, -HILL.high);
+    straight(L); curve(M, CURVE.hard, -HILL.med); ramp(7); straight(L);
+  } else if (idx === 6) {                                      // 港口：直角弯接长直道，过铁轨一路颠
+    straight(L); curve(S, CURVE.evil); straight(M); bumps(); curve(S, -CURVE.evil); straight(L);
+    ramp(7); curve(M, CURVE.hard); sCurve(S); straight(M); curve(S, -CURVE.evil); bumps();
+    straight(L); curve(M, CURVE.med, HILL.low); hill(M, -HILL.low); curve(S, CURVE.evil); straight(M); ramp(8);
+    curve(S, -CURVE.hard); bumps(); straight(L); sCurve(M); curve(S, CURVE.evil); straight(M);
+    curve(M, -CURVE.hard); straight(L);
+  } else {                                                     // 暴雨高架：长弯高速，匝道一起一伏
+    straight(L); curve(L, CURVE.med, HILL.med); straight(M); curve(L, -CURVE.hard, -HILL.med);
+    straight(L); hill(M, HILL.high); curve(M, CURVE.hard); hill(M, -HILL.high); straight(M);
+    sCurve(M); straight(L); curve(L, -CURVE.med, HILL.low); ramp(6); curve(M, CURVE.evil); straight(M);
+    curve(L, CURVE.easy, -HILL.low); sCurve(S); straight(L); curve(M, -CURVE.hard, HILL.med); straight(M);
+    curve(L, CURVE.med, -HILL.med); straight(L);
+  }
+  addRoad(40, 40, 40, 0, 0);                                   // 冲线直道
+  Road.length = Road.segs.length * SEG_LEN;
+}
+
+/* 隧道：夜战和市中心各挖一段 */
+function addTunnels(idx, rng) {
+  const n = Road.segs.length;
+  const spans = idx === 4 ? [[.30, .38], [.66, .74]] : idx === 0 ? [[.52, .58]] : idx === 3 ? [[.44, .49]]
+              : idx === 5 ? [[.58, .63]] : idx === 7 ? [[.40, .45]] : [];
+  for (const [a, b] of spans)
+    for (let i = Math.floor(n * a); i < Math.floor(n * b); i++) Road.segs[i].tunnel = true;
+}
+
+/* 各类街景离路中心多远：体量越大站得越远，不然一栋楼能糊掉半个屏幕 */
+const BIG = { tower:1, shop:1, chimney:1, tank:1, crane:1, box:1, portcrane:1 };
+function OFF_BAND(tag, rng) {
+  // 视野收窄之后近处的东西被放大一倍，楼必须往外挪，否则两堵墙把整条街夹死、天也看不见
+  if (BIG[tag])                                   return 2.55 + rng() * 1.55;   // 楼：退到人行道之外
+  if (tag === 'tree' || tag === 'palm' || tag === 'pine') return 1.70 + rng() * .70;
+  if (tag === 'crag')                             return 1.80 + rng() * 1.1;
+  if (tag === 'flood')                            return 1.40 + rng() * .30;
+  if (tag === 'billboard' || tag === 'neon')      return 1.75 + rng() * .85;
+  if (tag === 'pole' || tag === 'traffic')        return 1.32 + rng() * .26;
+  return 1.12 + rng() * .20;                                                    // 人群、护栏、锥筒
+}
+
+/* 沿路撒街景与路障 */
+function decorate(idx, theme, sc, rng) {
+  const segs = Road.segs, n = segs.length, wl = theme.wall;
+  const lampN = theme.lampEvery || 34;
+  // 有护墙的街，贴路肩的小东西一律挪到墙外面去，不然看着像长在墙里
+  const outside = off => wl && Math.abs(off) < wl.x + .06 ? sign(off) * (wl.x + .08 + (Math.abs(off) - 1.1) * .3) : off;
+  for (let i = 40; i < n - 60; i++) {
+    const s = segs[i];
+    // 弯道提示牌：立在弯的外侧，隧道里也要有
+    if (sc.chevL && i % 12 === 0 && Math.abs(s.curve) >= CURVE.med)
+      s.sprites.push({ sp: s.curve > 0 ? sc.chevR : sc.chevL, off: -sign(s.curve) * ((wl ? wl.x : 1.1) + .14) });
+    if (s.tunnel) continue;
+    // 龙门架路牌
+    if (sc.gantry && i % 240 === 120) s.sprites.push({ sp: sc.gantry, off: 0 });
+    // 路灯：等间距，交替两侧
+    if (sc.lampRate > 0 && i % lampN === 0) {
+      const side = (i / lampN) % 2 === 0 ? -1 : 1;
+      s.sprites.push({ sp: side < 0 ? sc.lampL : sc.lampR, off: side * 1.32, tall: true });
+    }
+    // 近景：按体量分档站位 —— 楼退到人行道外面去，贴路肩的只能是小东西
+    if (rng() < .34) {
+      const sp = pick(rng, sc.pool);
+      const side = rng() < .5 ? -1 : 1;
+      s.sprites.push({ sp, off: outside(side * OFF_BAND(sp.tag, rng)) });
+    }
+    // 远景：楼群往纵深里铺，撑起街道两侧的墙（山里是林子和岩壁）
+    if (rng() < .20) {
+      const sp = pick(rng, sc.pool);
+      if (BIG[sp.tag] || (theme.far && theme.far.includes(sp.tag))) s.sprites.push({ sp, off: (rng() < .5 ? -1 : 1) * (4.2 + rng() * 5.4) });
+    }
+    // 路面障碍：在车道内，撞上就摔
+    if (i > 120 && rng() < theme.hazard * .06) {
+      const sp = pick(rng, sc.hazards);
+      s.sprites.push({ sp, off: (rng() * 1.5 - .75), hazard: true });
+    }
+  }
+}
+
+/* 八条街按出场顺序排。存档里只记下标，所以新街道只能往后加，不能往中间插 */
+const TRACK_KEYS = ['city', 'old', 'river', 'indu', 'night', 'mount', 'port', 'storm'];
+const TRACK_N = TRACK_KEYS.length;
+function buildTrack(idx) {
+  const theme = THEMES[TRACK_KEYS[idx]];
+  const seed = 0x5eed + idx * 7717;
+  const rng = makeRng(seed);
+  Road.idx = idx; Road.theme = theme; Road.name = theme.name;
+  buildTrackGeometry(idx, rng);
+  addTunnels(idx, rng);
+  Road.scenery = buildScenery(theme, seed);
+  decorate(idx, theme, Road.scenery, rng);
+}
+
+/* 查段 / 求路面高度 */
+function segAt(z) {
+  const s = Road.segs;
+  return s[Math.floor(((z % Road.length) + Road.length) % Road.length / SEG_LEN) % s.length];
+}
+function roadY(seg, z) {
+  const p = (z - seg.p1.z) / SEG_LEN;
+  return lerp(seg.p1.y, seg.p2.y, clamp(p, 0, 1));
+}
+/* ==========================================================================
+   10. 雾色查表：远处的路面直接查预混好的颜色，不做逐帧字符串解析
+   ========================================================================== */
+const FOG_STEPS = 32;
+function hex2rgb(h) {
+  h = h.replace('#', '');
+  if (h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+  const v = parseInt(h.slice(0, 6), 16);
+  return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+}
+function mixHex(a, b, t) {
+  const A = hex2rgb(a), B = hex2rgb(b);
+  const r = Math.round(lerp(A[0], B[0], t)), g = Math.round(lerp(A[1], B[1], t)), bl = Math.round(lerp(A[2], B[2], t));
+  // 回吐十六进制而不是 rgb()：混出来的颜色还要再喂给 hex2rgb 混第二轮（中间色带 → 雾）
+  return '#' + ((1 << 24) | (r << 16) | (g << 8) | bl).toString(16).slice(1);
+}
+function fogRamp(col, fogCol) {
+  const out = new Array(FOG_STEPS);
+  for (let i = 0; i < FOG_STEPS; i++) out[i] = mixHex(col, fogCol, i / (FOG_STEPS - 1));
+  return out;
+}
+const SKY_BANDS = 16;
+function prepFog() {
+  const t = Road.theme, f = t.fog;
+  Road.sky = [];
+  for (let i = 0; i < SKY_BANDS; i++) Road.sky[i] = mixHex(t.sky[0], t.sky[1], i / (SKY_BANDS - 1));
+  // 第 3 档 = 明暗带的中间色。远处一条色带不到两个像素时，明暗交替就不再是花纹
+  // 而是噪声：高速下每秒二十几条带子扫过去，整条路看着在抖。那里换成中间色。
+  const mid = p => mixHex(p[0], p[1], .5);
+  Road.LUT = {
+    off:  [fogRamp(t.off[0], f),   fogRamp(t.off[1], f),   fogRamp(mid(t.off), f)],
+    rum:  [fogRamp(t.rumble[0], f),fogRamp(t.rumble[1], f),fogRamp(mid(t.rumble), f)],
+    road: [fogRamp(t.road[0], f),  fogRamp(t.road[1], f),  fogRamp(mid(t.road), f)],
+    lane: fogRamp(t.lane, f),
+    tun:  fogRamp(t.night ? '#0a0a12' : '#1a1a22', f),
+    tunW: fogRamp(t.night ? '#22222c' : '#3a3a46', f),
+  };
+  if (t.wall) Object.assign(Road.LUT, { wall: fogRamp(t.wall.col, f), wallTop: fogRamp(t.wall.top, f), wallDk: fogRamp(t.wall.dk, f) });
+  Road.skyGrad = null;
+}
+
+/* ==========================================================================
+   11. 相机与投影
+   ========================================================================== */
+/* 视野收窄 = 远处一切放大，而且玩家自己的大小和路面宽度完全不变 ——
+   因为 PLAYER_Z 正比于 camDepth，两处的 camDepth 约掉了。
+   100° → 76° 白得 1.53 倍，零填充开销。代价是路面收敛变慢，前进的速度感略降。 */
+const FOV = 76;
+const camDepth = 1 / Math.tan((FOV / 2) * PI / 180);
+const CAM_H = 1250;
+const PLAYER_Z = CAM_H * camDepth * 1.20;   // 比标准值再退一点，车整个露出来
+
+const Cam = { x: 0, z: 0, y: 0, shake: 0, shakeT: 0, shakeP: 0, roll: 0, dip: 0, look: 0 };
+
+function project(p, camX, camY, camZ) {
+  p.cx = -camX;                 // 路面中心线恒在世界 x=0，弯道由 camX 累加体现
+  p.cy = p.y - camY;
+  p.cz = (p.z - camZ) || .0001;
+  p.scale = camDepth / p.cz;
+  // Cam.look 是「往弯里转头」：跟深度无关的整体平移，所以远近一起挪，弯道不会被掰直
+  p.sx = (W / 2) + (p.scale * p.cx * W / 2) - Cam.look * W;
+  p.sy = (H / 2) - (p.scale * p.cy * H / 2) + Cam.dip;
+  p.sw = (p.scale * ROAD_W * W / 2);
+}
+
+/* ==========================================================================
+   12. 渲染
+   ========================================================================== */
+let horizonY = H * .5;
+
+function renderSky(theme, baseSeg, playerY) {
+  // 天空：分档色带，不用连续渐变，保住复古味
+  const hy = clamp(horizonY, 0, H);
+  // 相机转头了，天上的东西也得跟着转 —— 它们在无穷远，平移量就是整幅画面的平移量
+  const pan = Cam.look * W;
+  for (let i = 0; i < SKY_BANDS; i++) {
+    const y0 = Math.round(i * hy / SKY_BANDS), y1 = Math.round((i + 1) * hy / SKY_BANDS);
+    ctx.fillStyle = Road.sky[i];
+    ctx.fillRect(0, y0, W, Math.max(1, y1 - y0));
+  }
+  if (Weather.bolt > 0) {                         // 闪电：整片天一白，天际线反倒成了剪影
+    const b = Weather.bolt, on = b > .7 || ((Weather.t * 24) | 0) % 3 !== 1;
+    ctx.fillStyle = 'rgba(190,200,255,' + (on ? b * .75 : b * .2).toFixed(3) + ')';
+    ctx.fillRect(0, 0, W, hy);
+  }
+  if (theme.sun) {
+    const sx = W * .5 - Road.bgX * .35 - pan, sy = hy - 26;
+    const px2 = ((sx % (W * 2)) + W * 2) % (W * 2) - W * .5;
+    ellipse(ctx, px2, sy, 15 * PX, 15 * PX, theme.sun);
+    ellipse(ctx, px2, sy, 22 * PX, 22 * PX, 'rgba(255,224,150,.16)');
+  }
+  if (theme.night) {                               // 星星
+    const r = Road.starRng;
+    for (let i = 0; i < 46; i++) {
+      const x = (r[i * 2] * W * 1.4 - Road.bgX * .12 - pan) % W;
+      ctx.fillStyle = i % 5 ? '#c8c8e0' : '#f4f0e4';
+      ctx.fillRect(((x % W) + W) % W | 0, r[i * 2 + 1] * hy * .8 | 0, PX, PX);
+    }
+  }
+  // 天际线
+  const sk = Road.scenery.skyline;
+  const skH = Math.round(sk.h * (H / 360) * .9);
+  const skY = Math.round(hy - skH + 2);
+  let ox = ((-Road.bgX * .5 - pan) % sk.w + sk.w) % sk.w;
+  for (let x = -ox; x < W; x += sk.w) ctx.drawImage(sk.c, 0, 0, sk.w, sk.h, x | 0, skY, sk.w, skH);
+  // 地平线雾带
+  const g = ctx.createLinearGradient(0, skY, 0, hy + 10);
+  g.addColorStop(0, theme.fog + '00'); g.addColorStop(.65, theme.fog + 'cc'); g.addColorStop(1, theme.fog);
+  ctx.fillStyle = g; ctx.fillRect(0, skY, W, hy + 10 - skY);
+}
+
+/* 路面：把连续可见、同一色带的若干段并成一段「路带」，一次路径填出来。
+   逐行 fillRect 的老做法在 1080p 上要一千多次调用，而且边缘只能是硬台阶；
+   路径填充带抗锯齿，弯道边沿是光的，调用数还少一个数量级。 */
+function edgeAt(seg, y) {
+  const t = clamp((y - seg.p2.sy) / ((seg.p1.sy - seg.p2.sy) || 1), 0, 1);
+  return { y, cx: lerp(seg.p2.sx, seg.p1.sx, t), w: lerp(seg.p2.sw, seg.p1.sw, t) };
+}
+/* 沿路带的两条边描一圈：off 是相对半宽的偏移，a→b 之间那条带子 */
+function ribbon(pts, oa, ob) {
+  ctx.beginPath();
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i], x = p.cx + p.w * oa;
+    if (i === 0) ctx.moveTo(x, p.y); else ctx.lineTo(x, p.y);
+  }
+  for (let i = pts.length - 1; i >= 0; i--) {
+    const p = pts[i];
+    ctx.lineTo(p.cx + p.w * ob, p.y);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+function drawRun(r) {
+  const L = Road.LUT, d = r.band, f = r.fogI, pts = r.pts;
+  if (pts.length < 2) return;
+  const yBot = pts[0].y, yTop = pts[pts.length - 1].y;
+  // 路肩（或隧道地面）：整条横带。相邻两段共用同一个边界值，两端都取整就能严丝合缝 ——
+  // 之前往下多画 1px 想补缝，结果把远处那段的颜色刷进了近处那段，反而出来一条横线
+  const y0 = Math.round(yTop), y1 = Math.round(yBot);
+  ctx.fillStyle = r.tun ? L.tun[f] : L.off[d][f];
+  if (y1 > y0) ctx.fillRect(0, y0, W, y1 - y0);
+  if (r.tun) { ctx.fillStyle = L.tunW[f]; ribbon(pts, -1.5, -1.16); ribbon(pts, 1.16, 1.5); }
+  ctx.fillStyle = L.rum[d][f];
+  ribbon(pts, -1.16, -1); ribbon(pts, 1, 1.16);      // 路缘石
+  ctx.fillStyle = L.road[d][f];
+  ribbon(pts, -1, 1);
+  // 虚线车道只画在浅色带上；到了合并区，虚线本来就分辨不出来了，改成连续两条细线 ——
+  // 远处那两条收敛线是弯道方向最直接的提示，比闪烁的虚线管用
+  if (d === 1 || d === 2) {
+    ctx.fillStyle = L.lane[f];
+    ribbon(pts, -.355, -.311); ribbon(pts, .311, .355);
+  }
+}
+
+/* ---------- 护墙 ----------
+   盘山的波形护栏、高架的混凝土防撞墙。连续的一长条，不用一格一格的精灵去拼：
+   每一侧沿路收一串点，底边近→远、顶边远→近围成一个多边形，按雾分几档各填一次。
+   被坡顶挡住的部分靠「每个点的 y 不低于它那一段的遮挡线」压扁 —— 遮挡线是一条
+   水平线，逐点压就是精确的裁剪。画在路面之后、街景和车之前。 */
+const WALL_SEGS = 300, WALL_BUCKETS = 4;
+const WallPts = { x: new Float32Array(WALL_SEGS), yb: new Float32Array(WALL_SEGS), yt: new Float32Array(WALL_SEGS),
+                  ym: new Float32Array(WALL_SEGS), yh: new Float32Array(WALL_SEGS), pw: new Float32Array(WALL_SEGS), f: new Int8Array(WALL_SEGS) };
+function wallBand(i0, i1, lo, hi) {                // lo/hi 是 [底, 中, 顶, 高光线] 里的哪两条
+  const A = WallPts, rows = [A.yb, A.ym, A.yt, A.yh];
+  const a = rows[lo], b = rows[hi];
+  ctx.beginPath();
+  ctx.moveTo(A.x[i0], a[i0]);
+  for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(A.x[i], a[i]);
+  for (let i = i1; i >= i0; i--) ctx.lineTo(A.x[i], b[i]);
+  ctx.closePath(); ctx.fill();
+}
+function renderWalls(baseIdx) {
+  const wl = Road.theme.wall, L = Road.LUT, segs = Road.segs, N = segs.length, A = WallPts;
+  const rail = wl.kind === 'rail';
+  for (const side of [-1, 1]) {
+    let n = 0, lx = 1e9, ly = 1e9, lf = -1;
+    for (let k = 0; k < WALL_SEGS - 1 && n < WALL_SEGS; k++) {
+      const seg = segs[(baseIdx + k) % N], nxt = segs[(baseIdx + k + 1) % N];
+      const clip = nxt.clip, p = seg.p2;
+      if (clip <= 0) break;                                   // 再往后已经整段被挡住了
+      if (p.cz <= camDepth || p.scale <= 0) continue;
+      const x = p.sx + side * p.sw * wl.x, hh = p.scale * wl.h * H / 2;
+      const yb = Math.min(p.sy, clip), f = (seg.fogI * WALL_BUCKETS / FOG_STEPS) | 0;
+      // 远处一段只挪零点几个像素，逐段落点纯属浪费（雾档切换的那个点必须留）
+      if (f === lf && Math.abs(yb - ly) < .6 && Math.abs(x - lx) < 2 && k < WALL_SEGS - 2) continue;
+      A.x[n] = x; A.yb[n] = yb; A.yt[n] = Math.min(p.sy - hh, clip);
+      A.ym[n] = Math.min(p.sy - hh * (rail ? .5 : .16), clip);
+      A.yh[n] = Math.min(p.sy - hh * (rail ? .85 : .86), clip);
+      A.pw[n] = p.scale * 34 * W / 2; A.f[n] = f;
+      lx = x; ly = yb; lf = f; n++;
+    }
+    if (n < 2) continue;
+    // 按雾档切成几段，相邻两段共用交界那个点，接缝处不漏
+    let i0 = 0;
+    for (let i = 1; i <= n; i++) {
+      if (i < n && A.f[i] === A.f[i0]) continue;
+      const i1 = Math.min(i, n - 1), fi = Math.round((A.f[i0] + .5) * FOG_STEPS / WALL_BUCKETS) | 0;
+      const fogI = Math.min(FOG_STEPS - 1, fi);
+      if (i1 > i0) {
+        if (rail) {
+          // 立柱：只画近处，一段一根，攒成一条路径
+          ctx.fillStyle = L.wallDk[fogI]; ctx.beginPath();
+          for (let j = i0; j <= i1; j++) {
+            if (A.pw[j] < .8 || A.yb[j] - A.ym[j] < .5) continue;
+            ctx.rect(A.x[j] - A.pw[j] / 2, A.ym[j], A.pw[j], A.yb[j] - A.ym[j]);
+          }
+          ctx.fill();
+          ctx.fillStyle = L.wall[fogI];    wallBand(i0, i1, 1, 2);         // 波形梁
+          ctx.fillStyle = L.wallTop[fogI]; wallBand(i0, i1, 3, 2);         // 梁上沿一道高光
+        } else {
+          ctx.fillStyle = L.wall[fogI];    wallBand(i0, i1, 0, 2);         // 墙面
+          ctx.fillStyle = L.wallDk[fogI];  wallBand(i0, i1, 0, 1);         // 墙脚放宽的那一截
+          ctx.fillStyle = L.wallTop[fogI]; wallBand(i0, i1, 3, 2);         // 墙顶压边
+        }
+      }
+      i0 = i1;
+    }
+  }
+}
+
+/* 贴地的一枚扁椭圆，让车不像飘着 */
+function groundShadow(cx, y, w) {
+  if (w < 1.2) return;
+  ctx.fillStyle = 'rgba(0,0,0,.34)';
+  ctx.beginPath();
+  ctx.ellipse(cx, y, w * .5, Math.max(.6, w * .15), 0, 0, TAU);
+  ctx.fill();
+}
+
+function drawSpriteAt(sp, cx, bottomY, destW, clipY, alpha) {
+  const destH = destW * (sp.h / sp.w);
+  if (destW < .7 || destH < .7) return;
+  // 挑一档「还不小于目标尺寸」里最小的缩图：近处用原图保持锐利，远处用平均过的
+  let lv = sp.mips ? sp.mips[0] : sp;
+  if (sp.mips) for (let i = 1; i < sp.mips.length; i++) {
+    if (sp.mips[i].w >= destW) lv = sp.mips[i]; else break;
+  }
+  const dx = Math.round(cx - destW / 2), dy = Math.round(bottomY - destH);
+  let sh = lv.h, dh = destH;
+  if (clipY != null) {
+    const over = (dy + destH) - clipY;
+    if (over > 0) { if (over >= destH) return; sh = lv.h * (1 - over / destH); dh = destH - over; }
+  }
+  if (alpha != null && alpha < 1) { ctx.globalAlpha = alpha; }
+  ctx.drawImage(lv.c, 0, 0, lv.w, Math.max(1, sh), dx, dy, Math.max(1, Math.round(destW)), Math.max(1, Math.round(dh)));
+  if (alpha != null && alpha < 1) ctx.globalAlpha = 1;
+}
+
+/* 平滑下限：destW 远大于 m 时几乎不动，趋近 0 时停在 m。
+   透视因此略有偏差，但换来的是「远处的车不会小成一个点」 */
+function softFloor(d, m) { return m * Math.pow(1 + Math.pow(d / m, 4), .25); }
+const MIN_CAR_W = 7;
+
+/* 快贴到镜头上的东西淡出去：不淡的话，一个锥筒擦身而过时会瞬间涨满整屏 */
+const NEAR_FADE = PLAYER_Z * .85, NEAR_GONE = PLAYER_Z * .30;
+function nearAlpha(cz) {
+  if (cz >= NEAR_FADE) return 1;
+  if (cz <= NEAR_GONE) return 0;
+  return (cz - NEAR_GONE) / (NEAR_FADE - NEAR_GONE);
+}
+/* 远处的东西按雾量降透明度。背景本来就是雾色，压透明度等价于混雾，还不用改颜色。
+   指数 1.7 让它比路面晚一步糊掉 —— 车是要看的，路只是背景。 */
+function fogAlpha(seg) {
+  const f = seg.fogI / (FOG_STEPS - 1);
+  return 1 - Math.pow(f, 1.7) * .82;
+}
+function renderScenery(seg, item) {
+  const p = seg.p1;
+  if (p.scale <= 0) return;
+  const a = nearAlpha(p.cz) * fogAlpha(seg);
+  if (a <= .02) return;
+  let destW = p.scale * (item.sp.ww || 1200) * W / 2;
+  if (item.hazard) destW = softFloor(destW, MIN_CAR_W * PX);
+  const cx = p.sx + p.scale * item.off * ROAD_W * W / 2;
+  if (cx < -destW || cx > W + destW) return;
+  drawSpriteAt(item.sp, cx, p.sy + 1, destW, seg.clip, a);
+}
+
+/* 影子：贴地的一枚扁椭圆，让车不像飘着 */
+function groundShadow(cx, y, w) {
+  if (w < 2) return;
+  ctx.fillStyle = 'rgba(0,0,0,.34)';
+  const h = Math.max(1, w * .13);
+  for (let i = 0; i < h; i++) {
+    const t = (i + .5) / h, k = Math.sqrt(Math.max(0, 1 - (t * 2 - 1) * (t * 2 - 1)));
+    ctx.fillRect(Math.round(cx - w * .5 * k), Math.round(y - h / 2 + i), Math.max(1, Math.round(w * k)), 1);
+  }
+}
+
+/* 演员全部矢量现画：把坐标系挪到它的落地点、按目标宽度缩放，剩下的交给绘制函数。
+   描边粗细要反向除掉缩放，否则近处的车一圈黑边、远处的车没有边 */
+function renderActor(seg, a) {
+  const p1 = seg.p1, p2 = seg.p2;
+  const t = clamp((a.z - p1.z) / SEG_LEN, 0, 1);
+  const scale = lerp(p1.scale, p2.scale, t);
+  if (scale <= 0) return;
+  const fade = nearAlpha(lerp(p1.cz, p2.cz, t)) * fogAlpha(seg);
+  if (fade <= .02) return;
+  const sx = lerp(p1.sx, p2.sx, t), sy = lerp(p1.sy, p2.sy, t);
+  const ww = a.worldW ? a.worldW() : (a.ww || RIDER_WW);
+  let destW = scale * ww * W / 2;
+  if (a.kind === 'car') destW = softFloor(destW, MIN_CAR_W * PX);
+  if (destW < .8) return;
+  const cx = sx + scale * a.x * ROAD_W * W / 2;
+  if (cx < -destW * 1.4 || cx > W + destW * 1.4) return;
+  const air = (a.air || 0) * scale * H * .5;
+  const bottomY = sy + air * 0 - air + (a.bob || 0) * PX + 1;
+  groundShadow(cx, sy + 1, destW * .74);
+
+  const k = destW / 100;
+  const ink = destW < 16 * PX ? 0 : 1.35 * PX / k;    // 小到一定程度就不描边了
+  ctx.save();
+  if (seg.clip < H - .5) { ctx.beginPath(); ctx.rect(0, 0, W, seg.clip); ctx.clip(); }
+  const al = Math.min(fade, a.alpha == null ? 1 : a.alpha);
+  if (al < 1) ctx.globalAlpha = al;
+  ctx.translate(cx, bottomY);
+  ctx.scale(k, k);
+  a.drawVec(ctx, ink);
+  ctx.restore();
+  a._sx = cx; a._sy = sy - air; a._sw = destW;         // 供打击特效定位
+  if (a.kind === 'rider' && !a.isPlayer && a.state === 'ride' && Game.state === 'race' && destW > 14 * PX) {
+    const dz = a.z - Player.z;
+    if (dz > -250 && dz < 3200 && Math.abs(a.x - Player.x) < 1.1) Tags.push({ a, x: cx, y: bottomY, w: destW, al });
+  }
+}
+
+/* ---------- 贴身对手头顶：名字、血条、出手前的感叹号 ----------
+   原来够不够得着、他还剩几口血、他是不是正要打你，全靠猜。 */
+const Tags = [];
+function renderTags() {
+  const f = Math.round(clamp(7.5 * PX, 9, 22));
+  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  ctx.font = '800 ' + f + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+  for (const t of Tags) {
+    const a = t.a, bw = clamp(t.w * .55, 26 * PX, 60 * PX), bh = Math.max(3, 3 * PX);
+    const top = t.y - t.w * 1.14, x0 = t.x - bw / 2;
+    ctx.globalAlpha = Math.max(.35, t.al);
+    const p = clamp(a.hp / a.maxHp, 0, 1);
+    ctx.fillStyle = 'rgba(0,0,0,.72)'; ctx.fillRect(x0 - 1.5, top - 1.5, bw + 3, bh + 3);
+    ctx.fillStyle = p < .3 ? '#e03c28' : p < .6 ? '#f8d038' : '#38c058';
+    ctx.fillRect(x0, top, bw * p, bh);
+    const nm = (a.boss ? '★' : '') + a.pal.nm + (a.wep ? ' · ' + WEPS[a.wep].nm : '');
+    ctx.fillStyle = '#000'; ctx.fillText(nm, t.x + 1, top - 2 * PX + 1);
+    ctx.fillStyle = a.isCop ? '#7ea8ff' : a.boss ? '#f8d038' : (a.wep ? '#f08820' : '#f4f0e4'); ctx.fillText(nm, t.x, top - 2 * PX);
+    if (a.windT > 0) warnMark(t.x, top - f - 15 * PX, 1, a.armorT > 0);
+  }
+  ctx.globalAlpha = 1;
+  Tags.length = 0;
+}
+/* 红底白色感叹号，一跳一跳的；hard 时外面多一圈黄，表示这一下打不断 */
+function warnMark(x, y, k, hard) {
+  const r = (7.5 + 1.8 * Math.sin(frameCount * .6)) * PX * k;
+  // 黄圈：这一下打不断，只能躲
+  if (hard) { ctx.beginPath(); ctx.arc(x, y, r + 4 * PX, 0, TAU); ctx.fillStyle = '#f8d038'; ctx.fill(); }
+  ctx.beginPath(); ctx.arc(x, y, r + 1.5 * PX, 0, TAU); ctx.fillStyle = '#000'; ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = '#e03c28'; ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(x - 1.3 * PX * k, y - r * .58, 2.6 * PX * k, r * .72);
+  ctx.fillRect(x - 1.3 * PX * k, y + r * .28, 2.6 * PX * k, 2.6 * PX * k);
+}
+
+/* ---------- 后视镜 ----------
+   身后的人看不见：挨的打里有四分之一以上来自身后。初代 Road Rash 仪表盘上就有后视镜。
+   这里在距离条下面放一块小镜子：近处在下、远处在上，左右跟路面一致。
+   正在蓄力要打你的人画成红圈；贴在身后正要打你的，另外在你车边上冒感叹号。 */
+const MIRROR_BACK = 5200;
+function renderMirror() {
+  if (Game.state !== 'race') return;
+  const P = Player, w = Math.min(W * .22, 132 * PX), h = 30 * PX;
+  const x0 = W / 2 - w / 2, y0 = H * .155;
+  ctx.globalAlpha = .9;
+  ctx.fillStyle = 'rgba(8,8,16,.55)'; ctx.strokeStyle = 'rgba(244,240,228,.35)'; ctx.lineWidth = Math.max(1, PX * .8);
+  ctx.beginPath(); ctx.moveTo(x0 + w * .30, y0); ctx.lineTo(x0 + w * .70, y0); ctx.lineTo(x0 + w, y0 + h); ctx.lineTo(x0, y0 + h); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(244,240,228,.6)';                         // 你自己：底边中间一个小三角
+  ctx.beginPath(); ctx.moveTo(W / 2, y0 + h - 5 * PX); ctx.lineTo(W / 2 - 3.5 * PX, y0 + h - .5 * PX); ctx.lineTo(W / 2 + 3.5 * PX, y0 + h - .5 * PX); ctx.closePath(); ctx.fill();
+  for (const r of allRiders()) {
+    if (r === P || r.state !== 'ride') continue;
+    const dz = P.z - r.z;
+    if (dz < 150 || dz > MIRROR_BACK) continue;
+    const t = dz / MIRROR_BACK;                                     // 0 近 → 1 远
+    const half = w * .5 * (1 - t * .62);
+    const x = W / 2 + clamp((r.x - P.x) / 1.3, -1, 1) * half * .9;
+    const y = y0 + h - 7 * PX - t * (h - 10 * PX);
+    const rad = (4.2 - 2 * t) * PX;
+    if (r.windT > 0) { ctx.beginPath(); ctx.arc(x, y, rad + 3 * PX, 0, TAU); ctx.fillStyle = (frameCount & 4) ? '#ff3020' : '#ffd0c0'; ctx.fill(); }
+    ctx.beginPath(); ctx.arc(x, y, rad, 0, TAU);
+    ctx.fillStyle = r.isCop ? ((frameCount % 16) < 8 ? '#4a68ff' : '#ff3020') : r.pal.j; ctx.fill();
+    ctx.lineWidth = Math.max(1, PX * (r.boss ? 1.8 : .9)); ctx.strokeStyle = r.boss ? '#f8d038' : '#000'; ctx.stroke();
+    // 贴在身后、头顶感叹号看不见的：在你车边上另外冒一个
+    if (dz >= 250 && dz < 1600 && r.windT > 0 && P._sx != null) warnMark(P._sx + sign(r.x - P.x || 1) * P._sw * .7, P._sy - P._sw * .75, .9);
+  }
+  ctx.globalAlpha = 1;
+}
+
+let frameCount = 0;
+
+function render() {
+  const theme = Road.theme, segs = Road.segs, N = segs.length;
+  const P = Player;
+
+  // 相机
+  const camZ = P.z - PLAYER_Z;
+  const baseSeg = segAt(camZ);
+  const basePct = ((camZ % SEG_LEN) + SEG_LEN) % SEG_LEN / SEG_LEN;
+  const pSeg = segAt(P.z);
+  const camY = roadY(pSeg, P.z) + CAM_H;
+
+  horizonY = H * .52;
+
+  ctx.save();
+  if (Cam.shakeT > 0) {
+    const s = Cam.shake * Cam.shakeT * Cam.shakeT * PX, p = Cam.shakeP;
+    ctx.translate(Math.sin(p * 37) * s, Math.sin(p * 23.5 + 1.1) * s);
+  }
+
+  renderSky(theme, baseSeg, camY);
+
+  // ---- 路面：由近及远，带遮挡裁剪；连续同色带并成一条路带一次画完 ----
+  let maxy = H, x = 0, dx = -(baseSeg.curve * basePct);
+  const camXw = Cam.x * ROAD_W;
+  let run = null;
+  const flushRun = () => { if (run) { if (run.pend) run.pts.push(run.pend); drawRun(run); run = null; } };
+  for (let n = 0; n < DRAW_DIST; n++) {
+    const seg = segs[(baseSeg.i + n) % N];
+    // 绕回赛道起点时，把相机 z 往前挪一整圈，几何本身不动
+    const cz = camZ - (seg.i < baseSeg.i ? Road.length : 0);
+    project(seg.p1, camXw - x,      camY, cz);
+    project(seg.p2, camXw - x - dx, camY, cz);
+    x += dx; dx += seg.curve;
+    const q = n / DRAW_DIST;
+    seg.fogI = Math.min(FOG_STEPS - 1, Math.round((1 - Math.exp(-theme.fogN * FOG_SCALE * q * q)) * (FOG_STEPS - 1)));
+    seg.clip = maxy;
+    if (seg.p1.cz <= camDepth || seg.p2.sy >= seg.p1.sy || seg.p2.sy >= maxy) { flushRun(); continue; }
+
+    // 一条明暗带占 RUMBLE_LEN 段。它在屏幕上不到 MERGE_PX 高时，交替就只剩闪烁，
+    // 这段之后一律走中间色（band=2）；顺带把远处几百段并进同一条路径里。
+    const band = (seg.p1.sy - seg.p2.sy) * RUMBLE_LEN < MERGE_PX * PX ? 2 : (seg.dark ? 0 : 1);
+    if (!run || run.band !== band || run.tun !== seg.tunnel || run.fogI !== seg.fogI) {
+      flushRun();
+      run = { band, tun: seg.tunnel, fogI: seg.fogI, pend: null,
+              pts: [edgeAt(seg, Math.min(seg.p1.sy, maxy))] };
+    }
+    // 远端一段只推进零点几个像素，逐段落点纯属浪费。攒着，等够半个像素（或者横向
+    // 跑开了，弯道上不能拿直线糊弄）再落一个点；剩下的尾巴在 flush 时补上。
+    const pt = { y: seg.p2.sy, cx: seg.p2.sx, w: seg.p2.sw }, tail = run.pts[run.pts.length - 1];
+    if (tail.y - pt.y > .5 || Math.abs(pt.cx - tail.cx) > 2) { run.pts.push(pt); run.pend = null; }
+    else run.pend = pt;
+
+    maxy = seg.p2.sy;
+    if (maxy < 0) { flushRun(); for (let k = n + 1; k < DRAW_DIST; k++) segs[(baseSeg.i + k) % N].clip = 0; break; }
+  }
+  flushRun();
+  if (theme.wall) renderWalls(baseSeg.i);
+
+  // ---- 精灵：由远及近 ----
+  for (let n = DRAW_DIST - 1; n >= 0; n--) {
+    const seg = segs[(baseSeg.i + n) % N];
+    const sl = seg.sprites;
+    for (let i = 0; i < sl.length; i++) renderScenery(seg, sl[i]);
+    const al = seg.actors;
+    for (let i = 0; i < al.length; i++) renderActor(seg, al[i]);
+  }
+
+  renderTags();
+  renderFx();
+  ctx.restore();
+  renderOverlay();
+  renderMirror();
+  frameCount++;
+}
+
+/* ---------- 打击 / 速度 / 伤害 等画面特效 ---------- */
+const Fx = { hits: [], sparks: [], texts: [] };
+function popText(x, y, txt, col) { Fx.texts.push({ x, y, txt, col: col || '#fff', t: 0 }); if (Fx.texts.length > 8) Fx.texts.shift(); }
+function addHit(x, y, big) { Fx.hits.push({ x, y, t: 0, big }); }
+function addSpark(x, y, n, col) { for (let i = 0; i < n; i++)
+  Fx.sparks.push({ x, y, vx: (Math.random() - .5) * 90 * PX, vy: (-Math.random() * 70 - 10) * PX, t: 0, col }); }
+
+function renderFx() {
+  for (const h of Fx.hits) {
+    const r = (h.big ? 13 : 8) * PX * (.4 + h.t * 5);
+    const a = clamp(1 - h.t * 5, 0, 1);
+    for (let i = 0; i < (h.big ? 8 : 6); i++) {
+      const ang = i * TAU / (h.big ? 8 : 6) + h.t * 4;
+      ctx.fillStyle = 'rgba(255,' + (200 + i * 6) + ',80,' + a + ')';
+      ctx.fillRect(h.x + Math.cos(ang) * r, h.y + Math.sin(ang) * r * .6, 2 * PX, 2 * PX);
+    }
+    if (h.t < .05) { ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fillRect(h.x - 3 * PX, h.y - 2 * PX, 6 * PX, 4 * PX); }
+  }
+  for (const s of Fx.sparks) {
+    ctx.fillStyle = s.col; ctx.fillRect(s.x, s.y, 1.4 * PX, 1.4 * PX);
+  }
+  if (Fx.texts.length) {
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '900 ' + Math.round(11 * PX) + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+    for (const f of Fx.texts) {
+      const a = clamp(1.4 - f.t * 1.6, 0, 1), y = f.y - f.t * 22 * PX;
+      ctx.globalAlpha = a;
+      ctx.fillStyle = '#000'; ctx.fillText(f.txt, f.x + 1.5 * PX, y + 1.5 * PX);
+      ctx.fillStyle = f.col;  ctx.fillText(f.txt, f.x, y);
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+function updateFx(dt) {
+  for (let i = Fx.hits.length - 1; i >= 0; i--) { Fx.hits[i].t += dt; if (Fx.hits[i].t > .22) Fx.hits.splice(i, 1); }
+  for (let i = Fx.texts.length - 1; i >= 0; i--) { Fx.texts[i].t += dt; if (Fx.texts[i].t > .9) Fx.texts.splice(i, 1); }
+  for (let i = Fx.sparks.length - 1; i >= 0; i--) {
+    const s = Fx.sparks[i]; s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 260 * PX * dt;
+    if (s.t > .5) Fx.sparks.splice(i, 1);
+  }
+  if (Cam.shakeT > 0) { Cam.shakeT = Math.max(0, Cam.shakeT - dt * 4.6); Cam.shakeP += dt; }
+  if (nitroFlash > 0) nitroFlash = Math.max(0, nitroFlash - dt * 2.5);
+  // 俯冲量渐变过去。硬切会让每一次轻微离地都甩一下画面
+  const dipT = Player.airTime > .10 ? -6 * PX : 0;
+  Cam.dip = approach(Cam.dip, dipT, 7, dt);
+}
+/* 新的抖动只在比现有残量更强时才接管，否则连续小碰撞会不断把相位重置成满幅 */
+function shake(amt) {
+  const cur = Cam.shake * Cam.shakeT;
+  if (amt <= cur) return;
+  Cam.shake = amt; Cam.shakeT = 1; Cam.shakeP = Math.random() * 10;
+}
+
+/* ---------- 天气 ----------
+   雨丝一条路径描完。每根的位置由序号散列出来、随时间往下落，不存状态，暂停时自然停住 */
+const Weather = { t: 0, bolt: 0, boltT: 6 };
+function updateWeather(dt) {
+  Weather.t += dt;
+  if (Weather.bolt > 0) Weather.bolt = Math.max(0, Weather.bolt - dt * 2.4);
+  if (!Road.theme || !Road.theme.rain) return;
+  Weather.boltT -= dt;
+  if (Weather.boltT <= 0) {
+    Weather.boltT = 5 + Math.random() * 9;
+    Weather.bolt = 1; flash = Math.max(flash, .1);
+    sfx('thunder', .55 + Math.random() * .45, .3 + Math.random() * 1.1);   // 光先到，雷声晚一点
+  }
+}
+function renderRain() {
+  const P = Player, sp = clamp(P.speed / P.maxSpeed, 0, 1), t = Weather.t;
+  const slant = .2 + Cam.look * .8 + (P.vx || 0) * .2;
+  ctx.strokeStyle = 'rgba(175,195,235,' + (.2 + Weather.bolt * .3).toFixed(3) + ')';
+  ctx.lineWidth = Math.max(1, PX * .7);
+  ctx.beginPath();
+  for (let i = 0; i < 130; i++) {
+    const a = (i * .6180339) % 1, b = (i * .7548776) % 1, c = (i * .5698403) % 1;
+    const y = ((b * H * 1.2 + t * H * (1.9 + c * 1.3)) % (H * 1.2)) - H * .1;
+    const x = ((a * W * 1.3 + t * W * slant * .45) % (W * 1.3)) - W * .15;
+    const len = (9 + c * 15) * PX * (1 + sp * .9);
+    ctx.moveTo(x, y); ctx.lineTo(x - slant * len * .6, y + len);
+  }
+  ctx.stroke();
+}
+
+/* 速度线 + 伤害暗角 + 闪白 */
+let flash = 0;
+function renderOverlay() {
+  const P = Player, sp = P.speed / P.maxSpeed;
+  if (sp > .55 && Game.state === 'race') {
+    const n = Math.round((sp - .55) * 26);
+    ctx.fillStyle = P.boostT > 0 ? 'rgba(170,230,255,' + (.16 + (sp - .55) * .3) + ')'
+                                 : 'rgba(255,255,255,' + (.08 + (sp - .55) * .3) + ')';
+    for (let i = 0; i < n; i++) {
+      const a = (i * 2.39996 + frameCount * .35) % TAU;
+      const r = H * (.30 + ((i * 7 + frameCount * 3) % 60) / 60 * .7);
+      const x = W / 2 + Math.cos(a) * r * 1.5, y = horizonY + Math.sin(a) * r;
+      const len = (3 + (sp - .55) * 22) * PX;
+      ctx.fillRect(x, y, Math.cos(a) * len, 1.2 * PX);
+    }
+  }
+  const hp = P.hp / P.maxHp;
+  if (hp < .45 && Game.state !== 'pre') {
+    const a = (1 - hp / .45) * (.22 + .12 * Math.sin(frameCount * .18));
+    const g = ctx.createRadialGradient(W / 2, H / 2, H * .28, W / 2, H / 2, H * .78);
+    g.addColorStop(0, 'rgba(180,20,10,0)'); g.addColorStop(1, 'rgba(180,20,10,' + a.toFixed(3) + ')');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+  if (Road.theme && Road.theme.rain) renderRain();
+  if (Road.theme && Road.theme.night) {
+    const g = ctx.createRadialGradient(W / 2, H * .62, H * .3, W / 2, H * .62, H * .95);
+    g.addColorStop(0, 'rgba(0,0,10,0)'); g.addColorStop(1, 'rgba(0,0,12,.5)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+  if (P.boostT > 0 || nitroFlash > 0) {
+    const a = Math.min(.34, (P.boostT > 0 ? .16 + .05 * Math.sin(frameCount * .5) : 0) + nitroFlash * .5);
+    const g = ctx.createRadialGradient(W / 2, horizonY, H * .3, W / 2, horizonY, H * .9);
+    g.addColorStop(0, 'rgba(60,190,255,0)'); g.addColorStop(1, 'rgba(60,190,255,' + a.toFixed(3) + ')');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+  if (flash > 0) { ctx.fillStyle = 'rgba(255,255,255,' + flash.toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
+}
+/* ==========================================================================
+   13. 车与车手
+   ========================================================================== */
+const BIKES = [
+  { nm:'街车 250',   sub:'STREET 250',  price:0,     top:9600,  acc:.82, hand:1.06, arm:1.0 },
+  { nm:'仿赛 600',   sub:'RACER 600',   price:1200,  top:11200, acc:1.00, hand:.96, arm:1.0 },
+  { nm:'公升 1000',  sub:'LITRE 1000',  price:3600,  top:12900, acc:1.18, hand:.87, arm:1.08 },
+  { nm:'改装怪物',   sub:'THE BEAST',   price:9000,  top:14600, acc:1.42, hand:.79, arm:1.18 },
+  { nm:'超跑 1300',  sub:'HYPER 1300',  price:20000, top:16000, acc:1.62, hand:.74, arm:1.25 },
+];
+/* shove：打中之后把人往外顶多远（路宽的比例）；stun：僵直多久。
+   双节棍：出手最快，每一下轻，顶不动人 —— 打断蓄力最顺手。
+   撬棍：够得短、出手慢，但一下最疼、顶得最远，窄路上一棍就能把人抡到护栏上。 */
+const WEPS = [
+  { nm:'徒手',   reach:.30, dmg:14, cd:.32, snd:'kick',    shove:.17, stun:.34 },
+  { nm:'木棍',   reach:.44, dmg:24, cd:.42, snd:'club',    shove:.17, stun:.34 },
+  { nm:'铁链',   reach:.56, dmg:32, cd:.50, snd:'chain',   shove:.17, stun:.34 },
+  { nm:'双节棍', reach:.40, dmg:17, cd:.24, snd:'nunchuk', shove:.10, stun:.30 },
+  { nm:'撬棍',   reach:.38, dmg:38, cd:.58, snd:'bar',     shove:.30, stun:.52 },
+];
+
+function makeRider(pal) {
+  return {
+    kind:'rider', pal,
+    z:0, x:0, speed:0, maxSpeed:11000, acc:1, hand:1, arm:1,
+    hp:100, maxHp:100, wep:0, wepUses:0,
+    lean:0, steer:0, atkT:0, atkSide:0, atkCd:0, stun:0, hitFlash:0, windT:0, windSide:0, armorT:0, guardT:0,
+    nitro:0, boostT:0, draftT:0, wallT:0, slideT:0, slideDir:0,
+    y:0, vy:0, airTime:0, lastGroundY:0, air:0, bob:0,
+    state:'ride', downT:0, runT:0, runFrame:0, alpha:1,
+    rank:1, done:false, doneT:0, brake:false,
+    worldW() { return this.state === 'down' ? 470
+             : (this.state === 'run' || this.state === 'remount') ? 190 : RIDER_WW; },
+    drawVec(g, ink) {
+      if (this.state === 'down') { drawTumble(g, this.pal, (this.downT * 1.6) % 1, ink); return; }
+      if (this.state === 'run')  { drawRunner(g, this.pal, 1 + (Math.floor(this.runFrame) % 2), ink); return; }
+      if (this.state === 'remount') { drawRunner(g, this.pal, 0, ink); return; }
+      drawRider(g, this.pal, {
+        tilt: this.lean, wep: this.wep, brake: this.brake,
+        atk: this.atkT > 0 ? this.atkSide : 0,
+        wind: this.windT > 0 ? this.windSide : 0,
+        nitro: this.boostT > 0,
+        hit: this.hitFlash > 0 && ((frameCount >> 1) & 1) === 0,
+        cop: this.isCop, flash: (frameCount % 16) < 8,
+      }, ink);
+    },
+  };
+}
+
+const Player = makeRider(PLAYER_PAL);
+Player.isPlayer = true;
+const Rivals = [];
+let Cop = null;
+const Traffic = [];
+const Pickups = [];
+let PlayerWreck = null;
+
+/* ==========================================================================
+   14. 玩家物理
+   ========================================================================== */
+const GRAV = 13000;            // 调到「缓坡贴地、急坡起飞」的临界之下
+const OFFROAD_MAX = .58;       // 冲出路面后的最高速度比例
+
+function riderGravity(r, dt) {
+  const seg = segAt(r.z), gy = roadY(seg, r.z);
+  r.vy -= GRAV * (r.airTime > .32 ? 3.4 : 1) * dt;   // 起跳干脆，滞空不拖沓
+  r.y += r.vy * dt;
+  if (r.y <= gy) {
+    if (r.airTime > .14) onLand(r);
+    r.y = gy; r.vy = (gy - r.lastGroundY) / Math.max(dt, .001); r.airTime = 0;
+  } else r.airTime += dt;
+  r.lastGroundY = gy;
+  r.air = (r.y - gy) / 900;                      // 给渲染用的抬升量
+  return seg;
+}
+function onLand(r) {
+  // 起伏路上一秒能弹好几次，小跳给小反馈，否则画面一路在震
+  if (r !== Player) return;
+  const hard = clamp((r.airTime - .14) / .45, 0, 1);
+  shake(1.1 + hard * 3.2);
+  if (hard > .12) sfx('land');
+  r.speed *= 1 - .05 * hard;
+}
+
+/* 相机往弯里转一点。
+   直视正前方时，急弯的路面横着滑出屏幕的位置只有 44 段（满速 0.6 秒）—— 对向车
+   等于是从画面外冒出来的，而横穿整条路要 0.9~1.2 秒，怎么打都来不及。
+   取前方一段路的平均曲率，把整幅画面朝弯里平移。平移量跟深度无关，所以是"转头
+   看"而不是"把弯掰直"：路还是那么弯，只是弯心留在了画面里。
+   代价是车会往弯外滑一点，LOOK_MAX 就是这个滑动的上限（屏宽的百分比）。 */
+const LOOK_AHEAD = 60, LOOK_GAIN = .045, LOOK_MAX = .22;
+// 相机横跟的速率，和它允许的横滑上限（路宽的比例）。
+// CAM_SLIDE 一头是画面上车能左右滑多远，一头是反打要几帧才见效（相机得先滑过
+// 这段距离才反向）：.05 两帧但偏钉，.08 三帧、滑感在，再大就重新有延迟感了。
+const CAM_RATE = 11, CAM_SLIDE = .08;
+function updateLook(dt) {
+  const segs = Road.segs, base = segAt(Player.z).i;
+  let c = 0;
+  for (let k = 0; k < LOOK_AHEAD; k++) c += segs[(base + k) % segs.length].curve;
+  const want = clamp(c / LOOK_AHEAD * LOOK_GAIN, -LOOK_MAX, LOOK_MAX);
+  // 慢一点跟，免得连续 S 弯里画面左右甩
+  Cam.look = approach(Cam.look, want, 3.2, dt);
+}
+
+function updatePlayer(dt) {
+  const P = Player;
+  const seg = riderGravity(P, dt);
+  const sp = P.speed / P.maxSpeed;
+  P.vx = 0;
+
+  if (P.state === 'ride') {
+    // 油门 / 刹车 / 氮气
+    if (P.boostT > 0) { P.boostT = Math.max(0, P.boostT - dt); P.speed += BOOST_ACC * dt; }
+    else if (Input.gas) { if (sp < 1) P.speed += P.acc * 5200 * dt * (1 - sp * .55); }
+    else P.speed -= 2600 * dt;
+    const T = Road.theme, wet = T.grip || 1;
+    if (Input.brake) { P.speed -= 9000 * wet * dt; P.brake = true; P.boostT = 0; } else P.brake = false;
+    updateDraft(dt);
+    if (P.stun > 0) { P.speed -= 3000 * dt; P.stun -= dt; }
+
+    /* 转向：速度越高越迟钝，空中不能转。
+       高速端原来太钝：满速横穿整条路要 1.18 秒，而急弯里对向车最快 0.5 秒就到
+       跟前 —— 看见了也躲不掉。放缓了一次仍嫌肉，这轮再动两处：
+       一是高速端几乎不再衰减（1.85 - sp*.12），二是把手感的死区——按下到
+       打满舵的那段斜坡——从 14 提到 26，反打（推反方向）时 60，基本是瞬间回中。
+       满速一次变道 0.42s → 0.28s，横穿整条路 0.88s → 0.61s。 */
+    // 空中几乎转不了；雨天路滑整体打折；压上油污、积水那一下基本失控
+    const grip = (P.airTime > 0 ? .12 : 1) * wet * (P.slideT > 0 ? SLIDE_GRIP : 1);
+    const steerPow = P.hand * (1.85 - sp * .12) * grip;
+    const dir = Input.right - Input.left;            // 键盘 ±1，触屏摇杆是 -1..1 的模拟量
+    // 反打远快于同向起舵：躲车基本都是"正往左走，突然要往右"，慢在这一下最难受
+    P.steer = approach(P.steer, dir, dir * P.steer < 0 ? 60 : 26, dt);
+    // vx 单独存一份给相机做前馈（见 update() 末尾）。只算"我想往哪打"的那部分，
+    // 离心力不算 —— 弯里镜头该往弯里转（Cam.look 的事），不该被甩出去的分量带跑。
+    P.vx = P.steer * steerPow * (.40 + sp * .88);
+    P.x += P.vx * dt;
+
+    if (P.slideT > 0) {                               // 打滑：往压上去那一刻的方向横着溜，越到后面越稳
+      P.slideT -= dt;
+      P.x += P.slideDir * SLIDE_DRIFT * sp * Math.min(1, P.slideT * 1.6) * dt;
+    }
+    // 离心力：过弯被甩向外侧（路滑甩得更狠）
+    P.x -= seg.curve * .00060 * sp * sp * dt * 60 * (2 - wet);
+
+    // 护墙：出不了路，但贴上去要掉速掉血
+    const wl = T.wall, lim = wl ? wl.x - WALL_GAP : 0;
+    if (wl && Math.abs(P.x) > lim) {
+      const s = sign(P.x);
+      P.x = s * lim;
+      if (P.wallT <= 0 && sp > .25) {                 // 撞上去的那一下
+        P.hp -= 3 + 9 * sp; P.speed *= .92; P.steer *= .2;
+        shake(2.5 + 3 * sp); sfx('wall'); updateHpHud();
+      }
+      P.wallT = .3;
+      P.speed -= (900 + 3000 * sp) * dt; P.hp -= 4 * sp * dt;
+      if (frameCount % 5 === 0 && P._sx != null) addSpark(P._sx + s * P._sw * .42, P._sy - P._sw * .1, 3, '#ffd070');
+      if (P.hp <= 0) wipeout(P, '撞烂在护栏上');
+    } else if (P.wallT > 0) P.wallT -= dt;
+
+    // 出界：草地/泥地拖速度
+    if (Math.abs(P.x) > 1) {
+      const over = Math.abs(P.x) - 1;
+      P.speed = Math.min(P.speed, P.maxSpeed * OFFROAD_MAX);
+      P.speed -= over * 9000 * dt;
+      if (P.speed > 2000 && frameCount % 10 === 0) { shake(1.6); }
+      if (Math.abs(P.x) > 1.9) { P.x = sign(P.x) * 1.9; wipeout(P, '撞出赛道'); }
+    }
+    P.lean = approach(P.lean, clamp(P.steer * .8 + seg.curve * .09 * sp, -1, 1), 13, dt);
+
+  } else if (P.state === 'down') {
+    P.downT += dt;
+    P.speed = approach(P.speed, 0, 3.4, dt);
+    if (P.downT > 1.15) { P.state = 'run'; P.runFrame = 0; P.runT = 0; }
+
+  } else if (P.state === 'run') {
+    // 徒步追车：车在前面停着，跑过去骑上。
+    // 人会自己朝车跑（谁会朝反方向找自己的车），按键只是微调左右躲来车。
+    P.speed = 1500; P.runT += dt;
+    const dir = Input.right - Input.left;
+    if (PlayerWreck) P.x = approach(P.x, PlayerWreck.x, 2.2, dt);
+    P.x = clamp(P.x + dir * .7 * dt, -1.4, 1.4);
+    P.runFrame += dt * 9;
+    if (PlayerWreck) {
+      const dz = PlayerWreck.z - P.z, dx = PlayerWreck.x - P.x;
+      // 窗口放宽，再加一道保险：跑过头或跑太久都直接算够着了，
+      // 不然一旦越过车就再也回不去，这一场就废在路上了
+      if ((dz < 800 && dz > -1600 && Math.abs(dx) < .4) || P.runT > 6) {
+        P.state = 'remount'; P.remT = 0; sfx('start');
+      }
+    } else { P.state = 'remount'; P.remT = 0; }
+  } else if (P.state === 'remount') {
+    P.remT += dt; P.speed = 1500;
+    if (P.remT > .55) {
+      P.state = 'ride'; P.hp = Math.max(P.hp, P.maxHp * Diff().remount);
+      if (PlayerWreck) { P.x = PlayerWreck.x; P.z = PlayerWreck.z; PlayerWreck = null; }
+      P.speed = 2600; P.stun = 0;
+    }
+  }
+
+  // 氮气期间可以冲过车的极速；烧完之后慢慢回落，不是一下被掐回去
+  const cap = P.maxSpeed * (P.boostT > 0 ? BOOST_TOP : 1);
+  if (P.speed > cap) P.speed = approach(P.speed, cap, P.boostT > 0 ? 20 : 1.5, dt);
+  P.speed = Math.max(0, P.speed);
+  P.z += P.speed * dt;
+  P.bob = P.state === 'ride' ? Math.sin(frameCount * .9) * (sp > .3 ? 1 : 0) : 0;
+  if (P.atkT > 0) P.atkT -= dt;
+  if (P.atkCd > 0) P.atkCd -= dt;
+  if (P.hitFlash > 0) P.hitFlash -= dt;
+  if (P.guardT > 0) P.guardT -= dt;
+}
+
+/* ---------- 氮气 ----------
+   原来"冒险"没有任何回报：擦着来车过去、贴着对手的尾流、把人踹下车，都不会让你更快。
+   现在这些都往氮气槽里充，槽满三格，一格烧 BOOST_T 秒、能冲过车的极速。
+   战斗和竞速从此互相喂：打得好 → 有氮气 → 追得上 → 又贴得上人。 */
+const NITRO_MAX = 100, NITRO_COST = 33;
+const BOOST_T = 1.3, BOOST_TOP = 1.22, BOOST_ACC = 7000;
+const NEAR_BAND = .11;               // 离车身这么近擦过去算"擦车"
+let nitroFlash = 0;
+function addNitro(n, label) {
+  const P = Player;
+  if (P.state !== 'ride' || Game.state !== 'race') return;
+  const before = P.nitro;
+  P.nitro = Math.min(NITRO_MAX, P.nitro + n);
+  if (label) popText(P._sx != null ? P._sx : W / 2, (P._sy != null ? P._sy : H * .8) - (P._sw || 60) * .9, label, '#7ee8ff');
+  if (Math.floor(before / NITRO_COST) < Math.floor(P.nitro / NITRO_COST)) sfx('charge');
+}
+function fireNitro() {
+  const P = Player;
+  if (P.state !== 'ride' || P.nitro < NITRO_COST || P.boostT > BOOST_T * 1.5) return false;
+  P.nitro -= NITRO_COST; P.boostT += BOOST_T; P.brake = false;
+  sfx('nitro'); shake(2.4); nitroFlash = .4;
+  return true;
+}
+/* 尾流：贴在对手正后方一段距离，氮气慢慢涨 */
+function updateDraft(dt) {
+  const P = Player;
+  let behind = false;
+  if (P.speed > P.maxSpeed * .6) {
+    for (const r of allRiders()) {
+      if (r === P || r.state !== 'ride') continue;
+      const dz = r.z - P.z;
+      if (dz > 250 && dz < 2400 && Math.abs(r.x - P.x) < .12) { behind = true; break; }
+    }
+  }
+  if (behind) {
+    P.draftT += dt;
+    if (P.draftT > .35) addNitro(16 * dt, P.draftT - dt <= .35 ? '尾流' : null);
+  } else P.draftT = 0;
+}
+
+/* ==========================================================================
+   15. 摔车 / 被捕
+   ========================================================================== */
+const CATCH_T = 12;
+function wipeout(r, why) {
+  if (r.state !== 'ride') return;
+  r.state = 'down'; r.downT = 0; r.hp = 0; r.atkT = 0; r.windT = 0;
+  if (r === Player) {
+    sfx('crash'); shake(9); flash = .55; r.boostT = 0; r.draftT = 0;
+    // 车往前滑一段停下
+    PlayerWreck = { kind:'wreck', z: r.z + 2400 + r.speed * .22, x: clamp(r.x * .7, -.9, .9),
+                    ww: 640, air:0, bob:0, drawVec: (g, ink) => drawWreck(g, PLAYER_PAL, ink) };
+    Game.crashes++;
+    Game.catchT = CATCH_T;                         // 摔车之后的这段时间里，落后的对手可以大步追上来
+    toast(why || '摔了！', true);
+  }
+  if (r.wep > 0) { dropWeapon(r); r.wep = 0; if (r === Player) updateWepHud(); }
+}
+function dropWeapon(r) {
+  Pickups.push({ kind:'pick', z: r.z - 300, x: clamp(r.x, -.9, .9), wep: r.wep, t:0, ww: 300,
+                 air:0, bob:0, drawVec(g, ink) { drawPickup(g, this.wep, ink); } });
+}
+
+/* ==========================================================================
+   16. 踹人
+   ========================================================================== */
+function allRiders() {
+  const a = [Player];
+  for (const r of Rivals) a.push(r);
+  if (Cop) a.push(Cop);
+  return a;
+}
+function doAttack(att, side) {
+  if (att.state !== 'ride' || att.atkCd > 0 || att.stun > 0) return;
+  const w = WEPS[att.wep];
+  att.atkT = .26; att.atkSide = side; att.atkCd = w.cd;
+  if (att === Player) sfx(w.snd);
+  let landed = false;
+  for (const o of allRiders()) {
+    if (o === att || o.state !== 'ride') continue;
+    const dz = o.z - att.z;
+    if (dz > 900 || dz < -700) continue;
+    const dx = o.x - att.x;
+    if (sign(dx) !== side || Math.abs(dx) > w.reach * att.arm) continue;
+    hitRider(o, w.dmg * (att === Player ? 1 : .82), side, att);
+    landed = true;
+  }
+  if (!landed && att === Player) sfx('whiff');
+}
+/* 前摇。原来对手出脚那一帧就扣你的血，看得见也没用 —— 只能跟他比谁按得快。
+   现在对手先抬手/收腿蓄一下（头上冒红色感叹号、有一声吸气），
+   这段时间里你可以：闪开到他够不着的地方，让他打空；或者先下手，把他打断。 */
+const WIND_RIVAL = [.46, .44, .41, .38, .36, .35, .34, .33];     // 按赛道：越往后越短（再乘难度的 wind）
+const WIND_COP = .36;
+function startWindup(r, side, t) {
+  r.windT = Math.max(.26, t * Diff().wind); r.windSide = side;
+  if (Game.state === 'race' && Math.abs(r.z - Player.z) < 3000) sfx('windup');
+}
+function tickWindup(r, dt) {
+  if (r.windT <= 0) return;
+  r.windT -= dt;
+  if (r.windT <= 0) { r.windT = 0; doAttack(r, r.windSide); }
+}
+/* 两道保护，免得狂按踹人就能把人一直按在地上打：
+   - GUARD_T：僵直过一次之后，这么久之内再挨打只掉血、不僵直。不然每 0.32 秒一脚、
+     每脚僵直 0.34 秒，对手连蓄力都开始不了。
+   - ARMOR_T：被打断过一次之后，这么久之内蓄力打不断（感叹号外面一圈黄）。
+     他下一下你只能躲 —— 前摇是"给你反应的时间"，不是"他的死穴"。 */
+const GUARD_T = .9, ARMOR_T = 1.6;
+function hitRider(o, dmg, side, att) {
+  const armored = o.armorT > 0 && !o.isPlayer;
+  const broke = o.windT > 0 && !armored;         // 蓄力中挨打：动作被打断，伤害加成
+  if (broke) { o.windT = 0; dmg *= 1.5; o.armorT = ARMOR_T; }
+  o.hp -= dmg; o.hitFlash = .28;
+  // 保护期内挨打只掉血：不僵直，也几乎不被顶开 —— 否则每一脚都把人踹出他自己的出手距离
+  const staggered = broke || !(o.guardT > 0);
+  const w = WEPS[att ? att.wep : 0] || WEPS[0];
+  if (broke) { o.stun = .7; o.guardT = .7 + GUARD_T; }
+  else if (staggered) { o.stun = w.stun; o.guardT = w.stun + GUARD_T; }
+  if (staggered) { o.x += side * w.shove; o.speed *= .93; } else o.x += side * .03;
+  // 被一下顶到护墙上：额外掉一截血、僵直更久。窄路上把人往墙上顶，比一下一下磨他快得多
+  const wl = Road.theme && Road.theme.wall;
+  let slam = false;
+  if (wl && staggered && Math.abs(o.x) > wl.x - WALL_GAP) {
+    o.x = sign(o.x) * (wl.x - WALL_GAP); slam = true;
+    o.hp -= WALL_SLAM; o.stun = Math.max(o.stun, .6); o.speed *= .86;
+  }
+  const px = o._sx != null ? o._sx : W / 2, py = o._sy != null ? o._sy - 12 : H * .6;
+  addHit(px, py, dmg > 14);
+  addSpark(px, py, 5, '#ffe090');
+  if (att === Player) {
+    shake(dmg > 14 ? 6 : 4); freeze(dmg > 14 ? .085 : .055); sfx('hit');
+    Game.hits++;
+    if (broke) popText(px, py - 14 * PX, '打断！', '#ffe060');
+    if (slam) { popText(px, py - (broke ? 28 : 14) * PX, '撞墙！', '#ffb040'); sfx('wall'); }
+    addNitro((broke ? 12 : 4) + (slam ? 8 : 0));
+    if (o.hp <= 0) {
+      Game.takedowns++; addNitro(30, '撂倒 +氮气');
+      if (o.boss && !o.bountyPaid) {
+        o.bountyPaid = true; Game.bounty += o.boss.bounty;
+        toast('悬赏到手 ★' + o.pal.nm + ' +$' + Math.round(o.boss.bounty * Diff().pay)); sfx('bounty');
+      } else toast('干掉 ' + o.pal.nm + '！');
+      if (!o.isCop) shout(o, SAY_HURT, true);
+    }
+  }
+  if (o === Player) {
+    shake(6); freeze(.07); sfx('hurt'); flash = .22;
+    if (slam) sfx('wall');
+    if (att && att.isCop) toast('警棍！', true);
+    else if (att && o.hp <= 0) shout(att, att.pal.say && Math.random() < .5 ? att.pal.say : SAY_KO, true);
+  }
+  if (o.hp <= 0) wipeout(o, '被打下车');
+  if (o === Player) updateHpHud();
+}
+let freezeT = 0;
+function freeze(t) { freezeT = Math.max(freezeT, t); }
+const WALL_GAP = .08;              // 车身半宽：车心离墙这么近就算贴上了
+const WALL_SLAM = 16;              // 被顶到墙上额外掉的血
+/* 喊话：头顶冒一行字。普通的一句之后要隔几秒，force（被打下车那一下）不等 */
+function shout(r, lines, force) {
+  if (!lines || !lines.length || Game.state !== 'race' || r._sx == null || Math.abs(r.z - Player.z) > 3200) return;
+  if (!force && Game.tauntCd > 0) return;
+  Game.tauntCd = 4.5;
+  popText(r._sx, r._sy - r._sw * 1.45, lines[(Math.random() * lines.length) | 0], r.boss ? '#f8d038' : '#ffc8a0');
+}
+
+/* ==========================================================================
+   17. 对手 AI
+   ========================================================================== */
+/* 每条街对手的基准极速（实际再乘 .95~1.06）。
+   原来是一条直线 9100 + diff*3700，跟车行的价格台阶对不上：就算场场第一、
+   钱全砸在车上，第三场的仿赛和第五场的公升也比一半以上的对手慢。
+   现在按「每场进前二、每次买得起就换车」那条进度配：那台车顶多慢过一个人。 */
+/* 后三条街接着往上涨，但涨得比前五条缓：第六场按「场场第二」的进度刚好换得起改装怪物 */
+const RIVAL_TOP = [9100, 9500, 10500, 11700, 12300, 12700, 13400, 13900];
+/* 悬赏：第五场和最后一场各有一个头目，占掉发车最前面那个位置。
+   血厚、手里有家伙、车比同场的人快一截；亲手把他打下车才给赏金（再乘难度的 pay） */
+const BOSSES = {
+  4: { pal:{ j:'#2a2a30', j2:'#141418', h:'#c02020', b:'#b01818', nm:'刀疤', say:['骨头挺硬啊', '这条街姓刀'] },
+       spd:1.03, hp:1.9, wep:4, aggr:.95, skill:1.0, bounty:400 },
+  7: { pal:{ j:'#18141c', j2:'#0a080c', h:'#f0c030', b:'#d0a020', nm:'阎王', say:['阎王要你三更死', '下辈子再跑吧'] },
+       spd:1.05, hp:2.3, wep:2, aggr:1.15, skill:1.1, bounty:1000 },
+};
+/* 对手手里拿什么：前两条街只有棍子和铁链，往后才有双节棍、撬棍。只吃一个随机数，
+   免得改了这里就把整场对手的其余属性都洗一遍 */
+function rivalWeapon(rng, t) {
+  const u = rng();
+  if (t < 2) return u < .5 ? 1 : 2;
+  if (t < 4) return u < .38 ? 1 : u < .76 ? 2 : 3;
+  return u < .28 ? 1 : u < .56 ? 2 : u < .78 ? 3 : 4;
+}
+function spawnRivals(trackIdx) {
+  Rivals.length = 0;
+  const rng = makeRng(9001 + trackIdx * 31), D = Diff();
+  const diff = Math.min(1, trackIdx / 4);          // 前五条街原来的那条难度线
+  const late = Math.max(0, trackIdx - 4) / 3;      // 后三条街在上面再加一点
+  const baseHp = (72 + diff * 46 + late * 24) * D.hp;
+  /* 难度给的额外车速从第一场的 0 爬到第四场才给满：头一场谁都只有白送的街车，
+     一上来就比大半对手慢，那不是难，是车速墙 */
+  const spd = 1 + (D.spd - 1) * Math.min(1, trackIdx / 3);
+  for (let i = 0; i < 7; i++) {
+    const r = makeRider(RIDER_PAL[i]);
+    r.maxSpeed = RIVAL_TOP[trackIdx] * spd * (.95 + rng() * .11);   // 对齐当场该有的车
+    r.acc = .9 + rng() * .3; r.hand = 1; r.arm = 1;
+    r.maxHp = r.hp = Math.round(baseHp);
+    r.wep = rng() < Math.min(.92, (.12 + diff * .40 + late * .16) * D.wep) ? rivalWeapon(rng, trackIdx) : 0;
+    r.aggr = (.22 + diff * .55 + late * .12 + rng() * .25) * D.aggr;      // 主动出手的意愿
+    r.skill = Math.min(1.25, (.45 + diff * .4 + late * .1 + rng() * .2) * D.skill);   // 走线与避险能力
+    r.laneT = 0; r.wantX = (rng() * 1.5 - .75);
+    r.z = 800 + i * 420 + rng() * 200;
+    r.x = (i % 2 ? 1 : -1) * (.18 + (i >> 1) * .22);
+    r.speed = 3000; r.dzWas = r.z - Player.z;
+    Rivals.push(r);
+  }
+  const B = BOSSES[trackIdx];
+  if (B) {
+    const r = Rivals[6];                              // 发车位最靠前的那个
+    r.pal = B.pal; r.boss = B;
+    r.maxSpeed = RIVAL_TOP[trackIdx] * spd * B.spd;
+    r.maxHp = r.hp = Math.round(baseHp * B.hp);
+    r.wep = B.wep; r.aggr = B.aggr * D.aggr; r.skill = Math.min(1.25, B.skill * D.skill);
+  }
+}
+function updateRival(r, dt, i) {
+  const seg = riderGravity(r, dt);
+  if (r.state === 'down') {
+    r.downT += dt; r.speed = approach(r.speed, 0, 3, dt);
+    r.z += r.speed * dt;
+    if (r.downT > 2.6) {                             // 爬起来接着跑
+      r.state = 'ride'; r.hp = r.maxHp * .6; r.speed = 2400; r.x = clamp(r.x, -.8, .8); r.stun = 0;
+    }
+    return;
+  }
+  if (r.stun > 0) r.stun -= dt;
+  if (r.atkT > 0) r.atkT -= dt;
+  if (r.atkCd > 0) r.atkCd -= dt;
+  if (r.hitFlash > 0) r.hitFlash -= dt;
+  if (r.armorT > 0) r.armorT -= dt;
+  if (r.guardT > 0) r.guardT -= dt;
+  if (Game.state === 'race') tickWindup(r, dt); else r.windT = 0;
+
+  /* 目标速度：领先太多的收一点，别让玩家摔一次就再也看不见人。
+     落后的追赶原来是无条件的 ×1.14 —— 骑得好也拉不开，攒氮气冲出去几秒就被
+     拉回来。现在只在玩家刚摔过车（Game.catchT）时才给大追赶，平时只给一点点，
+     让"骑得好"真的能换来领先。 */
+  const dzP = r.z - Player.z;
+  let want = r.maxSpeed;
+  if (dzP < -6000) want *= Game.catchT > 0 ? Diff().catchUp : 1.03;
+  else if (dzP > 9000) want *= .90;
+  if (Math.abs(r.x) > 1) want *= OFFROAD_MAX;
+  r.speed = approach(r.speed, want, 1.1 * r.acc, dt);
+  if (r.stun > 0) r.speed -= 2600 * dt;
+
+  // 走线：定期挑一条车道，顺带躲开车流和路障
+  r.laneT -= dt;
+  if (r.laneT <= 0) { r.laneT = .8 + Math.random() * 1.2; r.wantX = (Math.random() * 1.5 - .75) * r.skill; }
+  let avoid = 0;
+  for (const c of Traffic) {
+    const dz = c.z - r.z, look = 3000 + 6000 * r.skill;
+    if (dz > -900 && dz < look) {
+      const dx = c.x - r.x;
+      if (Math.abs(dx) < .38) avoid -= sign(dx || 1) * (dz < 400 ? 3.2 : (1 - dz / look) * 2.6);
+    }
+  }
+  // 路障：原来对手根本不碰路障，玩家眼看着他们从红白栏杆里穿过去。
+  // 现在他们也会撞，所以也得会躲 —— 看多远由 skill 决定，技术差的照样会翻
+  {
+    const segs = Road.segs, look = 1500 + 4500 * r.skill;
+    const i0 = Math.floor((r.z + 200) / SEG_LEN), i1 = Math.floor((r.z + look) / SEG_LEN);
+    for (let i = i0; i <= i1; i++) {
+      const sg = segs[((i % segs.length) + segs.length) % segs.length];
+      for (const it of sg.sprites) {
+        if (!it.hazard) continue;
+        const dx = it.off - r.x, hz = HAZ[it.sp.tag] || HAZ.cone;
+        if (Math.abs(dx) < hz.w + .13) avoid -= sign(dx || 1) * hz.dodge;
+      }
+    }
+  }
+  // 想打玩家：贴过去
+  const near = Math.abs(dzP) < 1400;
+  /* 贴过去的距离按自己的家伙定：拿棍子、铁链的站在你脚够不着、他够得着的地方出手，
+     你想打断他就得先凑近（或者自己也抢一根）。徒手的只能贴到脚边，蓄力时会被你先踹。 */
+  if (near && r.aggr > .3 && r.windT <= 0 && Math.abs(Player.x - r.x) > .12) {
+    r.wantX = lerp(r.wantX, Player.x + sign(r.x - Player.x || 1) * clamp(WEPS[r.wep].reach * .8, .22, .46), .5);
+  }
+  const tx = clamp(r.wantX + avoid, -.95, .95);
+  const d = clamp((tx - r.x) * 2.4, -1, 1);
+  r.steer = approach(r.steer, r.windT > 0 ? d * .35 : d, 9, dt);    // 蓄力时基本不追着你打方向
+  const T = Road.theme, wet = T.grip || 1;
+  r.x += r.steer * 1.25 * dt * (.4 + r.speed / r.maxSpeed * .8) * wet * (r.slideT > 0 ? SLIDE_GRIP : 1);
+  if (r.slideT > 0) { r.slideT -= dt; r.x += r.slideDir * SLIDE_DRIFT * (r.speed / r.maxSpeed) * Math.min(1, r.slideT * 1.6) * dt; }
+  r.x -= seg.curve * .00055 * (r.speed / r.maxSpeed) * (r.speed / r.maxSpeed) * dt * 60 * (1 - r.skill * .55) * (2 - wet);
+  if (T.wall) { const lim = T.wall.x - WALL_GAP; if (Math.abs(r.x) > lim) { r.x = sign(r.x) * lim; r.speed -= 1600 * dt; } }
+  else if (Math.abs(r.x) > 1.85) { r.x = sign(r.x) * 1.85; wipeout(r); }
+  // 撞车：躲不掉就跟你一样翻。技术好的容错高一点，但没人免疫
+  for (const c of Traffic) {
+    if (Math.abs(c.z - r.z) < 850 && Math.abs(c.x - r.x) < c.half + BIKE_HALF) {
+      if (c.oncoming) { wipeout(r); }
+      else { r.speed = Math.min(r.speed, c.speed + 1200); r.x += sign(r.x - c.x || 1) * 3.2 * dt; }
+      break;
+    }
+  }
+  r.lean = approach(r.lean, clamp(r.steer * .8 + seg.curve * .09, -1, 1), 9, dt);
+  if (hazardHit(r, r.z, r.z + r.speed * dt)) return;
+
+  // 从你身边超过去：偶尔回头喊一嗓子
+  if (Game.state === 'race' && r.dzWas < 0 && dzP >= 0 && Math.abs(r.x - Player.x) < .8 && Player.state === 'ride' && Math.random() < .35)
+    shout(r, r.pal.say && Math.random() < .6 ? r.pal.say : SAY_PASS);
+  r.dzWas = dzP;
+  // 出手（只在正式比赛里，标题页的背景演示不打人）
+  if (near && r.atkCd <= 0 && r.stun <= 0 && r.windT <= 0 && Player.state === 'ride' && Game.state === 'race') {
+    const dx = Player.x - r.x;
+    if (Math.abs(dx) < WEPS[r.wep].reach && Math.abs(dzP) < 700 && Math.random() < r.aggr * dt * 4.2)
+      startWindup(r, sign(dx) || 1, WIND_RIVAL[Game.track] || .4);
+  }
+  r.z += r.speed * dt;
+}
+
+/* 路面障碍一张表：w 多宽算压上、crash 高速撞上就摔、slow 撞上之后剩几成速度、hp 掉多少血、
+   slide 压上去打滑多久（油污、积水不会被撞掉，谁压上去谁滑）、dodge 对手看见了躲多狠 */
+const HAZ = {
+  barrier: { w:.13, crash:true, slow:.30, hp:12, snd:'cone', why:'撞上路障', dodge:2.6 },
+  rock:    { w:.14, crash:true, slow:.25, hp:16, snd:'rock', why:'撞上落石', dodge:2.8 },
+  cone:    { w:.13, slow:.74, hp:6, snd:'cone', dodge:1.4 },
+  oil:     { w:.18, slide:.8, drag:.93, snd:'skid', txt:'油污打滑！', dodge:1.2 },
+  puddle:  { w:.20, slide:.55, drag:.88, snd:'splash', txt:'积水打滑！', dodge:.9 },
+};
+const SLIDE_GRIP = .4, SLIDE_DRIFT = .5;     // 打滑时方向还剩几成、自己往外溜多快（路宽/秒，满速时）
+function startSlide(r, hz) {
+  r.slideT = hz.slide; r.slideDir = sign(r.steer) || (Math.random() < .5 ? -1 : 1);
+  r.speed *= hz.drag;
+  if (r === Player) {
+    sfx(hz.snd); shake(2.5);
+    popText(r._sx != null ? r._sx : W / 2, (r._sy != null ? r._sy : H * .8) - (r._sw || 60) * .9, hz.txt, '#ffe060');
+  }
+}
+/* 对手这一帧从 z0 走到 z1，扫一遍经过的路段看撞没撞上路障。摔了返回 true */
+function hazardHit(r, z0, z1) {
+  const segs = Road.segs;
+  for (let i = Math.floor(z0 / SEG_LEN); i <= Math.floor(z1 / SEG_LEN); i++) {
+    const sg = segs[i % segs.length];
+    if (!sg) continue;
+    for (const it of sg.sprites) {
+      if (!it.hazard) continue;
+      const hz = HAZ[it.sp.tag] || HAZ.cone;
+      if (Math.abs(it.off - r.x) >= hz.w) continue;
+      if (hz.slide) { if (r.slideT <= 0) startSlide(r, hz); continue; }
+      it.hazard = false;
+      if (hz.crash && r.speed > r.maxSpeed * BARRIER_SAFE) { r.z = z1; wipeout(r); return true; }
+      r.speed *= hz.slow;
+    }
+  }
+  return false;
+}
+
+/* ==========================================================================
+   18. 车流
+   ========================================================================== */
+function spawnTraffic(idx) {
+  Traffic.length = 0;
+  const t = Road.theme, rng = makeRng(4242 + idx * 97);
+  const n = Math.round(17 * t.cars * Diff().cars);
+  // 铺在 22 万单位的纵深上：满速时大约一秒半遇上一台
+  for (let i = 0; i < n; i++) addCar(rng, Player.z + 6000 + rng() * 220000, rng() < .42 * t.onc / t.cars);
+}
+function addCar(rng, z, oncoming) {
+  const spec = pickCarSpec(rng);
+  const c = {
+    kind:'car', z, oncoming, spec,
+    x: oncoming ? pick(rng, [-.72, -.30]) : pick(rng, [.28, .70]),
+    speed: oncoming ? -(3600 + rng() * 2400) : (2800 + rng() * 3200),
+    ww: spec.ww, half: spec.ww / (ROAD_W * 2) * .8, air:0, bob:0, honk:0,
+    drawVec(g, ink) { drawCar(g, this.spec, this.oncoming, ink, Road.theme.night); },
+  };
+  Traffic.push(c); return c;
+}
+function updateTraffic(dt) {
+  const t = Road.theme;
+  for (const c of Traffic) {
+    c.z += c.speed * dt;
+    const rel = c.z - Player.z;
+    if (rel < -8000 || rel > 240000) {                       // 回收再投
+      const ahead = Player.z + 60000 + Math.random() * 170000;
+      c.oncoming = Math.random() < .42 * t.onc / Math.max(.2, t.cars);
+      c.spec = pickCarSpec(Math.random);
+      c.ww = c.spec.ww; c.half = c.ww / (ROAD_W * 2) * .8;
+      c.speed = c.oncoming ? -(3600 + Math.random() * 2400) : (2800 + Math.random() * 3200);
+      c.x = c.oncoming ? (Math.random() < .5 ? -.72 : -.30) : (Math.random() < .5 ? .28 : .70);
+      c.z = ahead; c.touched = false; c.relPrev = null;
+    }
+    if (c.oncoming && rel > 3000 && rel < 26000 && c.honk <= 0 && Math.abs(c.x - Player.x) < .35) {
+      c.honk = 2.5; sfx('horn', clamp(1 - rel / 26000, .1, 1));
+    }
+    if (c.honk > 0) c.honk -= dt;
+  }
+}
+
+/* ==========================================================================
+   19. 警察
+   ========================================================================== */
+function maybeSpawnCop(dt) {
+  if (!Road.theme.cops || Cop || Game.copDone) return;
+  const prog = Player.z / Road.length;
+  if (prog > (Road.theme.copAt || .42) || Game.crashes >= 3) {
+    Cop = makeRider(COP_PAL);
+    Cop.isCop = true;
+    Cop.maxSpeed = Player.maxSpeed * Diff().copSpd;
+    Cop.maxHp = Cop.hp = 150; Cop.wep = 1; Cop.arm = 1.15;
+    Cop.z = Player.z - 9000; Cop.x = 0; Cop.speed = Player.speed;
+    Cop.grip = 0;
+    toast('警察！', true); sfx('siren');
+    Game.copDone = true;
+  }
+}
+const COP_GRIP = 4;              // 被贴住这么多秒才算被拷上
+function updateCop(dt) {
+  const c = Cop; if (!c) return;
+  riderGravity(c, dt);
+  if (c.stun > 0) c.stun -= dt;
+  if (c.atkT > 0) c.atkT -= dt;
+  if (c.atkCd > 0) c.atkCd -= dt;
+  if (c.hitFlash > 0) c.hitFlash -= dt;
+  if (c.armorT > 0) c.armorT -= dt;
+  if (c.guardT > 0) c.guardT -= dt;
+  if (Game.state === 'race') tickWindup(c, dt); else c.windT = 0;
+  if (c.state === 'down') {
+    c.downT += dt; c.speed = approach(c.speed, 0, 3, dt); c.z += c.speed * dt;
+    if (c.downT > 4.5) { c.state = 'ride'; c.hp = c.maxHp * .7; c.speed = 3000; c.z = Player.z - 12000; }
+    c.grip = Math.max(0, c.grip - dt * 2);
+    return;
+  }
+  const dz = Player.z - c.z;
+  let want = c.maxSpeed * (dz > 3000 ? 1.10 : dz < -2000 ? .86 : 1);
+  if (c.stun > 0) want *= .6;
+  c.speed = approach(c.speed, want, 1.4, dt);
+  // 横向跟得比你慢一点点 —— 连续变线甩得开，但只够甩开一下
+  let dodge = 0;
+  for (const car of Traffic) {                       // 警察是老手，会提前让开
+    const dz2 = car.z - c.z;
+    if (dz2 > -900 && dz2 < 9000 && Math.abs(car.x - c.x) < .38)
+      dodge -= sign(car.x - c.x || 1) * (dz2 < 400 ? 3.2 : (1 - dz2 / 9000) * 2.4);
+  }
+  const d = clamp((Player.x - c.x) * 2.2 + dodge, -1, 1);
+  c.steer = approach(c.steer, d, 5.5, dt);
+  c.x += c.steer * .82 * dt * (c.stun > 0 ? .3 : 1);
+  c.x = clamp(c.x, -1.1, 1.1);
+  c.lean = approach(c.lean, clamp(c.steer * .8, -1, 1), 9, dt);
+  c.z += c.speed * dt;
+
+  // 贴住玩家就开始拷人
+  const close = Math.abs(dz) < 1600 && Math.abs(Player.x - c.x) < .34
+                && Player.state === 'ride' && c.stun <= 0;
+  const gripMax = COP_GRIP * Diff().copGrip;
+  c.grip = clamp(c.grip + (close ? dt : -dt * 2.2), 0, gripMax);
+  copHud(c.grip / gripMax, close);
+  if (close && c.atkCd <= 0 && c.windT <= 0 && c.stun <= 0 && Math.random() < .9 * dt * 3)
+    startWindup(c, sign(Player.x - c.x) || 1, WIND_COP);
+  if (c.grip >= gripMax) busted();
+
+  // 警察也要看路：撞上车流一样翻
+  for (const car of Traffic) {
+    if (car.oncoming && Math.abs(car.z - c.z) < 900 && Math.abs(car.x - c.x) < car.half + BIKE_HALF) {
+      wipeout(c); c.grip = 0; break;
+    }
+  }
+}
+
+/* ==========================================================================
+   20. 碰撞
+   ========================================================================== */
+const BIKE_HALF = .075;
+const BARRIER_SAFE = .35;          // 低于这个速度比例撞上路障只是被顶住，不摔
+function checkCollisions(dt) {
+  const P = Player;
+  if (P.state !== 'ride') return;
+  const zPrev = P.zPrev != null ? Math.min(P.zPrev, P.z) : P.z;
+
+  // 车流
+  for (const c of Traffic) {
+    const gap = c.half + BIKE_HALF, adx = Math.abs(c.x - P.x);
+    // 擦车：这一帧刚从身边超过去，而且贴得够近、没真蹭上
+    const relNow = c.z - P.z, relWas = c.relPrev;
+    c.relPrev = relNow;
+    if (relWas > 0 && relNow <= 0 && !c.touched && adx > gap && adx < gap + NEAR_BAND && P.speed > P.maxSpeed * .55)
+      addNitro(c.oncoming ? 16 : 10, c.oncoming ? '擦过来车 +氮气' : '擦车 +氮气');
+    if (adx > gap) continue;
+    c.touched = true;
+    const rel = c.z - P.z;
+    const overlap = Math.abs(rel) < 900;
+    if (!overlap) continue;
+    if (c.oncoming) { wipeout(P, '迎头撞上！'); return; }
+    const closing = P.speed - c.speed;
+    if (closing > 4200) { wipeout(P, '追尾'); return; }
+    // 低速蹭车：掉血掉速，同时被狠狠顶开 —— 不能让人黏在车尾出不来
+    P.speed = Math.min(P.speed, c.speed + 1200);
+    P.x += sign(P.x - c.x || 1) * 3.6 * dt;
+    P.hp -= 9 * dt; shake(2.4);
+    if (frameCount % 8 === 0) { addSpark(W / 2, H * .72, 3, '#ffd070'); sfx('scrape'); }
+    if (P.hp <= 0) wipeout(P, '被撞爆');
+    updateHpHud();
+  }
+  // 路障：把这一帧走过的每一段都扫一遍。只查当前段的话，掉帧时会直接穿过去
+  const i0 = Math.floor(zPrev / SEG_LEN), i1 = Math.floor(P.z / SEG_LEN);
+  for (let i = i0; i <= i1; i++) {
+    const seg = Road.segs[i % Road.segs.length];
+    if (!seg) continue;
+    for (const it of seg.sprites) {
+      if (!it.hazard) continue;
+      const hz = HAZ[it.sp.tag] || HAZ.cone;
+      if (Math.abs(it.off - P.x) >= hz.w) continue;
+      if (hz.slide) { if (P.slideT <= 0) startSlide(P, hz); continue; }
+      // 慢速蹭上去不至于摔：原来 30km/h 碰一下也是整个人飞出去
+      if (hz.crash && P.speed > P.maxSpeed * BARRIER_SAFE) { wipeout(P, hz.why); return; }
+      P.speed *= hz.slow; P.hp -= hz.hp; shake(hz.crash ? 5 : 4); sfx(hz.snd); it.hazard = false;
+      addSpark(W / 2, H * .78, hz.crash ? 10 : 8, '#f0a030'); updateHpHud();
+      if (P.hp <= 0) { wipeout(P, hz.why || '撞烂了'); return; }
+    }
+  }
+  // 捡武器
+  for (let i = Pickups.length - 1; i >= 0; i--) {
+    const p = Pickups[i];
+    if (Math.abs(p.z - P.z) < 1100 && Math.abs(p.x - P.x) < .16) {
+      P.wep = p.wep; Pickups.splice(i, 1);
+      toast('捡到' + WEPS[P.wep].nm + '！'); sfx('pickup'); updateWepHud();
+    }
+  }
+  // 骑手互撞：贴太近会互相顶开
+  for (const r of Rivals) {
+    if (r.state !== 'ride') continue;
+    if (Math.abs(r.z - P.z) < 700 && Math.abs(r.x - P.x) < BIKE_HALF * 2.1) {
+      const d = sign(P.x - r.x || 1);
+      P.x += d * 1.1 * dt; r.x -= d * 1.1 * dt;
+      P.speed *= (1 - .5 * dt); r.speed *= (1 - .5 * dt);
+    }
+  }
+}
+/* ==========================================================================
+   21. 比赛流程
+   ========================================================================== */
+const emptyBest = () => DIFFS.map(() => new Array(TRACK_N).fill(null));
+const Game = {
+  state:'title',            // title | shop | pre | race | down | over | results | busted
+  track:0, money:0, bike:0, owned:[true, false, false, false, false],
+  time:0, pre:0, crashes:0, hits:0, takedowns:0, copDone:false, catchT:0, bounty:0, tauntCd:0,
+  order:[], paused:false, muted:false,
+  diff:1, unlocked:2, careerMin:1,   // 当前难度 / 解锁到第几档 / 这一轮生涯里跑过的最低难度
+  best:null,                         // best[难度][赛道]
+};
+
+/* ---------- 难度档 ----------
+   老手 = 原来那套数值，一个字没动。其余三档围着它伸缩：
+   spd 对手极速  aggr 出手意愿  wind 蓄力时长  hp 对手血量  wep 带家伙的概率  skill 躲车走线
+   cars 车流密度  copSpd 警察比你快多少  copGrip 被贴住多久才算被捕  pay 奖金倍率
+   pass 前几名过关  catchUp 你摔车后落后的对手追多狠  remount 重新上车时回到几成血 */
+const DIFFS = [
+  { nm:'新手', sub:'ROOKIE', tip:'对手慢一截、下手轻、蓄力长；前四名就能过关，奖金打八折',
+    spd:.94, aggr:.6, wind:1.3, hp:.8, wep:.6, skill:.85, cars:.8, copSpd:.98, copGrip:1.5, pay:.8, pass:4, catchUp:1.07, remount:.6 },
+  { nm:'老手', sub:'RIDER', tip:'原汁原味：前三名过关',
+    spd:1, aggr:1, wind:1, hp:1, wep:1, skill:1, cars:1, copSpd:1.02, copGrip:1, pay:1, pass:3, catchUp:1.14, remount:.45 },
+  { nm:'疯子', sub:'MANIAC', tip:'对手快 3.5%、更凶更耐打、蓄力更短，车流更密；奖金 ×1.3',
+    spd:1.035, aggr:1.35, wind:.85, hp:1.2, wep:1.4, skill:1.12, cars:1.15, copSpd:1.04, copGrip:.8, pay:1.3, pass:3, catchUp:1.16, remount:.4 },
+  { nm:'亡命', sub:'OUTLAW', tip:'对手快 6.5%，几乎人手一件家伙；只有前两名能过关；奖金 ×1.6',
+    spd:1.065, aggr:1.7, wind:.74, hp:1.4, wep:1.8, skill:1.2, cars:1.3, copSpd:1.06, copGrip:.65, pay:1.6, pass:2, catchUp:1.18, remount:.35, lock:true },
+];
+const Diff = () => DIFFS[Game.diff] || DIFFS[1];
+Game.best = emptyBest();
+/* 名次奖：只有冲在前面才拿得到大头。
+   第二、三名原来给得太少：每场都拿第二的人，第二场只能骑着起步车去跟一群
+   比他快的人跑。现在按「每场都进前二」的进度，每一场都买得起不比多数对手慢的车；
+   每场只拿第三的，中途要多跑一两场攒钱 —— 慢一点，但不会卡死。 */
+const PRIZE = [ [1500,950,600,180,120,80,40,0], [2200,1400,900,260,170,110,60,0],
+                [3000,1900,1200,360,240,160,80,0], [3800,2400,1500,460,300,200,100,0],
+                [5000,3300,1900,600,400,260,130,0], [6000,3700,2300,720,480,310,160,0],
+                [7000,4300,2700,840,560,360,180,0], [8200,5100,3200,1000,660,420,210,0] ];
+const KO_PAY = 90;                 // 每撂倒一个人
+/* 完赛费：只要过线就有，跟名次无关。
+   没有这一档的时候，第一场跑砸就等于出局 —— 前四之外一分钱没有，换不了车，
+   换不了车就永远跑不进前四，后面每一场都是 $0。那不是难，是死角。
+   现在垫底也能拿一场的完赛费，跑三场就够换第二台车：输了只是慢，不是断。 */
+const FINISH_FEE = [380, 480, 600, 750, 900, 1050, 1200, 1400];
+
+/* 存档：钱、车、进度、最佳成绩、静音。原来刷新一下（或者 Safari 回收后台标签页）就全没了。
+   localStorage 可能被禁用或抛异常，全部包在 try 里，读不到就当新游戏。 */
+/* v2：八条街、五台车、难度档，最佳成绩按难度分开记。v1 的档读进来当「老手」接着玩 */
+const SAVE_KEY = 'roadRash.save.v2', SAVE_V1 = 'roadRash.save.v1';
+function saveGame() {
+  try {
+    window.localStorage.setItem(SAVE_KEY, JSON.stringify({
+      v: 2, money: Game.money, bike: Game.bike, owned: Game.owned, track: Game.track, best: Game.best, muted: Game.muted,
+      diff: Game.diff, unlocked: Game.unlocked, careerMin: Game.careerMin }));
+  } catch (e) {}
+}
+function loadSave() {
+  try {
+    let d = JSON.parse(window.localStorage.getItem(SAVE_KEY) || 'null');
+    if (!d || d.v !== 2) {
+      const old = JSON.parse(window.localStorage.getItem(SAVE_V1) || 'null');
+      if (!old || old.v !== 1) return false;
+      d = Object.assign({}, old, { diff: 1, unlocked: 2, careerMin: 1, best: [null, old.best, null, null] });
+    }
+    const num = v => Number.isFinite(v) ? v : null;
+    const owned = BIKES.map((_, i) => i === 0 || !!(d.owned && d.owned[i]));
+    Game.money = Number.isFinite(d.money) ? Math.max(0, Math.floor(d.money)) : 0;
+    Game.owned = owned;
+    Game.bike = owned[d.bike] ? d.bike | 0 : 0;
+    Game.track = clamp(d.track | 0, 0, TRACK_N - 1);
+    Game.unlocked = clamp(d.unlocked | 0, 2, DIFFS.length - 1);
+    Game.diff = clamp(Number.isFinite(d.diff) ? d.diff | 0 : 1, 0, Game.unlocked);
+    Game.careerMin = clamp(Number.isFinite(d.careerMin) ? d.careerMin | 0 : Game.diff, 0, DIFFS.length - 1);
+    Game.best = DIFFS.map((_, k) => new Array(TRACK_N).fill(null).map((_, i) => num(d.best && d.best[k] && d.best[k][i])));
+    Game.muted = !!d.muted;
+    return true;
+  } catch (e) { return false; }
+}
+/* 开一轮新生涯：钱、车、进度清零，最佳成绩和解锁保留 */
+function newCareer(diff) {
+  Game.money = 0; Game.bike = 0; Game.owned = BIKES.map((_, i) => i === 0); Game.track = 0;
+  Game.diff = clamp(diff, 0, Game.unlocked); Game.careerMin = Game.diff;
+  saveGame();
+}
+function hasProgress() { return Game.money > 0 || Game.track > 0 || Game.owned.some((o, i) => i > 0 && o); }
+const bestOf = t => Game.best[Game.diff][t];
+
+const $ = id => document.getElementById(id);
+const hudEl = $('hud'), sheetEl = $('sheet'), cardEl = $('cardBody'), toastEl = $('toast');
+
+function toast(txt, warn) {
+  toastEl.textContent = txt;
+  toastEl.className = warn ? 'warn' : '';
+  void toastEl.offsetWidth;                       // 重启动画
+  toastEl.classList.add('show');
+  if (warn) toastEl.classList.add('warn');
+}
+function updateHpHud() {
+  const f = $('dmgFill'), p = clamp(Player.hp / Player.maxHp, 0, 1);
+  f.style.width = (p * 100).toFixed(1) + '%';
+  f.className = p < .3 ? 'low' : p < .6 ? 'mid' : '';
+}
+function updateWepHud() {
+  const e = $('wep');
+  e.textContent = WEPS[Player.wep].nm;
+  e.className = Player.wep ? '' : 'none';
+}
+function copHud(t, on) {
+  const b = $('copBar');
+  b.style.opacity = t > .02 ? String(clamp(t + .2, 0, 1)) : '0';
+  b.classList.toggle('on', !!on);
+}
+
+function computeRank() {
+  const all = [Player, ...Rivals];
+  all.sort((a, b) => (b.done ? 1e12 - b.doneT : b.z) - (a.done ? 1e12 - a.doneT : a.z));
+  for (let i = 0; i < all.length; i++) all[i].rank = i + 1;
+  return all;
+}
+
+function resetPlayerForRace() {
+  const B = BIKES[Game.bike], P = Player;
+  P.maxSpeed = B.top; P.acc = B.acc; P.hand = B.hand; P.arm = B.arm;
+  P.maxHp = 100; P.hp = 100; P.wep = 0;
+  P.z = 0; P.x = 0; P.speed = 0; P.y = 0; P.vy = 0; P.lastGroundY = 0; P.airTime = 0; P.air = 0;
+  P.state = 'ride'; P.lean = 0; P.steer = 0; P.atkT = 0; P.atkCd = 0; P.stun = 0; P.hitFlash = 0;
+  P.done = false; P.doneT = 0; P.rank = 8; P.brake = false; P.downT = 0;
+  P.nitro = NITRO_COST; P.boostT = 0; P.draftT = 0; P.windT = 0;   // 开局给一格，让人一上来就知道有这东西
+  P.wallT = 0; P.slideT = 0; P.guardT = 0; P.armorT = 0;
+  PlayerWreck = null; Pickups.length = 0;
+  Cam.x = 0; Cam.shakeT = 0; Cam.look = 0;
+}
+
+function startRace(idx) {
+  Game.track = idx; Game.time = 0; Game.crashes = 0; Game.hits = 0;
+  Game.takedowns = 0; Game.copDone = false; Game.catchT = 0; Game.bounty = 0; Game.tauntCd = 0; Cop = null;
+  Game.careerMin = Math.min(Game.careerMin, Game.diff);
+  Weather.bolt = 0; Weather.boltT = 4 + Math.random() * 4;
+  buildTrack(idx); prepFog();
+  Road.bgX = 0;
+  Road.starRng = new Float32Array(92);
+  { const r = makeRng(77 + idx); for (let i = 0; i < 92; i++) Road.starRng[i] = r(); }
+  Road.finishZ = (Road.segs.length - 60) * SEG_LEN;
+  resetPlayerForRace();
+  spawnRivals(idx);
+  spawnTraffic(idx);
+  Fx.hits.length = 0; Fx.sparks.length = 0; Fx.texts.length = 0;
+  $('trackName').textContent = Road.name;
+  updateHpHud(); updateWepHud(); copHud(0, false);
+  hudEl.classList.remove('off');
+  hideSheet();
+  Game.state = 'pre'; Game.pre = 4.2;
+  musicSet('race');
+}
+function restartRace() { if (Game.state === 'race' || Game.state === 'down') startRace(Game.track); }
+
+function finishRace() {
+  Player.done = true; Player.doneT = Game.time;
+  const all = computeRank();
+  const place = Player.rank;
+  const prize = racePay(place);
+  Game.money += prize;
+  const prev = bestOf(Game.track);
+  const record = prev == null || Game.time < prev;
+  if (record) Game.best[Game.diff][Game.track] = Game.time;
+  // 疯子（或更难）全程通关：解锁亡命
+  if (place <= Diff().pass && Game.track === TRACK_N - 1 && Game.careerMin >= 2 && Game.unlocked < 3) { Game.unlocked = 3; Game.justUnlocked = true; }
+  saveGame();
+  Game.state = 'results';
+  copHud(0, false);
+  musicSet('menu');
+  sfx(place <= 3 ? 'win' : 'lose');
+  showResults(place, prize, all, record && prev != null);
+}
+/* 这一场拿多少钱：完赛费 + 名次奖 + 撂倒 + 悬赏，整体乘难度倍率，取整到十位 */
+function racePay(place) {
+  const t = Game.track;
+  return Math.round((FINISH_FEE[t] + PRIZE[t][place - 1] + Game.takedowns * KO_PAY + Game.bounty) * Diff().pay / 10) * 10;
+}
+function busted() {
+  if (Game.state !== 'race') return;
+  Game.state = 'busted';
+  Player.state = 'down'; Player.downT = 0;
+  sfx('bust'); musicSet('menu'); shake(8);
+  hudEl.classList.add('off');
+  showSheet(
+    '<h1>被 逮 了</h1><div class="sub">BUSTED</div>' +
+    '<p>警察把你按在护栏上，这一场作废。</p>' +
+    '<p>下次看见警灯就变道甩开 —— 或者一棍把他抡下去。</p>' +
+    '<div class="btn" data-act="retry">再 来 一 次</div>' +
+    '<div class="btn alt" data-act="shop">回 车 行</div>', null);
+}
+
+/* ==========================================================================
+   22. 面板
+   ========================================================================== */
+let sheetAction = null;
+function showSheet(html, onConfirm, cls) {
+  cardEl.innerHTML = html;
+  cardEl.className = 'card' + (cls ? ' ' + cls : '');
+  sheetEl.classList.remove('off');
+  sheetAction = onConfirm || null;
+  cardEl.querySelectorAll('[data-act]').forEach(el => {
+    el.addEventListener('click', e => { e.stopPropagation(); audioUnlock(); doAct(el.dataset.act, el.dataset.arg); });
+  });
+}
+function hideSheet() { sheetEl.classList.add('off'); sheetAction = null; }
+function sheetConfirm() {
+  if (sheetEl.classList.contains('off')) return;
+  const b = cardEl.querySelector('[data-default]') || cardEl.querySelector('[data-act]');
+  if (b) doAct(b.dataset.act, b.dataset.arg);
+}
+function doAct(act, arg) {
+  if (act === 'resume') { if (Game.paused) togglePause(); }
+  else if (act === 'start') { if (hasProgress()) showShop(); else showDiffPick(false); }
+  else if (act === 'race') { startRace(Game.track); }
+  else if (act === 'retry') { Game.paused = false; musicDuck(false); startRace(Game.track); }
+  else if (act === 'shop') { showShop(); }
+  else if (act === 'next') { Game.track = Math.min(TRACK_N - 1, Game.track + 1); saveGame(); showShop(); }
+  else if (act === 'diff') { const d = +arg; if (d <= Game.unlocked && d !== Game.diff) { Game.diff = d; saveGame(); sfx('pickup'); showShop(); } }
+  else if (act === 'pickdiff') { const d = +arg; if (d <= Game.unlocked) { newCareer(d); sfx('buy'); showShop(); } }
+  else if (act === 'buy') { buyBike(+arg); }
+  else if (act === 'sel') { if (Game.owned[+arg]) { Game.bike = +arg; saveGame(); sfx('pickup'); showShop(); } }
+  else if (act === 'title') { showTitle(); }
+  else if (act === 'newgame') { showDiffPick(hasProgress()); }
+  else if (act === 'mute') { toggleMute(); if (Game.paused) showPause(); }
+  else if (act === 'quit') { Game.paused = false; musicDuck(false); showShop(); }
+}
+
+function showTitle() {
+  Game.state = 'title';
+  hudEl.classList.add('off');
+  musicSet('menu');
+  const kb = TOUCH
+    ? '<div>左下圆形摇杆：往哪边推就往哪边转</div><div>油门自动给，按刹车才松</div>' +
+      '<div>◀踹 / 踹▶：打左边 / 右边</div><div>氮气：撂倒、打断、擦车、贴尾流来充</div>'
+    : '<div><kbd>↑</kbd>油门　<kbd>↓</kbd>刹车</div><div><kbd>←</kbd><kbd>→</kbd>变向</div>' +
+      '<div><kbd>A</kbd>打左边　<kbd>D</kbd>打右边</div><div><kbd>空格</kbd>氮气</div>' +
+      '<div><kbd>P</kbd>暂停　<kbd>R</kbd>重来　<kbd>M</kbd>静音</div>';
+  const go = hasProgress()
+    ? '<div class="btn" data-act="start">继 续 · 第 ' + (Game.track + 1) + ' 场 · ' + Diff().nm + ' · $' + Game.money + '</div>' +
+      '<div class="btn alt" data-act="newgame">新 游 戏</div>'
+    : '<div class="btn" data-act="start">开 始</div>';
+  showSheet(
+    '<h1>暴力摩托</h1><div class="sub">ROAD&nbsp;&nbsp;RASH</div>' +
+    '<p>' + TRACK_N + ' 条街，七个对手，一条不讲理的规矩：<b style="color:#f8d038">谁先到谁拿钱</b>。</p>' +
+    '<p>贴上去踹他，抢他的棍子，把他挤到对向车道去。<br>' +
+    '被打光血你会被甩出车外 —— 那就<b style="color:#e03c28">跑回去，重新骑上</b>。</p>' +
+    '<div class="keys">' + kb + '</div>' + go +
+    (TOUCH ? '' : '<div class="go">按 ENTER 开始</div>'));
+}
+
+/* 选难度：新游戏、第一次进车行、通关之后都走这里。warn=true 表示手上有进度，要先说清楚会清空什么 */
+function showDiffPick(warn) {
+  let cards = '';
+  DIFFS.forEach((D, i) => {
+    const lock = i > Game.unlocked;
+    cards += '<div class="dcard d' + i + (lock ? ' lock' : '') + (i === Game.diff ? ' sel' : '') + '"' +
+      (lock ? '' : ' data-act="pickdiff" data-arg="' + i + '"') + (i === Game.diff && !lock ? ' data-default="1"' : '') + '>' +
+      '<div class="nm">' + (lock ? '🔒 ' : '') + D.nm + '<small>' + D.sub + '</small></div>' +
+      '<div class="st">' + (lock ? '疯子或更难的难度下跑完全部 ' + TRACK_N + ' 条街解锁' : D.tip) + '</div></div>';
+  });
+  showSheet('<h2>选 难 度</h2><div class="sub">DIFFICULTY</div>' +
+    (warn ? '<p>开新一轮：钱、车和进度清零；最佳成绩按难度分开保留。</p>' : '<p>车行里随时能换档；最佳成绩按难度分开记。</p>') +
+    '<div class="dpick">' + cards + '</div>' +
+    (warn ? '<div class="btn alt" data-act="title">取 消</div>' : ''));
+}
+
+function bikePreview(i) {
+  const pal = { j:PLAYER_PAL.j, j2:PLAYER_PAL.j2, h:PLAYER_PAL.h,
+                b:['#2038a0','#c02828','#20a070','#f0a020','#9030c0'][i] };
+  const S = 3, { c, g } = mkCanvas(112 * S / 2, 100 * S / 2);
+  g.save();
+  g.translate(c.width / 2, c.height - 3);
+  g.scale(S / 2, S / 2);
+  drawRider(g, pal, { tilt: 0 }, 1.4 / (S / 2));
+  g.restore();
+  return c;
+}
+function showShop() {
+  Game.state = 'shop';
+  hudEl.classList.add('off');
+  musicSet('menu');
+  const t = THEMES[TRACK_KEYS[Game.track]], B = BOSSES[Game.track], D = Diff();
+  let rows = '';
+  for (let i = 0; i < BIKES.length; i++) {
+    const B = BIKES[i], own = Game.owned[i], sel = Game.bike === i;
+    const can = Game.money >= B.price;
+    const cls = 'bike' + (own ? ' own' : can ? '' : ' cant') + (sel ? ' sel' : '');
+    const act = own ? 'sel' : (can ? 'buy' : 'none');
+    rows += '<div class="' + cls + '" data-act="' + act + '" data-arg="' + i + '">' +
+      '<canvas data-bike="' + i + '"></canvas><div><div class="nm">' + B.nm + (sel ? ' ◀' : '') + '</div>' +
+      '<div class="st">极速 ' + Math.round(B.top / 60) + '<span class="more"> · 加速 ' + B.acc.toFixed(2) +
+      ' · 操控 ' + B.hand.toFixed(2) + '</span></div></div>' +
+      '<div class="pr' + (own ? ' own' : '') + '">' + (own ? (sel ? '使用中' : '已拥有') : '$' + B.price) + '</div></div>';
+  }
+  let diffs = '';
+  DIFFS.forEach((d, i) => {
+    const lock = i > Game.unlocked;
+    diffs += '<div class="dbtn d' + i + (i === Game.diff ? ' sel' : '') + (lock ? ' lock' : '') + '"' +
+      (lock ? '' : ' data-act="diff" data-arg="' + i + '"') + '>' + (lock ? '🔒' : '') + d.nm + '</div>';
+  });
+  showSheet(
+    '<h2>车 行</h2><div class="sub">GARAGE</div>' +
+    '<div class="money">$ ' + Game.money + '</div>' +
+    '<div class="shop">' + rows + '</div>' +
+    '<div class="diffRow"><span class="lbl">难度</span>' + diffs + '</div>' +
+    '<p style="margin-top:8px">下一场 &nbsp;<b style="color:#f08820;font-size:1.25em">第 ' + (Game.track + 1) + ' / ' + TRACK_N + ' 场 · ' + t.name + '</b>' +
+    '<br><span style="color:#c8c8dc">' + t.feat + (t.cops ? ' · 有警察' : '') +
+    (B ? ' · <b style="color:#f8d038">悬赏 ★' + B.pal.nm + ' $' + Math.round(B.bounty * D.pay) + '</b>' : '') + '</span>' +
+    '<br><span style="color:#8a8aa8">' + t.sub + ' · ' + D.nm + ' 前 ' + D.pass + ' 名过关' +
+    (bestOf(Game.track) != null ? ' · 最佳 ' + fmtTime(bestOf(Game.track)) : '') + '</span></p>' +
+    '<div class="btn" data-act="race" data-default="1">上 路</div>' +
+    '<div class="btn alt" data-act="title">标 题</div>', null, 'wide');
+  // 车行里那几张预览图
+  cardEl.querySelectorAll('canvas[data-bike]').forEach(cv => {
+    const src = bikePreview(+cv.dataset.bike);
+    cv.width = src.width; cv.height = src.height;
+    cv.getContext('2d').drawImage(src, 0, 0);
+  });
+}
+
+function buyBike(i) {
+  const B = BIKES[i];
+  if (Game.owned[i] || Game.money < B.price) { sfx('whiff'); return; }
+  Game.money -= B.price; Game.owned[i] = true; Game.bike = i;
+  saveGame(); sfx('buy'); showShop();
+}
+
+function fmtTime(t) {
+  const m = Math.floor(t / 60), s = t - m * 60;
+  return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1);
+}
+function showResults(place, prize, all, record) {
+  hudEl.classList.add('off');
+  let rows = '';
+  all.forEach((r, i) => {
+    const me = r === Player;
+    rows += '<tr class="' + (me ? 'me' : '') + '"><td class="n">' + (i + 1) + '</td>' +
+      '<td>' + (me ? '你' : (r.boss ? '★' : '') + r.pal.nm) + '</td>' +
+      '<td class="n">' + (r.done ? fmtTime(r.doneT) : (r.state === 'down' ? '摔了' : '未完赛')) + '</td></tr>';
+  });
+  const D = Diff(), pass = place <= D.pass;
+  const last = Game.track === TRACK_N - 1;
+  const CN = ['', '一', '二', '三', '四'];
+  const detail = '完赛费 $' + FINISH_FEE[Game.track] +
+    (Game.takedowns ? ' · 撂倒 ' + Game.takedowns + ' 人 $' + Game.takedowns * KO_PAY : '') +
+    (Game.bounty ? ' · 悬赏 $' + Game.bounty : '') + (D.pay !== 1 ? ' · ' + D.nm + ' ×' + D.pay : '');
+  let btn, head, note;
+  if (pass && last) {
+    head = '<h1>全 场 通 吃</h1><div class="sub">CHAMPION · ' + D.sub + '</div>';
+    note = '<p>' + TRACK_N + ' 条街全跑下来了（' + D.nm + '）。这城里没人再敢跟你并排。</p>' +
+      (Game.justUnlocked ? '<p><b style="color:#e03c28">亡命难度已解锁</b> —— 只有前两名能过关。</p>' : '');
+    Game.justUnlocked = false;
+    btn = '<div class="btn" data-act="newgame" data-default="1">换 个 难 度 再 来</div>';
+  } else if (pass) {
+    head = '<h2>第 ' + place + ' 名 · 过 关</h2><div class="sub">QUALIFIED</div>';
+    note = '<p>拿到奖金 <b style="color:#38c058">$' + prize + '</b>（含' + detail + '）</p>';
+    btn = '<div class="btn" data-act="next">下 一 场</div>';
+  } else {
+    head = '<h2 style="color:#e03c28">第 ' + place + ' 名 · 没 进 前 ' + CN[D.pass] + '</h2><div class="sub">FAILED</div>';
+    note = '<p>前' + CN[D.pass] + '名才有资格上下一条街。这场拿到 <b style="color:#38c058">$' + prize + '</b>' +
+           '（' + detail + '），够的话去车行换台车再来。</p>';
+    btn = '<div class="btn" data-act="retry">再 跑 一 次</div><div class="btn alt" data-act="shop">车 行</div>';
+  }
+  showSheet(head + note +
+    '<table class="res">' + rows + '</table>' +
+    '<p style="color:#8a8aa8;font-size:.92em">' + D.nm + '　用时 ' + fmtTime(Game.time) +
+    (record ? ' <b style="color:#f8d038">新纪录</b>' : '　最佳 ' + fmtTime(bestOf(Game.track))) +
+    '　命中 ' + Game.hits + '　摔车 ' + Game.crashes + '　总资产 $' + Game.money + '</p>' + btn);
+}
+
+function togglePause() {
+  if (Game.state !== 'race' && Game.state !== 'down') return;
+  Game.paused = !Game.paused;
+  if (Game.paused) { musicDuck(true); showPause(); }
+  else { hideSheet(); musicDuck(false); }
+}
+/* 原来暂停、重开、静音只有键盘能按，手机上一场开始就停不下来 */
+function showPause() {
+  showSheet('<h2>暂 停</h2><div class="sub">PAUSED</div>' +
+    (TOUCH ? '' : '<p>按 <kbd>P</kbd> 继续　<kbd>R</kbd> 重跑本场　<kbd>M</kbd> 静音</p>') +
+    '<div class="btn" data-act="resume">继 续</div>' +
+    '<div class="btn alt" data-act="retry">重 跑 本 场</div>' +
+    '<div class="btn alt" data-act="mute">' + (Game.muted ? '开 声 音' : '静 音') + '</div>' +
+    '<div class="btn alt" data-act="quit">回 车 行</div>');
+}
+// 切到别的 App、接电话、锁屏：比赛中自动暂停
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && !Game.paused && (Game.state === 'race' || Game.state === 'down')) togglePause();
+});
+function onResized() { /* 画布尺寸变了没有额外要做的，渲染每帧读 W/H */ }
+/* ==========================================================================
+   23. 声音 —— 全部 Web Audio 现场合成，仓库里没有一个音频文件
+   ========================================================================== */
+let AC = null, master = null, noiseBuf = null;
+let engA = [], engFilt = null, engGain = null, windSrc = null, windGain = null, windFilt = null;
+let musicGain = null, sfxGain = null, rainGain = null;
+
+function makeNoise(sec) {
+  const n = Math.floor(AC.sampleRate * sec), b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  return b;
+}
+function audioUnlock() {
+  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;
+  AC = new Ctx();
+  master = AC.createGain(); master.gain.value = Game.muted ? 0 : .85; master.connect(AC.destination);
+  musicGain = AC.createGain(); musicGain.gain.value = .30; musicGain.connect(master);
+  sfxGain   = AC.createGain(); sfxGain.gain.value = .85;  sfxGain.connect(master);
+  noiseBuf = makeNoise(2);
+
+  // 引擎：三只失谐锯齿波 + 一枚低通，转速直接映到频率
+  engGain = AC.createGain(); engGain.gain.value = 0; engGain.connect(master);
+  engFilt = AC.createBiquadFilter(); engFilt.type = 'lowpass';
+  engFilt.frequency.value = 700; engFilt.Q.value = 4; engFilt.connect(engGain);
+  for (const d of [0, 7, -5, 12]) {
+    const o = AC.createOscillator(); o.type = d === 12 ? 'square' : 'sawtooth';
+    o.frequency.value = 60; o.detune.value = d * 6;
+    const g = AC.createGain(); g.gain.value = d === 12 ? .18 : .34;
+    o.connect(g); g.connect(engFilt); o.start();
+    engA.push(o);
+  }
+  // 风噪
+  windSrc = AC.createBufferSource(); windSrc.buffer = noiseBuf; windSrc.loop = true;
+  windFilt = AC.createBiquadFilter(); windFilt.type = 'bandpass';
+  windFilt.frequency.value = 700; windFilt.Q.value = .7;
+  windGain = AC.createGain(); windGain.gain.value = 0;
+  windSrc.connect(windFilt); windFilt.connect(windGain); windGain.connect(master);
+  windSrc.start();
+  // 雨声：同一段噪声走高通，只在下雨的街开
+  const rainSrc = AC.createBufferSource(); rainSrc.buffer = noiseBuf; rainSrc.loop = true; rainSrc.playbackRate.value = .7;
+  const rainFilt = AC.createBiquadFilter(); rainFilt.type = 'highpass'; rainFilt.frequency.value = 2400;
+  rainGain = AC.createGain(); rainGain.gain.value = 0;
+  rainSrc.connect(rainFilt); rainFilt.connect(rainGain); rainGain.connect(master);
+  rainSrc.start();
+  musicNext = AC.currentTime + .05;
+}
+function toggleMute() {
+  Game.muted = !Game.muted;
+  if (master) master.gain.setTargetAtTime(Game.muted ? 0 : .85, AC.currentTime, .02);
+  toast(Game.muted ? '静音' : '开声');
+  saveGame();
+}
+function musicDuck(on) { if (musicGain) musicGain.gain.setTargetAtTime(on ? .06 : .30, AC.currentTime, .05); }
+
+/* 引擎随速度换挡：转速到顶就掉一截，跟真车一样一格一格往上爬 */
+const GEARS = 6;
+function updateEngine(dt) {
+  if (!AC) return;
+  const P = Player, on = (Game.state === 'race' || Game.state === 'pre' || Game.state === 'down');
+  rainGain.gain.setTargetAtTime(Road.theme && Road.theme.rain && Game.state !== 'title' ? (on ? .10 : .04) : 0, AC.currentTime, .3);
+  if (!on) { engGain.gain.setTargetAtTime(0, AC.currentTime, .08); windGain.gain.setTargetAtTime(0, AC.currentTime, .1); return; }
+  const sp = clamp(P.speed / P.maxSpeed, 0, 1);
+  const g = Game.gear - 1;
+  const rpm = clamp(sp * GEARS - g, 0, 1);
+  const idle = (Game.state === 'pre' && Input.gas) ? .55 : 0;
+  const base = 52 + (rpm * .82 + idle) * 118 + g * 5;
+  const t = AC.currentTime;
+  for (let i = 0; i < engA.length; i++)
+    engA[i].frequency.setTargetAtTime(base * (i === 3 ? 2 : 1), t, .035);
+  const boost = P.boostT > 0 ? 1 : 0;
+  engFilt.frequency.setTargetAtTime(420 + sp * 2400 + (Input.gas ? 500 : 0) + boost * 1400, t, .05);
+  engGain.gain.setTargetAtTime(.13 + sp * .12 + boost * .05, t, .06);
+  windGain.gain.setTargetAtTime(sp * sp * .17 + boost * .1, t, .12);
+  windFilt.frequency.setTargetAtTime(500 + sp * 1500, t, .12);
+}
+
+/* ---------- 一次性音效 ---------- */
+function env(node, t0, a, d, peak) {
+  const g = AC.createGain();
+  g.gain.setValueAtTime(0, t0);
+  g.gain.linearRampToValueAtTime(peak, t0 + a);
+  g.gain.exponentialRampToValueAtTime(.0001, t0 + a + d);
+  node.connect(g); return g;
+}
+function noiseBurst(t0, dur, type, freq, Q, peak, out) {
+  const s = AC.createBufferSource(); s.buffer = noiseBuf;
+  s.playbackRate.value = .8 + Math.random() * .5;
+  const f = AC.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = Q;
+  s.connect(f);
+  const g = env(f, t0, .004, dur, peak);
+  g.connect(out || sfxGain);
+  s.start(t0); s.stop(t0 + dur + .05);
+  return f;
+}
+function tone(t0, f0, f1, dur, type, peak, out) {
+  const o = AC.createOscillator(); o.type = type || 'square';
+  o.frequency.setValueAtTime(f0, t0);
+  if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + dur);
+  const g = env(o, t0, .006, dur, peak);
+  g.connect(out || sfxGain);
+  o.start(t0); o.stop(t0 + dur + .05);
+  return o;
+}
+function sfx(name, vol, delay) {
+  if (!AC || Game.muted) return;
+  const t = AC.currentTime, v = vol == null ? 1 : vol;
+  switch (name) {
+    case 'kick':  noiseBurst(t, .09, 'bandpass', 900, 1.4, .30 * v); tone(t, 150, 70, .09, 'sine', .22 * v); break;
+    case 'club':  noiseBurst(t, .07, 'bandpass', 480, 2.2, .34 * v); tone(t, 180, 60, .13, 'triangle', .30 * v); break;
+    case 'chain': for (let i = 0; i < 4; i++) tone(t + i * .018, 1400 + i * 340, 900, .06, 'square', .10 * v); break;
+    case 'hit':   noiseBurst(t, .13, 'lowpass', 1600, 1, .42 * v); tone(t, 260, 55, .16, 'sine', .34 * v); break;
+    case 'hurt':  noiseBurst(t, .2, 'lowpass', 900, 1, .40 * v); tone(t, 180, 48, .24, 'sawtooth', .22 * v); break;
+    case 'whiff': noiseBurst(t, .13, 'bandpass', 2600, .8, .10 * v); break;
+    case 'nitro': { const f = noiseBurst(t, .9, 'bandpass', 300, 1.2, .42 * v);
+                    f.frequency.exponentialRampToValueAtTime(3200, t + .5);
+                    tone(t, 80, 260, .6, 'sawtooth', .16 * v); break; }
+    case 'charge':  tone(t, 880, 1320, .08, 'square', .09 * v); tone(t + .07, 1320, 1760, .1, 'square', .08 * v); break;
+    case 'windup': { const f = noiseBurst(t, .3, 'bandpass', 500, 3, .16 * v);
+                     f.frequency.exponentialRampToValueAtTime(2400, t + .3);
+                     tone(t, 300, 620, .26, 'triangle', .07 * v); break; }
+    case 'crash': noiseBurst(t, .55, 'lowpass', 2600, .6, .55 * v);
+                  tone(t, 120, 32, .5, 'sawtooth', .34 * v);
+                  for (let i = 0; i < 7; i++) noiseBurst(t + .02 + i * .045, .1, 'bandpass', 1800 + Math.random() * 2400, 3, .16 * v);
+                  break;
+    case 'scrape':noiseBurst(t, .1, 'bandpass', 3400, 6, .13 * v); break;
+    case 'cone':  tone(t, 620, 240, .1, 'square', .2 * v); noiseBurst(t, .08, 'highpass', 2200, 1, .16 * v); break;
+    case 'land':  noiseBurst(t, .11, 'lowpass', 700, 1, .3 * v); tone(t, 90, 40, .12, 'sine', .26 * v); break;
+    case 'horn':  tone(t, 420, 400, .42, 'square', .09 * v); tone(t + .005, 528, 500, .42, 'square', .07 * v); break;
+    case 'siren': for (let i = 0; i < 6; i++) tone(t + i * .28, i & 1 ? 760 : 520, i & 1 ? 760 : 520, .26, 'square', .11 * v); break;
+    case 'bust':  for (let i = 0; i < 4; i++) tone(t + i * .3, i & 1 ? 800 : 540, i & 1 ? 800 : 540, .28, 'square', .16);
+                  noiseBurst(t, .4, 'lowpass', 1200, 1, .34); break;
+    case 'pickup':tone(t, 520, 1040, .12, 'square', .18 * v); tone(t + .06, 780, 1560, .1, 'square', .14 * v); break;
+    case 'buy':   [523, 659, 784, 1046].forEach((f, i) => tone(t + i * .07, f, f, .12, 'square', .15)); break;
+    case 'win':   [392, 523, 659, 784, 1046].forEach((f, i) => tone(t + i * .11, f, f, .3, 'square', .17)); break;
+    case 'lose':  [392, 349, 294, 233].forEach((f, i) => tone(t + i * .15, f, f, .3, 'sawtooth', .15)); break;
+    case 'beep':  tone(t, 660, 660, .14, 'square', .22); break;
+    case 'go':    tone(t, 990, 990, .34, 'square', .26); tone(t, 1320, 1320, .34, 'square', .14); break;
+    case 'start': tone(t, 70, 190, .5, 'sawtooth', .2); break;
+    case 'nunchuk': noiseBurst(t, .05, 'bandpass', 2400, 1.6, .22 * v); noiseBurst(t + .07, .05, 'bandpass', 3000, 1.6, .2 * v); break;
+    case 'bar':   noiseBurst(t, .12, 'bandpass', 380, 1.8, .36 * v); tone(t, 140, 48, .16, 'triangle', .32 * v);
+                  tone(t + .01, 1800, 1400, .08, 'square', .05 * v); break;
+    case 'wall':  noiseBurst(t, .16, 'bandpass', 2800, 5, .3 * v); tone(t, 700, 260, .14, 'square', .12 * v); tone(t, 110, 50, .12, 'sine', .3 * v); break;
+    case 'skid':  { const f = noiseBurst(t, .45, 'bandpass', 2200, 6, .22 * v); f.frequency.exponentialRampToValueAtTime(900, t + .45); break; }
+    case 'splash':noiseBurst(t, .3, 'lowpass', 1400, .8, .34 * v); noiseBurst(t + .03, .22, 'highpass', 4200, .8, .12 * v); break;
+    case 'rock':  noiseBurst(t, .3, 'lowpass', 500, 1, .5 * v); tone(t, 80, 30, .3, 'sine', .45 * v); break;
+    case 'thunder': { const t0 = t + (delay || 0);
+                  noiseBurst(t0, .12, 'highpass', 2500, .7, .28 * v);
+                  const f = noiseBurst(t0 + .05, 1.9, 'lowpass', 420, .6, .6 * v); f.frequency.exponentialRampToValueAtTime(90, t0 + 1.9); break; }
+    case 'bounty':[523, 784, 1046, 1568].forEach((f, i) => tone(t + i * .06, f, f, .16, 'square', .14)); break;
+  }
+}
+
+/* ---------- 背景乐：前瞻调度的 16 分音符序列 ---------- */
+let musicNext = 0, musicStep = 0, musicMode = 'menu';
+const BPM = 152;
+const nt = n => 110 * Math.pow(2, n / 12);
+// Am - F - G - Em，每小节一个和弦
+const PROG = [0, -4, -2, 7];
+const BASS = [0,0,12,0, 0,7,0,3, 0,0,12,7, 0,3,7,10];
+const LEAD = [12,15,19,15, 22,19,15,12, 12,15,19,22, 24,22,19,15];
+function musicSet(m) { musicMode = m; }
+function musicTick() {
+  if (!AC || Game.muted) return;
+  const spb = 60 / ((musicMode === 'race' && Road.theme && Road.theme.bpm) || BPM) / 4;
+  while (musicNext < AC.currentTime + .14) {
+    playStep(musicStep, musicNext);
+    musicStep = (musicStep + 1) % 64;
+    musicNext += spb;
+  }
+}
+function playStep(s, t) {
+  const race = musicMode === 'race' && (Game.state === 'race' || Game.state === 'pre' || Game.state === 'down');
+  const bar = (s >> 4) & 3, k = s & 15;
+  const root = ((race && Road.theme.prog) || PROG)[bar];
+  if (race) {
+    // 鼓
+    if (k === 0 || k === 6 || k === 8 || k === 14) { tone(t, 150, 45, .12, 'sine', .5, musicGain); }
+    if (k === 4 || k === 12) { noiseBurst(t, .11, 'highpass', 1400, .8, .30, musicGain); tone(t, 220, 160, .06, 'triangle', .16, musicGain); }
+    if (k % 2 === 0) noiseBurst(t, .028, 'highpass', 7000, 1, .075, musicGain);
+    // 贝斯
+    const b = BASS[k];
+    tone(t, nt(root + b - 12), nt(root + b - 12), .12, 'sawtooth', .30, musicGain);
+    // 主旋律：每两小节冒一次头
+    if (bar % 2 === 1 && k % 2 === 0) {
+      const l = LEAD[k];
+      tone(t, nt(root + l), nt(root + l), .1, 'square', .09, musicGain);
+    }
+  } else {
+    if (k === 0) tone(t, nt(root - 12), nt(root - 12), .5, 'triangle', .16, musicGain);
+    if (k === 8) tone(t, nt(root - 5), nt(root - 5), .4, 'triangle', .12, musicGain);
+    if (k === 0 || k === 8) noiseBurst(t, .04, 'highpass', 6000, 1, .05, musicGain);
+  }
+}
+/* ==========================================================================
+   24. 每帧把动态物件挂到所在路段上，渲染才知道谁在谁前面
+   ========================================================================== */
+const bucketed = [];
+function bucketActors() {
+  for (let i = 0; i < bucketed.length; i++) bucketed[i].actors.length = 0;
+  bucketed.length = 0;
+  const camZ = Player.z - PLAYER_Z, far = camZ + DRAW_DIST * SEG_LEN;
+  const put = a => {
+    if (!a || a.z < camZ - SEG_LEN * 2 || a.z > far) return;
+    const s = segAt(a.z);
+    if (!s.actors.length) bucketed.push(s);
+    s.actors.push(a);
+  };
+  for (const c of Traffic) put(c);
+  for (const p of Pickups) put(p);
+  for (const r of Rivals) put(r);
+  if (Cop) put(Cop);
+  put(PlayerWreck);
+  put(Player);                                     // 最后放，保证压在同段其他人上面
+}
+
+/* ==========================================================================
+   25. 每帧更新
+   ========================================================================== */
+let hudCache = {};
+function setTxt(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } }
+
+function updateHud() {
+  const P = Player;
+  const pn = $('posNum');
+  const s = String(P.rank) + '<small>/8</small>';
+  if (hudCache.pos !== s) { hudCache.pos = s; pn.innerHTML = s; }
+  const rem = Math.max(0, Road.finishZ - P.z) / UNITS_PER_KM;
+  setTxt('distNum', rem.toFixed(2) + ' KM');
+  $('distFill').style.width = clamp(P.z / Road.finishZ, 0, 1) * 100 + '%';
+  setTxt('clock', fmtTime(Game.time));
+  const kmh = Math.round(P.speed / 60);
+  setTxt('spdNum', String(kmh));
+  const sn = $('spdNum'), r = P.speed / P.maxSpeed;
+  const cls = r > .93 ? 'red' : r > .72 ? 'fast' : '';
+  if (sn.className !== cls) sn.className = cls;
+  setTxt('gear', 'GEAR ' + (Game.gear || 1));
+  const nf = Math.round(P.nitro), ready = P.nitro >= NITRO_COST, on = P.boostT > 0;
+  if (hudCache.nitro !== nf) { hudCache.nitro = nf; $('nitroFill').style.width = nf + '%'; }
+  const ncls = (ready ? 'ready' : '') + (on ? ' on' : '');
+  if (hudCache.ncls !== ncls) { hudCache.ncls = ncls; $('nitroBar').className = ncls; const k = $('kNitro'); if (k) k.classList.toggle('ready', ready); }
+}
+
+function update(dt) {
+  readInput();
+
+  if (Game.state === 'pre') {
+    const before = Math.ceil(Game.pre - .4);
+    Game.pre -= dt;
+    const after = Math.ceil(Game.pre - .4);
+    if (after !== before) {
+      if (after >= 1 && after <= 3) { toast(String(after)); sfx('beep'); }
+      else if (after <= 0) { toast('冲！'); sfx('go'); }
+    }
+    if (Game.pre <= 0) { Game.state = 'race'; }
+    Player.speed = 0;
+    // 起跑前对手在原地热身
+    for (const r of Rivals) { r.lean = Math.sin(frameCount * .1 + r.z) * .2; }
+  } else if (Game.state === 'race') {
+    Game.time += dt;
+    if (Game.catchT > 0 && Player.state === 'ride') Game.catchT -= dt;
+    if (Game.tauntCd > 0) Game.tauntCd -= dt;
+    if (BOSSES[Game.track] && Game.time - dt < 1.6 && Game.time >= 1.6) {
+      const B = BOSSES[Game.track];
+      toast('悬赏 ★' + B.pal.nm + ' $' + Math.round(B.bounty * Diff().pay));
+    }
+    Player.zPrev = Player.z;
+
+    if (Input.atkL) doAttack(Player, -1);
+    if (Input.atkR) doAttack(Player, 1);
+    if (Input.nitro) fireNitro();
+
+    updatePlayer(dt);
+    for (let i = 0; i < Rivals.length; i++) updateRival(Rivals[i], dt, i);
+    updateTraffic(dt);
+    maybeSpawnCop(dt);
+    updateCop(dt);
+    checkCollisions(dt);
+
+    // 冲线
+    for (const r of Rivals) if (!r.done && r.z >= Road.finishZ) { r.done = true; r.doneT = Game.time; }
+    computeRank();
+    if (!Player.done && Player.z >= Road.finishZ) { finishRace(); }
+    updateHud();
+  } else if (Game.state === 'busted') {
+    Player.downT += dt; Player.speed = approach(Player.speed, 0, 3, dt);
+  }
+
+  /* 相机横向跟随。
+     直接 approach(Cam.x, Player.x) 有个不明显的毛病：一阶滞后的稳态误差正比于
+     横向速度（满速约 0.16 条路宽）。换向时这段误差得先被"走完"相机才肯反向 ——
+     实测按下反方向键后，车 0.03 秒就往回走了，画面要 0.22 秒才跟着反，
+     手感上就是"打了方向没反应"。调快跟随只是把它按比例缩小，还是有。
+     加一项速度前馈把稳态误差抵掉，再故意留一个封顶的横滑当手感：
+     稳态下相机落后玩家 CAM_SLIDE（跟速度无关），换向时前馈项瞬间翻号，画面立刻反。 */
+  const vxLag = (Player.vx || 0) / CAM_RATE;
+  const slide = clamp(vxLag, -CAM_SLIDE, CAM_SLIDE);
+  Cam.x = approach(Cam.x, clamp(Player.x, -1.4, 1.4) + vxLag - slide, CAM_RATE, dt);
+  updateLook(dt);
+  // 远景视差
+  const seg = segAt(Player.z);
+  Road.bgX += seg.curve * (Player.speed * dt / SEG_LEN) * 2.4;
+
+  // 挡位跟音频无关，单独算 —— 静音了也得显示
+  Game.gear = Math.min(GEARS, Math.floor(clamp(Player.speed / Player.maxSpeed, 0, 1) * GEARS) + 1);
+  for (let i = Pickups.length - 1; i >= 0; i--)      // 甩在身后老远的就别留着了
+    if (Pickups[i].z < Player.z - 20000) Pickups.splice(i, 1);
+  updateFx(dt);
+  updateWeather(dt);
+  updateEngine(dt);
+  if (flash > 0) flash = Math.max(0, flash - dt * 3.2);
+  bucketActors();
+}
+
+/* ==========================================================================
+   26. 主循环
+   ========================================================================== */
+let last = 0;
+function frame(ts) {
+  requestAnimationFrame(frame);
+  const now = ts / 1000;
+  if (!last) { last = now; return; }
+  let dt = Math.min(.05, now - last);
+  last = now;
+  musicTick();
+  if (Game.paused) { render(); clearEdges(); return; }
+  if (freezeT > 0) { freezeT -= dt; dt = 0; }      // 命中顿帧：画面还在，逻辑停一下
+  update(dt);
+  render();
+  clearEdges();
+}
+
+/* ==========================================================================
+   27. 启动
+   ========================================================================== */
+function boot() {
+  loadSave();
+  layout();
+  // 标题页背后也要有画面：先摆一条市中心的路
+  buildTrack(0); prepFog();
+  Road.bgX = 0; Road.starRng = new Float32Array(92);
+  { const r = makeRng(77); for (let i = 0; i < 92; i++) Road.starRng[i] = r(); }
+  Road.finishZ = (Road.segs.length - 60) * SEG_LEN;
+  resetPlayerForRace();
+  spawnRivals(0); spawnTraffic(0);
+  Player.speed = 6200;
+  if (TOUCH) { padEl.classList.add('on'); document.body.classList.add('touch'); }
+  showTitle();
+  requestAnimationFrame(frame);
+}
+
+// 标题页让画面自己往前滑，别是一张死图
+const _origUpdate = update;
+update = function (dt) {
+  if (Game.state === 'title' || Game.state === 'shop' || Game.state === 'results') {
+    Player.z += 6200 * dt;
+    Player.x = Math.sin(Player.z * .000018) * .45;
+    Player.speed = 6200;
+    Player.hp = Player.maxHp; Player.state = 'ride'; Player.stun = 0;
+    riderGravity(Player, dt);
+    for (const r of Rivals) updateRival(r, dt, 0);
+    updateTraffic(dt);
+    Cam.x = approach(Cam.x, Player.x, 8, dt);
+    const seg = segAt(Player.z);
+    Road.bgX += seg.curve * (Player.speed * dt / SEG_LEN) * 2.4;
+    if (Player.z > Road.finishZ) Player.z = 3000;
+    Game.gear = 4;
+    updateFx(dt); updateWeather(dt); updateEngine(dt);
+    bucketActors();
+    return;
+  }
+  _origUpdate(dt);
+};
+
+boot();
+</script>
+</body>
+</html>

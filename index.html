@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>小游戏合集</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="纯前端小游戏与可交互 3D 场景，单文件、零依赖、不加载任何第三方资源。">
+<!-- STATS_START 匿名统计，由 stats/apply.mjs 生成，不要手改 -->
+<script>
+(() => {
+  const API = 'https://stats.fishai.asia/e', GAME = 'index';
+  if (API.indexOf('STATS-ENDPOINT') >= 0 || !navigator.sendBeacon) return;
+  try { if (/[?&]nostat/.test(location.search) || localStorage.getItem('nostat')) return; } catch (e) {}
+  const sid = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  let active = 0, last = Date.now();
+  for (const ev of ['pointerdown', 'keydown', 'touchstart', 'wheel'])
+    addEventListener(ev, () => (last = Date.now()), { passive: true, capture: true });
+  setInterval(() => {
+    if (document.visibilityState === 'visible' && Date.now() - last < 30000) active++;
+  }, 1000);
+  const send = () => {
+    try {
+      navigator.sendBeacon(API, new Blob(
+        [JSON.stringify({ g: GAME, s: sid, a: active, w: innerWidth, r: document.referrer })],
+        { type: 'text/plain' }));   // text/plain 不触发跨域预检
+    } catch (e) {}
+  };
+  send();
+  setInterval(send, 15000);
+  addEventListener('pagehide', send);
+  addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && send());
+})();
+</script>
+<!-- STATS_END -->
+</head>
+<body>
+<style>
+  :root{
+    --ground:#07090f; --panel:#121622; --line:rgba(123,131,159,.20);
+    --text:#e6e8f0; --muted:#8d94ae; --dim:#535a72;
+    --arcade:"Courier New",Menlo,Consolas,monospace;
+    --ui:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;min-height:100%;}
+  body{background:var(--ground);color:var(--text);font-family:var(--ui);
+    padding:clamp(24px,6vw,72px) clamp(18px,5vw,48px);
+    display:flex;flex-direction:column;align-items:center;}
+
+  header{width:min(880px,100%);margin-bottom:clamp(24px,5vw,44px);}
+  h1{margin:0;font-size:clamp(24px,5vw,38px);letter-spacing:5px;font-weight:800;}
+  header p{margin:12px 0 0;color:var(--muted);font-size:14px;line-height:1.8;}
+  header code{font-family:var(--arcade);color:#9fb0d8;}
+
+  ul{width:min(880px,100%);margin:0;padding:0;list-style:none;
+     /* auto-fill 而不是 auto-fit：只有两张卡的那一组也保持和上面一样的宽度，不会被拉长 */
+     display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));}
+  a.card{display:block;height:100%;padding:20px 22px 18px;text-decoration:none;color:inherit;
+    background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    transition:border-color .16s,transform .16s,background .16s;}
+  a.card:hover,a.card:focus-visible{border-color:var(--accent);background:#161b29;transform:translateY(-2px);}
+  a.card:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+  .card h2{margin:0;font-size:19px;letter-spacing:2px;font-weight:800;}
+  .card .en{margin:5px 0 0;font-family:var(--arcade);font-size:10px;letter-spacing:1.4px;color:var(--accent);}
+  .card p{margin:12px 0 0;font-size:13px;line-height:1.75;color:var(--muted);}
+  .card .tags{margin:14px 0 0;font-family:var(--arcade);font-size:10px;letter-spacing:.6px;color:var(--dim);}
+
+  /* 工具不是游戏：虚线框 + 不占卡片网格，一眼能看出是另一类东西 */
+  h3.sec{width:min(880px,100%);margin:clamp(26px,5vw,40px) 0 12px;font-family:var(--arcade);
+    font-size:11px;letter-spacing:.18em;font-weight:600;color:var(--dim);}
+  a.tool{width:min(880px,100%);display:block;padding:16px 20px;text-decoration:none;color:inherit;
+    border:1px dashed var(--line);border-radius:10px;
+    transition:border-color .16s,background .16s;}
+  a.tool:hover,a.tool:focus-visible{border-color:var(--accent);background:#11151f;}
+  a.tool:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+  .tool b{font-size:15px;letter-spacing:1.5px;font-weight:800;}
+  .tool .en{font-family:var(--arcade);font-size:10px;letter-spacing:1.4px;color:var(--accent);margin-left:10px;}
+  .tool p{margin:9px 0 0;font-size:13px;line-height:1.75;color:var(--muted);}
+  .tool .note{margin:8px 0 0;font-family:var(--arcade);font-size:10px;letter-spacing:.6px;color:var(--dim);}
+  .tool code{font-family:var(--arcade);color:#9fb0d8;}
+
+  /* 玩过的人数：拿不到就是空的，:empty 不占位，页面跟没这功能一样 */
+  .plays{color:var(--accent);}
+  .plays:not(:empty)::before{content:" · ";color:var(--dim);}
+
+  footer{width:min(880px,100%);margin-top:clamp(28px,6vw,48px);padding-top:18px;
+    border-top:1px solid var(--line);font-family:var(--arcade);font-size:11px;
+    line-height:2;color:var(--dim);}
+  footer a{color:var(--muted);}
+</style>
+
+<header>
+  <h1>小 游 戏 合 集</h1>
+  <p>都是单文件、零依赖、不加载任何第三方资源：一个 <code>index.html</code> 打开就能玩，画面是 Canvas、three.js 或自己写的 WebGL 现场画的，音乐音效由 Web Audio 实时合成，仓库里没有任何图片、模型或音频素材。<br>上面一组手机上直接能玩，横屏更好；下面两个是第一人称和开放世界，键鼠操作更顺手，也更吃显卡。<br>唯一的对外请求是一行匿名统计打点（记游戏名、玩了多久，以及打码到网段的 IP 和省份；不存完整 IP、不用 Cookie），网址后面加 <code>?nostat=1</code> 就关掉。</p>
+</header>
+
+<h3 class="sec">手机 · 电脑都能玩</h3>
+<ul>
+  <li><a class="card" data-g="pelican" href="pelican/" style="--accent:#f5a33a">
+    <h2>鹈鹕骑单车</h2>
+    <p class="en">PELICAN RIDE</p>
+    <p>一只鹈鹕骑着复古单车沿海岸公路兜风，能转着看、能调时间、能喂它吃鱼。腿和翅膀由 IK 驱动，脚掌锁在踏板上；链条按 38×16 的齿比一节节地走，松开踩踏时飞轮空转、踏板停平，停下来会倒踩到起步位置再单脚撑地。</p>
+    <p class="tags">可交互 3D 场景 · 六个机位 · three.js<span class="plays"></span></p>
+  </a></li>
+
+  <li><a class="card" data-g="kart-new" href="kart-new/" style="--accent:#48d1ff">
+    <h2>旷野杯</h2>
+    <p class="en">OPEN ROAD CUP</p>
+    <p>3D 卡丁车竞速，四条赛道跑遍草原、黄昏、山脊和沙丘。弯里按住漂移，火花从蓝烧到紫，松手就是一记涡轮 —— 圈速差全在这上头。单场、杯赛、计时赛三种玩法，计时赛里还有自己的幽灵车陪跑。</p>
+    <p class="tags">3D 竞速 · 漂移攒涡轮 · 杯赛与幽灵车 · 四条赛道<span class="plays"></span></p>
+  </a></li>
+
+  <li><a class="card" data-g="roadRash" href="roadRash/" style="--accent:#ff5a3c">
+    <h2>暴力摩托</h2>
+    <p class="en">ROAD RASH</p>
+    <p>伪 3D 街头摩托竞速，五条街。贴上去踹翻对手、抢他手里的棍子和铁链，把他挤进对向车道。血打光了人会被甩出车外，得徒步跑回去重新骑上；后两条街还有警察从背后撵上来拷人。</p>
+    <p class="tags">伪 3D 竞速 · 贴身肉搏 · 五关 · 赏金买车<span class="plays"></span></p>
+  </a></li>
+
+  <li><a class="card" data-g="zombie" href="zombie/" style="--accent:#8fdc4a">
+    <h2>尸潮之夜</h2>
+    <p class="en">NIGHT OF THE HORDE</p>
+    <p>俯视角波次生存射击。全场漆黑，只有手电光锥和路灯照得见路，黑暗里的僵尸只剩一对红眼睛。撑过一波去商店买枪。</p>
+    <p class="tags">俯视角射击 · 无尽波次 · 双摇杆<span class="plays"></span></p>
+  </a></li>
+
+  <li><a class="card" data-g="wuxia" href="wuxia/" style="--accent:#d9b26a">
+    <h2>飛簷 · 屋顶轻功</h2>
+    <p class="en">ROOFTOPS AT THIRD WATCH</p>
+    <p>三更天的武侠屋顶跑酷，3D。踏空、壁走、滑铲，杀了人才会招来捕快，跑到钟楼撞钟才算赢。渲染器是文件里自己写的一套 WebGL，没有 three.js。</p>
+    <p class="tags">3D 跑酷 · 手写 WebGL · 潜行可选<span class="plays"></span></p>
+  </a></li>
+
+  <li><a class="card" data-g="contra" href="contra/" style="--accent:#4fd6ff">
+    <h2>合金小队</h2>
+    <p class="en">METAL SQUAD</p>
+    <p>魂斗罗风格的横版跑射。八方向瞄准、一碰就死，三关三个头目，打爆补给舱换枪。</p>
+    <p class="tags">横版跑射 · 三关 · 虚拟手柄<span class="plays"></span></p>
+  </a></li>
+
+  <li><a class="card" data-g="mario" href="mario/" style="--accent:#ff9f4a">
+    <h2>超级酷跑兄弟</h2>
+    <p class="en">SUPER RUNNER BROS</p>
+    <p>横版跳跃，踩怪、顶砖、吃蘑菇，一路跑到旗杆。</p>
+    <p class="tags">横版跳跃 · 像素手绘<span class="plays"></span></p>
+  </a></li>
+</ul>
+
+<h3 class="sec">更适合电脑 · 键鼠操作、画面吃配置</h3>
+<ul>
+  <li><a class="card" data-g="bcity" href="bcity/" style="--accent:#f3b50f">
+    <h2>b城追车</h2>
+    <p class="en">B CITY CHASE</p>
+    <p>一座城的开放世界。开出租车拉活、随手抢一辆车、被警察追着满城跑，也能随时下车走路。长安街、天安门、故宫、国贸、天坛都在地图上，街道楼房树木取自真实地图数据。</p>
+    <p class="tags">开放世界 · 驾驶 · three.js<span class="plays"></span></p>
+  </a></li>
+
+  <li><a class="card" data-g="gun-fight" href="gun-fight/" style="--accent:#e08a3c">
+    <h2>枪火防线</h2>
+    <p class="en">GUNFIGHT</p>
+    <p>第一人称波次生存。战损街区里五把枪、可进入的楼房和天台，敌人小队会找掩体、探头点射、绕后包抄。爆头分更高，连杀有倍率，打完一波补给箱重新充能。</p>
+    <p class="tags">第一人称射击 · 波次生存 · three.js<span class="plays"></span></p>
+  </a></li>
+</ul>
+
+<script>
+/* ---------------------------------------------------------------------------
+   「多少人玩过」。Pages 是纯静态的，看不到访客 IP，所以去重只能由 counter/
+   那个服务来做，这里只负责显示和打点。
+
+   COUNTER 填 counter/ 服务的公网地址（cloudflared 那个 https://xxx.trycloudflare.com，
+   不要带结尾斜杠）。留空 = 整个功能静默关掉：不发任何请求，卡片上也不显示 ——
+   目录页不该因为家里的机器关着就报错或者卡住。
+
+   打点打在「点开卡片」这一下，不在游戏里：仓库的约定是游戏零外部请求，
+   为了统计往每个 index.html 里各塞一行 fetch 不划算。代价是直接输网址
+   进 /roadRash/ 的人统计不到。
+   --------------------------------------------------------------------------- */
+const COUNTER = '';
+
+if (COUNTER) {
+  // 读数：失败就什么都不显示
+  fetch(COUNTER + '/games')
+    .then(r => r.json())
+    .then(g => {
+      for (const a of document.querySelectorAll('a.card[data-g]')) {
+        const n = g[a.dataset.g] && g[a.dataset.g].uniques;
+        if (n) a.querySelector('.plays').textContent = n + ' 人玩过';
+      }
+    })
+    .catch(() => {});
+
+  // 记一次整站访问
+  fetch(COUNTER + '/hit', { mode:'no-cors', keepalive:true }).catch(() => {});
+
+  // 记一次点开。sendBeacon 而不是 fetch：点了就要跳走，普通请求会被导航掐断
+  for (const a of document.querySelectorAll('a.card[data-g]')) {
+    a.addEventListener('click', () => {
+      const u = COUNTER + '/hit?g=' + encodeURIComponent(a.dataset.g);
+      if (navigator.sendBeacon) navigator.sendBeacon(u);
+      else fetch(u, { mode:'no-cors', keepalive:true }).catch(() => {});
+    });
+  }
+}
+</script>
+</body>
+</html>
