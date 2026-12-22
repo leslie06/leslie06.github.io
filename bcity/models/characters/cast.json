@@ -3,7 +3,30 @@
   "clips": {
     "idle": "../anims/idle.glb",
     "walk": "../anims/walk.glb",
-    "run": {"file": "../anims/run.glb", "tune": {"twist": 0.3, "arm": [18, 1.1], "tuck": 9}}, "sprint": {"file": "../anims/run.glb", "tune": {"twist": 0.25, "arm": [28, 1.4], "thigh": 1.3, "lean": 8, "tuck": 9}},
+    "run": {
+      "file": "../anims/run.glb",
+      "tune": {
+        "twist": 0.3,
+        "arm": [
+          18,
+          1.1
+        ],
+        "tuck": 9
+      }
+    },
+    "sprint": {
+      "file": "../anims/run.glb",
+      "tune": {
+        "twist": 0.25,
+        "arm": [
+          28,
+          1.4
+        ],
+        "thigh": 1.3,
+        "lean": 8,
+        "tuck": 9
+      }
+    },
     "sit": "../anims/sit.glb",
     "talk": "../anims/talk.glb",
     "wave": "../anims/wave.glb",
@@ -232,6 +255,18 @@
     },
     "heroine": {
       "file": "heroine.glb"
+    },
+    "clerkf": {
+      "file": "clerkf.glb"
+    },
+    "clerkm": {
+      "file": "clerkm.glb"
+    },
+    "shopperf": {
+      "file": "shopperf.glb"
+    },
+    "shopperm": {
+      "file": "shopperm.glb"
     }
   }
 }
