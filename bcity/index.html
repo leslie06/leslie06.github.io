@@ -9,13 +9,21 @@
 // 程序文件取不到（镜像挂了、网络抖）时去掉 <base> 换回 GitHub 再取一次；本来就在 GitHub 上的，带个参数重取一次。
 // 用镜像之前先探一下（2026-12-07，「一直卡在加载中」：镜像服务器挂着不响应，连得上、不回数据，程序文件的请求既不成功也不报错，
 // 上面那个「取不到就换回」等不到出错，进度条停在「下载程序」）：取镜像上的 version.json，3 秒内回来、版本和这个页面一样才用镜像，
-// 否则从 GitHub 取（镜像还没同步到这一版的也算）。程序入口等探完再插进页面。
+// 否则从 GitHub 取。程序入口等探完再插进页面。
+// 版本不一样、但在 version.json 的 `keep` 里的也用镜像（2026-12-22）：发布先同步镜像，GitHub Pages 晚几分钟，浏览器再缓存旧页面 10 分钟，
+// 这段时间国内玩家全被退回 GitHub；旧页面的程序文件镜像上留着（scripts/keep.mjs）。退回的原因记在 `__hostWhy`：ver 版本对不上、
+// time 超时、err 出错、file 程序文件取不到。
 (function () {
-  var CN = 'https://stats.fishai.asia/bcity/', PAGE_V = "1.173";
+  var CN = 'https://stats.fishai.asia/bcity/', PAGE_V = "1.174";
   var q = new URLSearchParams(location.search).get('cn'), tz = '';
   try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { /* old browser */ }
   var use = q === '1' || (q !== '0' && /\.github\.io$/.test(location.hostname) && /^Asia\/(Shanghai|Chongqing|Chungking|Harbin|Urumqi)$/.test(tz));
   window.__host = use ? 'cn' : 'gh';
+  // 不用镜像了，改从 GitHub 取：记下来（埋点的那段脚本在 body 里，可能还没跑到）
+  window.__toGh = function (why) {
+    window.__host = 'cn>gh'; window.__hostWhy = why;
+    if (window.__stat) { window.__stat.host = 'cn>gh'; window.__stat.hostwhy = why; }
+  };
   // 构建时 Vite 注入的程序入口和 modulepreload 被收进 <template data-boot>（vite.config.ts 的 bootTagsLate），
   // 在 head 的末尾调 __bootTags 把它们插回来：<base> 已经插好（或者决定不用），相对地址按它解析
   var decided = !use, asked = false;
@@ -50,11 +58,14 @@
       window.Worker = Wrapped;
     }
   };
-  var decide = function (ok) {
+  var asked0 = performance.now();
+  var decide = function (ok, why) {
     if (decided) return;
     decided = true;
+    var ms = Math.round(performance.now() - asked0);
     if (ok) mirror();
-    else { window.__host = 'cn>gh'; if (window.__stat) window.__stat.host = 'cn>gh'; }
+    else window.__toGh(why);
+    window.__hostMs = ms; if (window.__stat) window.__stat.hostms = ms;
     if (asked) insert();
   };
   try {
@@ -62,15 +73,17 @@
     x.open('GET', CN + 'version.json?p=' + Date.now());
     x.timeout = 3000;
     x.onload = function () {
-      var v = null;
-      try { v = JSON.parse(x.responseText).v; } catch (e) { /* not ours */ }
+      var v = null, keep = null;
+      try { var j = JSON.parse(x.responseText); v = j.v; keep = j.keep; } catch (e) { /* not ours */ }
+      if (x.status !== 200 || !v) return decide(false, 'err');
       // （本地没经过构建的页面没有版本号：只看通不通）
-      decide(x.status === 200 && !!v && (PAGE_V.charAt(0) === '_' || v === PAGE_V));
+      decide(PAGE_V.charAt(0) === '_' || v === PAGE_V || (keep instanceof Array && keep.indexOf(PAGE_V) >= 0), 'ver');
     };
-    x.onerror = x.ontimeout = x.onabort = function () { decide(false); };
+    x.ontimeout = function () { decide(false, 'time'); };
+    x.onerror = x.onabort = function () { decide(false, 'err'); };
     x.send();
-  } catch (e) { decide(false); }
-  setTimeout(function () { decide(false); }, 3500);
+  } catch (e) { decide(false, 'err'); }
+  setTimeout(function () { decide(false, 'time'); }, 3500);
 })();
 // 程序入口（Vite 注入的 assets/index-*.js）加载失败：镜像上的换回 GitHub，GitHub 上的带参数重取，最多两次
 (function () {
@@ -80,7 +93,7 @@
     if (!el || el.tagName !== 'SCRIPT' || !/assets\/index-[^/]*\.js/.test(el.src || '') || tries >= 2) return;
     tries++;
     var b = document.querySelector('base');
-    if (b) { b.parentNode.removeChild(b); window.__host = 'cn>gh'; if (window.__stat) window.__stat.host = 'cn>gh'; }
+    if (b) { b.parentNode.removeChild(b); window.__toGh('file'); }
     var s = document.createElement('script');
     s.type = 'module'; s.crossOrigin = 'anonymous';
     s.src = el.getAttribute('src').replace(/\?.*$/, '') + (b ? '' : '?r=' + tries);
@@ -105,8 +118,8 @@
 // 清单的地址要和页面同源（国内的页面带一个指向镜像的 base，清单跨域的话起始地址不作数）：改成页面自己的地址
 (function () { var l = document.getElementById('manifest'); if (l) l.href = location.origin + location.pathname.replace(/[^/]*$/, '') + 'manifest.webmanifest'; })();
 </script>
-<style>html,body{background:#0e1113;height:100%;margin:0;font-family:PingFang SC,Microsoft YaHei,system-ui,sans-serif;overflow:hidden}#app{position:fixed;inset:0}canvas{width:100%;height:100%;display:block}#loading{color:#f4f1e8;z-index:100;background:#0e1113;place-items:center;display:grid;position:fixed;inset:0}#loading>div{text-align:center;width:min(280px,72vw)}#loading span{letter-spacing:-.03em;font:900 44px/1 system-ui,sans-serif;display:block}#loading b{letter-spacing:.3em;color:#f4f1e88c;margin-top:18px;font:700 11px/1 system-ui,sans-serif;display:block}#loading i{background:#f4f1e81f;border-radius:2px;height:4px;margin-top:22px;display:block;overflow:hidden}#loading i em{background:#f3b50f;border-radius:2px;width:0;height:100%;display:block}#loading small{color:#f4f1e899;justify-content:space-between;margin-top:10px;font:600 12px/1.2 system-ui,sans-serif;display:flex}#loading small u{text-decoration:none}#loading small q{quotes:none;font-variant-numeric:tabular-nums;color:#f4f1e8}</style>
-<template data-boot><script type="module" crossorigin src="./assets/index-B--lVRyK.js"></script><link rel="modulepreload" crossorigin href="./assets/three-D4hTlEQn.js"></template>
+<style>html,body{background:#0e1113;height:100%;margin:0;font-family:PingFang SC,Microsoft YaHei,system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Noto Sans,Ubuntu,Cantarell,Helvetica Neue,sans-serif;overflow:hidden}#app{position:fixed;top:0;bottom:0;left:0;right:0}canvas{width:100%;height:100%;display:block}#loading{color:#f4f1e8;z-index:100;background:#0e1113;place-items:center;display:grid;position:fixed;top:0;bottom:0;left:0;right:0}#loading>div{text-align:center;width:min(280px,72vw)}#loading span{letter-spacing:-.03em;font:900 44px/1 system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Noto Sans,Ubuntu,Cantarell,Helvetica Neue,sans-serif;display:block}#loading b{letter-spacing:.3em;color:#f4f1e88c;margin-top:18px;font:700 11px/1 system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Noto Sans,Ubuntu,Cantarell,Helvetica Neue,sans-serif;display:block}#loading i{background:#f4f1e81f;border-radius:2px;height:4px;margin-top:22px;display:block;overflow:hidden}#loading i em{background:#f3b50f;border-radius:2px;width:0;height:100%;display:block}#loading small{color:#f4f1e899;justify-content:space-between;margin-top:10px;font:600 12px/1.2 system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Noto Sans,Ubuntu,Cantarell,Helvetica Neue,sans-serif;display:flex}#loading small u{text-decoration:none}#loading small q{quotes:none;font-variant-numeric:tabular-nums;color:#f4f1e8}</style>
+<template data-boot><script type="module" crossorigin src="./assets/index-CQo8lIpJ.js"></script><link rel="modulepreload" crossorigin href="./assets/three-C7294Rae.js"></template>
 <script>window.__bootTags && window.__bootTags();</script>
 <!-- STATS_START 匿名统计，由 stats/apply.mjs 生成，不要手改 -->
 <script>
@@ -146,6 +159,8 @@
 (function () {
   var s = window.__stat = { v: 1 };
   if (window.__host) s.host = window.__host;   // 从哪儿下载的：cn 国内镜像、gh GitHub、cn>gh 镜像失败换回
+  if (window.__hostWhy) s.hostwhy = window.__hostWhy;   // 换回 GitHub 的原因（见开头）
+  if (window.__hostMs != null) s.hostms = window.__hostMs;   // 探镜像用了多少毫秒
   try { for (var i = 0; i < localStorage.length; i++) if (/^drivecity\./.test(localStorage.key(i) || '')) { s.ret = 1; break; } } catch (e) { /* private mode */ }
   try { if (matchMedia('(pointer: coarse)').matches) s.touch = 1; } catch (e) { /* old browser */ }
   var t = function () { return Math.round(performance.now() / 100) / 10; };
@@ -156,6 +171,18 @@
     if (el && el !== window && (el.src || el.href)) { s.rerr = (s.rerr || 0) + 1; if (!s.re) s.re = String(el.src || el.href).replace(/^https?:\/\/[^/]+/, '').slice(0, 150); return; }
     err(ev.message + (ev.filename ? ' @' + String(ev.filename).split('/').pop() + ':' + ev.lineno : ''));
   }, true);
+  // 浏览器太旧（2026-12-22，埋点：第一次来的有 4% 是语法错误，一直停在「加载中」）：程序读不懂，或者根本不认 module 脚本，直接说明
+  var old = function () {
+    var el = document.getElementById('loading');
+    if (!el || s.old) return;
+    s.old = 1;
+    var box = el.firstChild, zh = /^zh/i.test(navigator.language || '');
+    box.innerHTML = '<span>b城追车</span><b></b>';
+    box.lastChild.style.cssText = 'font-size:15px;line-height:1.7;letter-spacing:0;color:#f4f1e8';
+    box.lastChild.textContent = zh ? '这个浏览器太旧了，打不开游戏。请更新浏览器或手机系统，也可以换新版的 Chrome、Edge 再打开。' : 'This browser is too old for the game. Please update it, or open the page in a current Chrome or Edge.';
+  };
+  addEventListener('error', function (ev) { if (/^(Uncaught )?SyntaxError/.test(ev.message || '') && /\/assets\//.test(ev.filename || '')) old(); }, true);
+  if (!('noModule' in document.createElement('script'))) addEventListener('DOMContentLoaded', old);
   addEventListener('unhandledrejection', function (ev) { var r = ev.reason; err('promise: ' + (r && r.message ? r.message : r)); });
 })();
 // Boot progress (src/main.ts reports its stages through window.__boot): drawn from the first byte, so it moves while
