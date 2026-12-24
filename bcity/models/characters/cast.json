@@ -267,6 +267,15 @@
     },
     "shopperm": {
       "file": "shopperm.glb"
+    },
+    "cop1": {
+      "file": "cop1.glb"
+    },
+    "cop2": {
+      "file": "cop2.glb"
+    },
+    "swat": {
+      "file": "swat.glb"
     }
   }
 }
